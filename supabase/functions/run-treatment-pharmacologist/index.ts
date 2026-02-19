@@ -43,7 +43,7 @@ Deno.serve(async (req: Request) => {
 
   try {
     const body = await req.json();
-    const { treatment_plan_id } = body;
+    const { treatment_plan_id, profile_id } = body;
 
     if (!treatment_plan_id) {
       return corsError("Missing treatment_plan_id", 400);
@@ -61,6 +61,18 @@ Deno.serve(async (req: Request) => {
 
     if (planError || !plan) return corsError("Treatment plan not found", 404);
 
+    // Resolve effective profile for multi-profile data isolation
+    let effectiveProfileId = profile_id || '';
+    if (!effectiveProfileId && plan.user_id) {
+      const { data: defaultProfile } = await supabase
+        .from('health_profiles')
+        .select('id')
+        .eq('auth_user_id', plan.user_id)
+        .eq('is_default', true)
+        .maybeSingle();
+      effectiveProfileId = defaultProfile?.id || '';
+    }
+
     const specialistRecs = plan.specialist_recommendations ?? [];
     if (specialistRecs.length === 0) {
       return corsError("No specialist recommendations found. Run treatment specialist first.", 400);
@@ -72,8 +84,9 @@ Deno.serve(async (req: Request) => {
         .from("medications_tracker")
         .select("medication_name, generic_name, dosage, frequency, timing_instructions, medicines(generic_composition, drug_class, brand_name, dosage_form)")
         .eq("user_id", plan.user_id)
+        .eq("profile_id", effectiveProfileId)
         .eq("is_active", true),
-      buildFullPatientBodyContext(supabase, plan.user_id).catch(() => ""),
+      buildFullPatientBodyContext(supabase, plan.user_id, effectiveProfileId).catch(() => ""),
     ]);
 
     // Format current medications with full detail
@@ -145,7 +158,8 @@ Deno.serve(async (req: Request) => {
           pharmacologist_review: safeResult,
           updated_at: new Date().toISOString(),
         })
-        .eq("id", treatment_plan_id);
+        .eq("id", treatment_plan_id)
+        .eq("profile_id", effectiveProfileId);
 
       return corsJson({ success: true, status: "approved", note: "Lifestyle-only plan, no interactions to check" });
     }
@@ -156,10 +170,12 @@ Your review must be comprehensive:
 1. Check ALL drug-drug interactions (current meds vs proposed meds)
 2. Check ALL drug-supplement interactions (current meds vs proposed supplements)
 3. Check supplement-supplement interactions (proposed supplements vs each other)
-4. Identify duplicate ingredients across multiple supplements
-5. Check absorption conflicts (supplements that interfere with each other or medications)
-6. Verify total daily nutrient intake stays within Upper Tolerable Limits
-7. Flag any contraindications based on the patient's conditions
+4. CRITICAL — Identify DUPLICATES: If a specialist recommended something the patient ALREADY takes, mark it as DUPLICATE in the modifications array and remove it from the plan
+5. Check for duplicate ingredients across multiple supplements (e.g., both a multivitamin and separate Vitamin D)
+6. Check cumulative dosage — if the patient takes 1000mg Vitamin C and a specialist recommends 500mg more, flag the total (1500mg) against the Upper Tolerable Limit
+7. Check absorption conflicts (supplements that interfere with each other or medications)
+8. Verify total daily nutrient intake stays within Upper Tolerable Limits
+9. Flag any contraindications based on the patient's conditions
 
 Be specific about severity levels:
 - "high": Clinically significant, could cause harm. MUST be addressed.
@@ -171,10 +187,10 @@ ${getModelJsonInstruction(SINGLE_MODEL)}`;
 
     const userPrompt = `Review the safety of these proposed treatments.
 
-CURRENT MEDICATIONS (patient is already taking these):
+CURRENT MEDICATIONS & SUPPLEMENTS (patient is ALREADY taking these — do NOT approve duplicates):
 ${JSON.stringify(medsDetail, null, 2)}
 
-PROPOSED NEW TREATMENTS (we want to ADD these):
+PROPOSED NEW TREATMENTS (we want to ADD these — check for duplicates against current medications above):
 ${JSON.stringify(proposedTreatments, null, 2)}
 ${bodyContext ? `\nPATIENT BODY COMPOSITION, WEARABLE, LIFESTYLE & ADHERENCE DATA:\n${bodyContext}\n\nConsider the patient's body composition data when reviewing supplement safety — for example, kidney function considerations for patients with specific body composition profiles, or metabolic rate when evaluating supplement dosages. Also consider lifestyle patterns: high chai consumption may require separating iron supplements from tea by 2+ hours; late dinners may affect fasting lab results; frequent outside food may increase sodium/oil intake relevant to cardiovascular supplements.\n` : ""}
 Check ALL of the following:
@@ -286,7 +302,8 @@ Return ONLY this JSON:
         total_cost: Math.round(((plan.total_cost ?? 0) + costDelta) * 10000) / 10000,
         updated_at: new Date().toISOString(),
       })
-      .eq("id", treatment_plan_id);
+      .eq("id", treatment_plan_id)
+      .eq("profile_id", effectiveProfileId);
 
     console.log(`[run-treatment-pharmacologist] Completed in ${elapsed}s`);
 

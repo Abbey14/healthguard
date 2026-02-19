@@ -5,6 +5,7 @@
 
 import { Injectable } from '@angular/core';
 import { HealthReport } from './report-export.service';
+import { todayIST } from '../../shared/utils/date.utils';
 
 @Injectable({ providedIn: 'root' })
 export class PdfGeneratorService {
@@ -15,7 +16,7 @@ export class PdfGeneratorService {
   async generateHealthReport(report: HealthReport): Promise<void> {
     const { pdfMake, fonts } = await this.loadPdfMake();
     const docDef = this.buildDocDefinition(report);
-    const fileName = `HealthGuard_Report_${report.patient.name.replace(/\s+/g, '_')}_${new Date().toISOString().split('T')[0]}.pdf`;
+    const fileName = `HealthGuard_Report_${report.patient.name.replace(/\s+/g, '_')}_${todayIST()}.pdf`;
     pdfMake.createPdf(docDef, undefined, fonts).download(fileName);
   }
 
@@ -76,6 +77,7 @@ export class PdfGeneratorService {
         ...(report.diagnosis ? [this.buildDiagnosisSection(report)] : []),
         ...(report.treatment ? [this.buildTreatmentSection(report)] : []),
         ...(report.adherence ? [this.buildAdherenceSection(report)] : []),
+        ...(report.medication_adherence ? [this.buildMedAdherenceSection(report)] : []),
         ...(report.wearable ? [this.buildWearableSection(report)] : []),
         ...(report.body_composition ? [this.buildBodyCompSection(report)] : []),
         this.buildDisclaimer(),
@@ -538,6 +540,63 @@ export class PdfGeneratorService {
         },
       ],
     };
+  }
+
+  private buildMedAdherenceSection(report: HealthReport): any {
+    const ma = report.medication_adherence!;
+
+    const medRows = ma.per_medication.map(m => [
+      { text: m.name, style: 'tableCell' },
+      {
+        text: `${m.adherence_pct}%`,
+        style: 'tableCell',
+        color: m.adherence_pct >= 80 ? '#16a34a' : m.adherence_pct >= 50 ? '#d97706' : '#dc2626',
+        bold: true,
+      },
+      { text: `${m.taken}`, style: 'tableCell' },
+      { text: `${m.missed}`, style: 'tableCell' },
+      { text: `${m.streak}d`, style: 'tableCell' },
+      { text: m.active_incidents > 0 ? `${m.active_incidents} issue${m.active_incidents > 1 ? 's' : ''}` : '-', style: 'tableCell' },
+    ]);
+
+    const stack: any[] = [
+      { text: 'Medication Adherence (30 Days)', style: 'sectionTitle' },
+    ];
+
+    if (medRows.length > 0) {
+      stack.push({
+        table: {
+          headerRows: 1,
+          widths: ['*', 50, 40, 40, 40, 60],
+          body: [
+            [
+              { text: 'Medication', style: 'tableHeader' },
+              { text: 'Adherence', style: 'tableHeader' },
+              { text: 'Taken', style: 'tableHeader' },
+              { text: 'Missed', style: 'tableHeader' },
+              { text: 'Streak', style: 'tableHeader' },
+              { text: 'Issues', style: 'tableHeader' },
+            ],
+            ...medRows,
+          ],
+        },
+        layout: 'lightHorizontalLines',
+        margin: [0, 0, 0, 8] as [number, number, number, number],
+      });
+    }
+
+    if (ma.active_incidents.length > 0) {
+      stack.push({ text: 'Active Side Effects / Issues:', bold: true, fontSize: 10, margin: [0, 4, 0, 4] as [number, number, number, number] });
+      for (const inc of ma.active_incidents) {
+        stack.push({
+          text: `• ${inc.medication_name}: ${inc.type.replace(/_/g, ' ')} (${inc.severity}) — ${inc.description.substring(0, 120)}`,
+          style: 'bodyText',
+          margin: [8, 0, 0, 2] as [number, number, number, number],
+        });
+      }
+    }
+
+    return { stack };
   }
 
   private buildWearableSection(report: HealthReport): any {

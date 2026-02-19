@@ -1,4 +1,4 @@
-import { Component, input, output, signal } from '@angular/core';
+import { Component, input, output, signal, OnInit } from '@angular/core';
 import { ScreeningPlanTest } from '../../../core/models/screening.model';
 import { TestCardComponent } from './test-card.component';
 
@@ -8,29 +8,17 @@ import { TestCardComponent } from './test-card.component';
   imports: [TestCardComponent],
   template: `
     <div class="rounded-xl border p-5"
-      [class]="tier() === 'essential'
-        ? 'border-primary-200 bg-primary-50/20'
-        : tier() === 'recommended'
-          ? 'border-amber-200 bg-amber-50/20'
-          : 'border-gray-200 bg-gray-50/20'"
+      [class]="sectionClasses()"
     >
       <!-- Header -->
       <div class="flex items-center justify-between mb-1">
         <div class="flex items-center gap-2">
           <div
             class="w-2.5 h-2.5 rounded-full"
-            [class]="tier() === 'essential'
-              ? 'bg-primary-500'
-              : tier() === 'recommended'
-                ? 'bg-amber-500'
-                : 'bg-gray-400'"
+            [class]="dotClass()"
           ></div>
           <h3 class="text-sm font-bold"
-            [class]="tier() === 'essential'
-              ? 'text-primary-800'
-              : tier() === 'recommended'
-                ? 'text-amber-800'
-                : 'text-gray-700'"
+            [class]="titleClass()"
           >
             {{ title() }}
           </h3>
@@ -88,13 +76,14 @@ import { TestCardComponent } from './test-card.component';
     </div>
   `,
 })
-export class TestTierSectionComponent {
-  tier = input.required<'essential' | 'recommended' | 'optional'>();
+export class TestTierSectionComponent implements OnInit {
+  tier = input.required<'essential' | 'recommended' | 'optional' | 'covered'>();
   title = input.required<string>();
   subtitle = input<string>('');
   tierNote = input<string>('');
   tests = input.required<ScreeningPlanTest[]>();
   readonly = input(false);
+  collapsedByDefault = input(false);
 
   testToggled = output<{ testId: string; isSelected: boolean }>();
   testStatusChanged = output<{ testId: string; status: 'pending' | 'scheduled' | 'completed' | 'skipped' }>();
@@ -103,12 +92,60 @@ export class TestTierSectionComponent {
   collapsed = signal(false);
   expandedTestId = signal<string | null>(null);
 
+  ngOnInit() {
+    if (this.collapsedByDefault()) {
+      this.collapsed.set(true);
+    }
+  }
+
   get selectedCount(): number {
     return this.tests().filter(t => t.is_selected).length;
   }
 
   get allSelected(): boolean {
     return this.tests().every(t => t.is_selected);
+  }
+
+  sectionClasses(): string {
+    switch (this.tier()) {
+      case 'essential':
+        return 'border-primary-200 bg-primary-50/20';
+      case 'recommended':
+        return 'border-amber-200 bg-amber-50/20';
+      case 'covered':
+        return 'border-green-200 bg-green-50/20';
+      case 'optional':
+      default:
+        return 'border-gray-200 bg-gray-50/20';
+    }
+  }
+
+  dotClass(): string {
+    switch (this.tier()) {
+      case 'essential':
+        return 'bg-primary-500';
+      case 'recommended':
+        return 'bg-amber-500';
+      case 'covered':
+        return 'bg-green-500';
+      case 'optional':
+      default:
+        return 'bg-gray-400';
+    }
+  }
+
+  titleClass(): string {
+    switch (this.tier()) {
+      case 'essential':
+        return 'text-primary-800';
+      case 'recommended':
+        return 'text-amber-800';
+      case 'covered':
+        return 'text-green-800';
+      case 'optional':
+      default:
+        return 'text-gray-700';
+    }
   }
 
   toggleExpand(testId: string) {

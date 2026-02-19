@@ -29,15 +29,15 @@ type ReportsView = 'list' | 'upload' | 'detail';
   template: `
     <div class="space-y-5 animate-fade-in">
       <!-- Page Header -->
-      <div class="flex items-center justify-between">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 class="text-xl font-bold text-gray-900">Medical Records</h1>
-          <p class="text-sm text-gray-500 mt-0.5">Upload reports, track results, and monitor trends across all your lab tests.</p>
+          <p class="text-xs sm:text-sm text-gray-500 mt-0.5">Upload reports, track results, and monitor trends across all your lab tests.</p>
         </div>
         <button
           (click)="runStatusAudit()"
           [disabled]="auditRunning()"
-          class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors"
+          class="w-full sm:w-auto shrink-0 flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors"
           [class]="auditRunning() ? 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed' : 'bg-white text-gray-600 border-gray-300 hover:bg-gray-50 hover:text-gray-800'"
         >
           @if (auditRunning()) {

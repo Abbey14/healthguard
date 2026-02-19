@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { ProfileService } from '../../../core/services/profile.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { MedicalCondition } from '../../../core/models/medical-condition.model';
-import { MASTER_CONDITIONS } from '../../../core/constants/conditions';
+import { COMMON_CONDITIONS } from '../../../core/data/common-health-options';
 
 interface ConditionEntry {
   condition_name: string;
@@ -118,7 +118,7 @@ export class MedicalHistoryStepComponent implements OnInit {
 
   ngOnInit() {
     // Initialize with master list
-    this.conditions = MASTER_CONDITIONS.map((name) => ({
+    this.conditions = COMMON_CONDITIONS.map((name) => ({
       condition_name: name,
       selected: false,
       isCustom: false,

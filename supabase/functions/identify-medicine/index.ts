@@ -5,13 +5,14 @@
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { VISION_MODEL, WEB_EXTRACTION_MODEL } from "../_shared/model-config.ts";
 
 const OPENROUTER_API_KEY = Deno.env.get("OPENROUTER_API_KEY");
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
-// Use Claude Sonnet for reliable vision — Gemini preview models are unreliable
-const MODEL = "anthropic/claude-sonnet-4";
+// Gemini Flash for fast, cheap vision identification
+const MODEL = VISION_MODEL;
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -374,7 +375,7 @@ Return ONLY valid JSON (no markdown, no explanation):
           "X-Title": "HealthGuard Medicine URL Extractor",
         },
         body: JSON.stringify({
-          model: "google/gemini-3-flash-preview",
+          model: WEB_EXTRACTION_MODEL,
           messages: [{ role: "user", content: webExtractPrompt }],
           max_tokens: 2000,
           temperature: 0.1,

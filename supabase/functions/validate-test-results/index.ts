@@ -9,7 +9,7 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 const OPENROUTER_API_KEY = Deno.env.get("OPENROUTER_API_KEY");
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const VALIDATION_MODEL = "anthropic/claude-sonnet-4";
+const VALIDATION_MODEL = "anthropic/claude-sonnet-4.6";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -19,6 +19,7 @@ const corsHeaders = {
 interface ValidationRequest {
   record_id: string;
   user_id: string;
+  profile_id?: string;
 }
 
 interface ResultForValidation {
@@ -111,16 +112,29 @@ Deno.serve(async (req: Request) => {
     }
 
     const body: ValidationRequest = await req.json();
-    const { record_id, user_id } = body;
+    const { record_id, user_id, profile_id } = body;
 
-    console.log(`[validate-test-results] Starting AI validation for record ${record_id}`);
+    // Resolve effective profile ID (fallback to default profile)
+    let effectiveProfileId = profile_id || '';
+    if (!effectiveProfileId && user_id) {
+      const { data: defaultProfile } = await supabaseAdmin
+        .from('health_profiles')
+        .select('id')
+        .eq('auth_user_id', user_id)
+        .eq('is_default', true)
+        .maybeSingle();
+      effectiveProfileId = defaultProfile?.id || '';
+    }
+
+    console.log(`[validate-test-results] Starting AI validation for record ${record_id}, profile ${effectiveProfileId}`);
 
     // 1. Load all results for this record
     const { data: results, error: resultsError } = await supabaseAdmin
       .from("medical_record_results")
       .select("id, test_name_standardized, test_name_original, value, value_text, unit, reference_range_low, reference_range_high, reference_range_text, status_flag")
       .eq("medical_record_id", record_id)
-      .eq("user_id", user_id);
+      .eq("user_id", user_id)
+      .eq("profile_id", effectiveProfileId);
 
     if (resultsError || !results || results.length === 0) {
       console.warn("[validate-test-results] No results found:", resultsError?.message);
@@ -136,6 +150,7 @@ Deno.serve(async (req: Request) => {
       .from("user_profiles")
       .select("sex")
       .eq("user_id", user_id)
+      .eq("profile_id", effectiveProfileId)
       .maybeSingle();
     userSex = profileData?.sex ?? null;
 
@@ -248,7 +263,8 @@ Deno.serve(async (req: Request) => {
       const { error: updateError } = await supabaseAdmin
         .from("medical_record_results")
         .update(updateObj)
-        .eq("id", matchingResult.id);
+        .eq("id", matchingResult.id)
+        .eq("profile_id", effectiveProfileId);
 
       if (updateError) {
         console.error(`[validate-test-results] Failed to update ${correction.test_name}:`, updateError.message);
@@ -273,7 +289,8 @@ Deno.serve(async (req: Request) => {
       await supabaseAdmin
         .from("medical_record_results")
         .update({ ai_validated: true })
-        .in("id", uncorrectedIds);
+        .in("id", uncorrectedIds)
+        .eq("profile_id", effectiveProfileId);
     }
 
     console.log(`[validate-test-results] SUCCESS — ${appliedCount} corrections applied, ${uncorrectedIds.length} results confirmed OK`);

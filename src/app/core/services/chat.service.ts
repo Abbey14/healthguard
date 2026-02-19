@@ -11,6 +11,10 @@ import { WearableService } from './wearable.service';
 import { DiaryService } from './diary.service';
 import { ChecklistService } from './checklist.service';
 import { LongitudinalService } from './longitudinal.service';
+import { HealthProfileService } from './health-profile.service';
+import { CgmService } from './cgm.service';
+import { CycleTrackingService } from './cycle-tracking.service';
+import { MedicationAdherenceService } from './medication-adherence.service';
 import { Conversation, ChatMessage, ChatRequest, ChatResponse, ChatMessageContent, ImageCategory } from '../models/chat.model';
 import { TestCatalogEntry } from '../models/medical-record.model';
 
@@ -29,6 +33,10 @@ export class ChatService {
     private diaryService: DiaryService,
     private checklistService: ChecklistService,
     private longitudinalService: LongitudinalService,
+    private healthProfileService: HealthProfileService,
+    private cgmService: CgmService,
+    private cycleTrackingService: CycleTrackingService,
+    private medicationAdherenceService: MedicationAdherenceService,
   ) {}
 
   private async getUserId(): Promise<string> {
@@ -40,11 +48,18 @@ export class ChatService {
     return userId;
   }
 
+  private getProfileId(): string {
+    return this.healthProfileService.activeProfileId() || '';
+  }
+
   // ============================
   // Conversation CRUD
   // ============================
 
   async loadConversations(): Promise<Conversation[]> {
+    const profileId = this.getProfileId();
+    if (!profileId) return [];
+
     const userId = await this.getUserId();
     if (!userId) return [];
 
@@ -52,6 +67,7 @@ export class ChatService {
       .from('conversations')
       .select('*')
       .eq('user_id', userId)
+      .eq('profile_id', profileId)
       .order('updated_at', { ascending: false });
 
     if (error) {
@@ -62,6 +78,9 @@ export class ChatService {
   }
 
   async createConversation(doctorPersona: 'arjun' | 'aanya', title?: string): Promise<Conversation> {
+    const profileId = this.getProfileId();
+    if (!profileId) throw new Error('No active profile');
+
     const userId = await this.getUserId();
     if (!userId) throw new Error('Not authenticated');
 
@@ -69,6 +88,7 @@ export class ChatService {
       .from('conversations')
       .insert({
         user_id: userId,
+        profile_id: profileId,
         doctor_persona: doctorPersona,
         title: title ?? 'New Conversation',
       })
@@ -83,6 +103,9 @@ export class ChatService {
   }
 
   async updateConversationTitle(id: string, title: string): Promise<void> {
+    const profileId = this.getProfileId();
+    if (!profileId) return;
+
     const userId = await this.getUserId();
     if (!userId) return;
 
@@ -90,7 +113,8 @@ export class ChatService {
       .from('conversations')
       .update({ title })
       .eq('id', id)
-      .eq('user_id', userId);
+      .eq('user_id', userId)
+      .eq('profile_id', profileId);
 
     if (error) {
       console.error('[ChatService] updateConversationTitle error:', error.message);
@@ -98,6 +122,9 @@ export class ChatService {
   }
 
   async deleteConversation(id: string): Promise<void> {
+    const profileId = this.getProfileId();
+    if (!profileId) return;
+
     const userId = await this.getUserId();
     if (!userId) return;
 
@@ -105,7 +132,8 @@ export class ChatService {
       .from('conversations')
       .delete()
       .eq('id', id)
-      .eq('user_id', userId);
+      .eq('user_id', userId)
+      .eq('profile_id', profileId);
 
     if (error) {
       console.error('[ChatService] deleteConversation error:', error.message);
@@ -118,6 +146,9 @@ export class ChatService {
   // ============================
 
   async loadMessages(conversationId: string): Promise<ChatMessage[]> {
+    const profileId = this.getProfileId();
+    if (!profileId) return [];
+
     const userId = await this.getUserId();
     if (!userId) return [];
 
@@ -126,6 +157,7 @@ export class ChatService {
       .select('*')
       .eq('conversation_id', conversationId)
       .eq('user_id', userId)
+      .eq('profile_id', profileId)
       .order('created_at', { ascending: true });
 
     if (error) {
@@ -147,12 +179,16 @@ export class ChatService {
       image_analysis?: string;
     },
   ): Promise<ChatMessage> {
+    const profileId = this.getProfileId();
+    if (!profileId) throw new Error('No active profile');
+
     const userId = await this.getUserId();
     if (!userId) throw new Error('Not authenticated');
 
     const insertData: Record<string, any> = {
       conversation_id: conversationId,
       user_id: userId,
+      profile_id: profileId,
       role,
       content,
       metadata: metadata ?? {},
@@ -187,6 +223,9 @@ export class ChatService {
     profile: FullProfile,
     doctorPersona: 'arjun' | 'aanya',
   ): Promise<ChatMessage> {
+    const profileId = this.getProfileId();
+    if (!profileId) throw new Error('No active profile');
+
     // 1. Save user message (capture ID for extraction tracking)
     const savedUserMsg = await this.saveMessage(conversationId, 'user', userMessage);
 
@@ -298,6 +337,47 @@ export class ChatService {
       } catch {
         // Longitudinal context is supplementary — non-fatal
       }
+
+      // 5l. Append non-lab results context (Endoscopy, CT Scan, Fibroscan, Ultrasound, etc.)
+      try {
+        const nonLabContext = await this.longitudinalService.buildNonLabContext();
+        if (nonLabContext) {
+          profileContext += '\n\n' + nonLabContext;
+        }
+      } catch {
+        // Non-lab context is supplementary — non-fatal
+      }
+
+      // 5m. Append CGM/glucose monitoring context
+      try {
+        const cgmContext = await this.cgmService.buildCGMContext();
+        if (cgmContext) {
+          profileContext += '\n\n' + cgmContext;
+        }
+      } catch {
+        // CGM context is supplementary — non-fatal
+      }
+
+      // 5n. Append menstrual cycle context
+      try {
+        const cycleContext = await this.cycleTrackingService.buildCycleContext();
+        if (cycleContext) {
+          profileContext += '\n\n' + cycleContext;
+        }
+      } catch {
+        // Cycle context is supplementary — non-fatal
+      }
+
+      // 5o. Append per-medication adherence context
+      try {
+        const meds = await this.medicationsService.loadMedications();
+        const medAdherenceContext = await this.medicationAdherenceService.buildAdherenceContext(meds);
+        if (medAdherenceContext) {
+          profileContext += '\n\n' + medAdherenceContext;
+        }
+      } catch {
+        // Medication adherence context is supplementary — non-fatal
+      }
     } catch (err) {
       console.warn('[ChatService] Could not load records/personalized/events context:', err);
     }
@@ -358,7 +438,8 @@ export class ChatService {
     await this.supabase
       .from('conversations')
       .update({ updated_at: new Date().toISOString() })
-      .eq('id', conversationId);
+      .eq('id', conversationId)
+      .eq('profile_id', profileId);
 
     // 10. Fire-and-forget: Extract health data from this exchange
     this.triggerHealthDataExtraction(
@@ -384,6 +465,9 @@ export class ChatService {
     profile: FullProfile,
     doctorPersona: 'arjun' | 'aanya',
   ): Promise<ChatMessage> {
+    const profileId = this.getProfileId();
+    if (!profileId) throw new Error('No active profile');
+
     // 1. Save user message with image metadata
     const savedUserMsg = await this.saveMessage(
       conversationId,
@@ -442,6 +526,12 @@ export class ChatService {
         const diagnosticContext = await this.diagnosticService.buildDiagnosticContext();
         if (diagnosticContext) profileContext += '\n\n' + diagnosticContext;
       } catch { /* non-fatal */ }
+
+      // Non-lab results (Endoscopy, CT Scan, Fibroscan, etc.)
+      try {
+        const nonLabContext = await this.longitudinalService.buildNonLabContext();
+        if (nonLabContext) profileContext += '\n\n' + nonLabContext;
+      } catch { /* non-fatal */ }
     } catch (err) {
       console.warn('[ChatService] Could not load supplementary context for image message:', err);
     }
@@ -498,7 +588,8 @@ export class ChatService {
     await this.supabase
       .from('conversations')
       .update({ updated_at: new Date().toISOString() })
-      .eq('id', conversationId);
+      .eq('id', conversationId)
+      .eq('profile_id', profileId);
 
     // 9. Fire-and-forget health data extraction
     this.triggerHealthDataExtraction(
@@ -722,6 +813,9 @@ export class ChatService {
     userMessageId: string,
     profileContext: string,
   ): void {
+    const profileId = this.getProfileId();
+    if (!profileId) return;
+
     // Fire-and-forget: never block or affect chat UX
     (async () => {
       try {
@@ -738,6 +832,7 @@ export class ChatService {
             conversation_id: conversationId,
             user_message_id: userMessageId,
             user_id: userId,
+            profile_id: profileId,
             profile_context: profileContext,
             recent_health_events: recentEvents,
           },

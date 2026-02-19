@@ -8,6 +8,11 @@ export const routes: Routes = [
     loadChildren: () => import('./features/auth/auth.routes').then((m) => m.AUTH_ROUTES),
   },
   {
+    path: 'onboarding',
+    canActivate: [authGuard],
+    loadChildren: () => import('./features/onboarding/onboarding.routes').then((m) => m.ONBOARDING_ROUTES),
+  },
+  {
     path: '',
     component: LayoutComponent,
     canActivate: [authGuard],
@@ -57,8 +62,20 @@ export const routes: Routes = [
         loadChildren: () => import('./features/longitudinal/longitudinal.routes').then((m) => m.LONGITUDINAL_ROUTES),
       },
       {
+        path: 'insights',
+        loadChildren: () => import('./features/insights/insights.routes').then((m) => m.INSIGHTS_ROUTES),
+      },
+      {
+        path: 'achievements',
+        loadChildren: () => import('./features/achievements/achievements.routes').then((m) => m.ACHIEVEMENTS_ROUTES),
+      },
+      {
         path: 'screening',
         loadChildren: () => import('./features/screening/screening.routes').then((m) => m.SCREENING_ROUTES),
+      },
+      {
+        path: 'my-health-data',
+        loadChildren: () => import('./features/biomarker-master/biomarker-master.routes').then((m) => m.BIOMARKER_MASTER_ROUTES),
       },
       {
         path: 'results',
@@ -84,6 +101,30 @@ export const routes: Routes = [
       {
         path: 'export',
         loadChildren: () => import('./features/export/export.routes').then((m) => m.EXPORT_ROUTES),
+      },
+      {
+        path: 'profiles',
+        loadChildren: () => import('./features/profiles/profiles.routes').then((m) => m.PROFILES_ROUTES),
+      },
+      {
+        path: 'samsung-health',
+        loadChildren: () => import('./features/samsung-dashboard/samsung-dashboard.routes').then((m) => m.SAMSUNG_DASHBOARD_ROUTES),
+      },
+      {
+        path: 'samsung-import',
+        loadChildren: () => import('./features/samsung-import/samsung-import.routes').then((m) => m.SAMSUNG_IMPORT_ROUTES),
+      },
+      {
+        path: 'glucose',
+        loadChildren: () => import('./features/glucose/glucose.routes').then((m) => m.GLUCOSE_ROUTES),
+      },
+      {
+        path: 'womens-health',
+        loadChildren: () => import('./features/womens-health/womens-health.routes').then((m) => m.WOMENS_HEALTH_ROUTES),
+      },
+      {
+        path: 'my-routine',
+        loadChildren: () => import('./features/routine/routine.routes').then((m) => m.ROUTINE_ROUTES),
       },
       {
         path: 'settings',

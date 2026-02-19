@@ -20,6 +20,13 @@ import {
   buildPharmacologistUserPrompt,
   type PatientContext,
 } from "../_shared/prompt-builder.ts";
+import {
+  buildBodyCompSection,
+  buildMedicationAdherenceSection,
+  buildBiomarkerTrendSection,
+  buildCGMSection,
+  buildAllergyFamilySurgicalSection,
+} from "../_shared/build-patient-context.ts";
 import type {
   SpecialistOutput,
 } from "../_shared/specialist-types.ts";
@@ -50,6 +57,7 @@ interface PharmRequest {
   report_id: string;
   user_id: string;
   medical_record_id: string;
+  profile_id?: string;
 }
 
 Deno.serve(async (req: Request) => {
@@ -60,7 +68,7 @@ Deno.serve(async (req: Request) => {
 
   try {
     const body: PharmRequest = await req.json();
-    const { report_id, user_id, medical_record_id } = body;
+    const { report_id, user_id, medical_record_id, profile_id } = body;
 
     if (!report_id || !user_id || !medical_record_id) {
       return corsError("Missing required fields", 400);
@@ -69,29 +77,50 @@ Deno.serve(async (req: Request) => {
     console.log("[run-pharmacologist] Starting...");
     const supabaseAdmin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 
-    // Load patient data + specialist results from DB
-    const [profileRes, medsRes, eventsRes, resultsRes, reportRes] = await Promise.all([
-      supabaseAdmin.from("user_profiles").select("*").eq("id", user_id).single(),
+    // Resolve effective profile_id (fallback to default profile)
+    let effectiveProfileId = profile_id || '';
+    if (!effectiveProfileId && user_id) {
+      const { data: defaultProfile } = await supabaseAdmin
+        .from('health_profiles')
+        .select('id')
+        .eq('auth_user_id', user_id)
+        .eq('is_default', true)
+        .maybeSingle();
+      effectiveProfileId = defaultProfile?.id || '';
+    }
+
+    // Load patient data + specialist results from DB + context builders
+    const [profileRes, medsRes, eventsRes, resultsRes, reportRes, bodyCompCtx, medAdherenceCtx, biomarkerTrendCtx, cgmCtx, allergyFamilySurgicalCtx] = await Promise.all([
+      supabaseAdmin.from("user_profiles").select("*").eq("id", user_id).eq("profile_id", effectiveProfileId).single(),
       supabaseAdmin
         .from("medications_tracker")
         .select("*, medicines(salt_composition, drug_class)")
         .eq("user_id", user_id)
+        .eq("profile_id", effectiveProfileId)
         .eq("is_active", true),
       supabaseAdmin
         .from("health_events")
         .select("*")
         .eq("user_id", user_id)
+        .eq("profile_id", effectiveProfileId)
         .order("event_date", { ascending: false })
         .limit(50),
       supabaseAdmin
         .from("medical_record_results")
         .select("*")
-        .eq("medical_record_id", medical_record_id),
+        .eq("medical_record_id", medical_record_id)
+        .eq("profile_id", effectiveProfileId),
       supabaseAdmin
         .from("diagnostic_reports")
         .select("*, medical_records(report_date, lab_name)")
         .eq("id", report_id)
+        .eq("profile_id", effectiveProfileId)
         .single(),
+      buildBodyCompSection(supabaseAdmin, user_id, effectiveProfileId).catch(() => ""),
+      buildMedicationAdherenceSection(supabaseAdmin, user_id, effectiveProfileId).catch(() => ""),
+      buildBiomarkerTrendSection(supabaseAdmin, user_id, effectiveProfileId).catch(() => ""),
+      buildCGMSection(supabaseAdmin, user_id, effectiveProfileId).catch(() => ""),
+      buildAllergyFamilySurgicalSection(supabaseAdmin, user_id, effectiveProfileId).catch(() => ""),
     ]);
 
     const report = reportRes.data;
@@ -123,10 +152,15 @@ Deno.serve(async (req: Request) => {
       await supabaseAdmin
         .from("diagnostic_reports")
         .update({ d2_progress: progress })
-        .eq("id", report_id);
+        .eq("id", report_id)
+        .eq("profile_id", effectiveProfileId);
 
       return corsJson({ success: true, skipped: true, reason: "No medications" });
     }
+
+    // Combine additional context for pharmacologist
+    const additionalContext = [bodyCompCtx, medAdherenceCtx, biomarkerTrendCtx, cgmCtx, allergyFamilySurgicalCtx]
+      .filter(Boolean).join("\n\n");
 
     const patientContext: PatientContext = {
       profile: profileRes.data ?? {},
@@ -151,6 +185,8 @@ Deno.serve(async (req: Request) => {
       d1Findings: report.findings ?? [],
       reportDate: report.medical_records?.report_date,
       labName: report.medical_records?.lab_name,
+      bodyCompContext: bodyCompCtx || undefined,
+      biomarkerTrendContext: additionalContext || undefined,
     };
 
     const specialistOutputs: SpecialistOutput[] = report.d2_specialist_findings ?? [];
@@ -179,6 +215,7 @@ Deno.serve(async (req: Request) => {
     for (const resp of votingResult.individual_responses) {
       supabaseAdmin.from("voting_audit_log").insert({
         diagnostic_report_id: report_id,
+        profile_id: effectiveProfileId,
         specialist_type: "pharmacologist",
         model_id: resp.model_id,
         raw_response: resp.raw_content.substring(0, 50000),
@@ -223,7 +260,8 @@ Deno.serve(async (req: Request) => {
         d2_models_used: [...new Set([...existingModels, ...modelsUsed])],
         d2_progress: progress,
       })
-      .eq("id", report_id);
+      .eq("id", report_id)
+      .eq("profile_id", effectiveProfileId);
 
     console.log(`[run-pharmacologist] ${votingResult.consensus ? "done" : "failed"} (${votingResult.successful_count}/${votingResult.total_count} models)`);
 

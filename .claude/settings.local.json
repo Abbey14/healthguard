@@ -1,0 +1,33 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npx ng build:*)",
+      "Bash(findstr:*)",
+      "Bash(Select-String -Pattern \"error|Error\" -SimpleMatch)",
+      "mcp__972f73de-c559-4dfc-9c58-5b0d4febff36__list_tables",
+      "mcp__972f73de-c559-4dfc-9c58-5b0d4febff36__apply_migration",
+      "mcp__972f73de-c559-4dfc-9c58-5b0d4febff36__execute_sql",
+      "mcp__972f73de-c559-4dfc-9c58-5b0d4febff36__get_logs",
+      "Bash(npx supabase functions deploy:*)",
+      "Bash(npx firebase deploy:*)",
+      "Bash(ls -la \"C:\\\\Users\\\\AbhishekGarg\\\\OneDrive - Amicikart Online Services Private Limited\\\\Apps\\\\Claude Folder\\\\healthguard\\\\supabase\\\\functions\"\" | grep -E \"^d \")",
+      "Bash(cd:*)",
+      "Bash(find:*)",
+      "Bash(xargs cat:*)",
+      "Bash(grep:*)",
+      "mcp__972f73de-c559-4dfc-9c58-5b0d4febff36__deploy_edge_function",
+      "Bash(npx firebase login:*)",
+      "mcp__972f73de-c559-4dfc-9c58-5b0d4febff36__get_advisors",
+      "mcp__972f73de-c559-4dfc-9c58-5b0d4febff36__list_edge_functions",
+      "Bash(supabase functions deploy:*)",
+      "Bash(firebase deploy:*)",
+      "Bash(ng build:*)",
+      "Bash(dir:*)",
+      "mcp__972f73de-c559-4dfc-9c58-5b0d4febff36__list_projects",
+      "mcp__972f73de-c559-4dfc-9c58-5b0d4febff36__get_edge_function",
+      "mcp__972f73de-c559-4dfc-9c58-5b0d4febff36__get_project",
+      "Bash(npx supabase:*)",
+      "Bash(unzip:*)"
+    ]
+  }
+}

@@ -1,6 +1,7 @@
 import { Component, OnInit, signal, computed } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TreatmentService } from '../../core/services/treatment.service';
+import { MedicationsService } from '../../core/services/medications.service';
 import { ChatNavigationService } from '../../core/services/chat-navigation.service';
 import { ResearchService, ResearchSynthesis, SupplementInteraction } from '../../core/services/research.service';
 import { ChecklistService } from '../../core/services/checklist.service';
@@ -43,10 +44,10 @@ type PageState = 'loading' | 'no_report' | 'generate' | 'generating' | 'complete
       <!-- ============================================ -->
       <!-- Header                                        -->
       <!-- ============================================ -->
-      <div class="flex items-center justify-between">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 class="text-xl font-bold text-gray-900">Treatment Plan</h1>
-          <p class="text-xs text-gray-500 mt-0.5">
+          <p class="text-xs sm:text-sm text-gray-500 mt-0.5">
             @if (pageState() === 'completed') {
               AI-powered treatment plan with safety review
             } @else if (pageState() === 'reviewing') {
@@ -59,7 +60,7 @@ type PageState = 'loading' | 'no_report' | 'generate' | 'generating' | 'complete
           </p>
         </div>
         @if (pageState() === 'completed') {
-          <div class="flex items-center gap-3">
+          <div class="flex items-center gap-3 w-full sm:w-auto shrink-0 flex-wrap">
             <!-- Plan History Dropdown -->
             @if (planHistory().length > 1) {
               <select
@@ -654,6 +655,56 @@ type PageState = 'loading' | 'no_report' | 'generate' | 'generating' | 'complete
           </div>
         </div>
 
+        <!-- ========== Data Change Banner (Part D) ========== -->
+        @if (dataChangedSincePlan()) {
+          <div class="bg-amber-50 border border-amber-200 border-l-4 border-l-amber-500 rounded-lg p-3">
+            <div class="font-semibold text-sm text-amber-800 mb-1">
+              ⚠️ Your health data has changed since this plan was created
+            </div>
+            <div class="text-xs text-amber-700">
+              @for (change of changeDetails(); track change) {
+                <div>• {{ change }}</div>
+              }
+            </div>
+            <button (click)="regenerateFromLatest()"
+              [disabled]="isRegenerating()"
+              class="mt-2 px-3 py-1.5 bg-amber-500 text-white text-xs font-medium rounded-lg hover:bg-amber-600 transition-colors disabled:opacity-50">
+              {{ isRegenerating() ? '🔄 Regenerating...' : '🔄 Regenerate Treatment Plan' }}
+            </button>
+          </div>
+        }
+
+        <!-- ========== Currently Taking (Part B) ========== -->
+        @if (currentMedications().length > 0) {
+          <div class="bg-sky-50 border border-sky-200 rounded-xl p-4">
+            <div class="flex justify-between items-center cursor-pointer" (click)="toggleCurrentMeds()">
+              <span class="font-semibold text-sm text-sky-800">
+                💊 Currently Taking ({{ currentMedications().length }} items)
+              </span>
+              <span class="text-gray-400 text-xs">{{ showCurrentMeds() ? '▲' : '▼' }}</span>
+            </div>
+            @if (showCurrentMeds()) {
+              <div class="mt-3 flex flex-col gap-1.5">
+                @for (med of currentMedications(); track med.id) {
+                  <div class="flex items-center gap-2 text-xs">
+                    <span>{{ med.medicines?.medication_type === 'supplement' ? '💚' : '💊' }}</span>
+                    <span class="font-medium text-gray-800">{{ med.medicines?.brand_name || med.medication_name }}</span>
+                    @if (med.dosage) {
+                      <span class="text-gray-500">— {{ med.dosage }}</span>
+                    }
+                    @if (med.frequency) {
+                      <span class="text-gray-400">({{ med.frequency }})</span>
+                    }
+                  </div>
+                }
+              </div>
+              <div class="mt-2 text-[11px] text-gray-400">
+                ℹ️ The AI treatment engine accounts for these when making new recommendations.
+              </div>
+            }
+          </div>
+        }
+
         <!-- ========== Evidence Validation ========== -->
         <div class="card p-4">
           @if (planValidation()) {
@@ -1218,6 +1269,27 @@ type PageState = 'loading' | 'no_report' | 'generate' | 'generating' | 'complete
           </div>
         }
 
+        <!-- ========== Archived Plans (Part D) ========== -->
+        @if (archivedPlans().length > 0) {
+          <div class="mt-2">
+            <div (click)="toggleArchive()"
+              class="cursor-pointer text-sm text-gray-500 flex items-center gap-1.5 hover:text-gray-700 transition-colors">
+              📋 Previous Plans ({{ archivedPlans().length }})
+              <span class="text-xs">{{ showArchive() ? '▲' : '▼' }}</span>
+            </div>
+            @if (showArchive()) {
+              <div class="mt-2 space-y-2">
+                @for (archivedPlan of archivedPlans(); track archivedPlan.id) {
+                  <div class="p-3 bg-gray-50 border border-gray-200 rounded-lg text-xs flex items-center justify-between">
+                    <span class="text-gray-600">{{ formatPlanDate(archivedPlan.created_at) }}</span>
+                    <span class="text-gray-400">superseded</span>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        }
+
         <!-- ========== Generation Metadata ========== -->
         <div class="flex items-center justify-center gap-3 text-[10px] text-gray-400 py-2">
           <span>Generated in {{ plan()!.generation_time_seconds }}s</span>
@@ -1268,6 +1340,19 @@ export class TreatmentComponent implements OnInit {
   validatingPlan = signal(false);
   planValidation = signal<any>(null);
 
+  // Currently taking (medications awareness)
+  currentMedications = signal<any[]>([]);
+  showCurrentMeds = signal(false);
+
+  // Data change detection for regeneration
+  dataChangedSincePlan = signal(false);
+  changeDetails = signal<string[]>([]);
+  isRegenerating = signal(false);
+
+  // Archived plans
+  archivedPlans = signal<any[]>([]);
+  showArchive = signal(false);
+
   // Treatment progress signals
   biomarkerTrends = signal<Map<string, { trend: TrendDirection; changePct: number }>>(new Map());
   treatmentTargets = signal<TreatmentTarget[]>([]);
@@ -1299,6 +1384,7 @@ export class TreatmentComponent implements OnInit {
     private route: ActivatedRoute,
     public router: Router,
     private treatmentService: TreatmentService,
+    private medicationsService: MedicationsService,
     private chatNav: ChatNavigationService,
     private researchService: ResearchService,
     private checklistService: ChecklistService,
@@ -1327,6 +1413,10 @@ export class TreatmentComponent implements OnInit {
         if (existingPlan && existingPlan.status === 'completed' && existingPlan.final_plan) {
           this.plan.set(existingPlan);
           this.finalPlan.set(existingPlan.finalized_plan ?? existingPlan.final_plan);
+          // Load medications, archived plans, check for data changes in background
+          this.loadCurrentMedications();
+          this.loadArchivedPlans();
+          this.checkForDataChanges();
           // Auto-resume review mode if review is in progress
           if (existingPlan.review_status === 'in_progress') {
             await this.enterReviewMode();
@@ -1353,6 +1443,10 @@ export class TreatmentComponent implements OnInit {
         this.plan.set(completedPlan);
         this.finalPlan.set(completedPlan.finalized_plan ?? completedPlan.final_plan);
         this.reportId = completedPlan.report_id;
+        // Load medications, archived plans, check for data changes in background
+        this.loadCurrentMedications();
+        this.loadArchivedPlans();
+        this.checkForDataChanges();
         // Auto-resume review mode if review is in progress
         if (completedPlan.review_status === 'in_progress') {
           await this.enterReviewMode();
@@ -1369,6 +1463,77 @@ export class TreatmentComponent implements OnInit {
       console.error('[TreatmentComponent] loadData error:', err);
       this.pageState.set('no_report');
     }
+  }
+
+  // ============================
+  // Current Medications (Part B)
+  // ============================
+
+  async loadCurrentMedications(): Promise<void> {
+    try {
+      const meds = await this.medicationsService.loadMedications();
+      this.currentMedications.set(meds.filter((m: any) => m.is_active));
+    } catch {
+      this.currentMedications.set([]);
+    }
+  }
+
+  // ============================
+  // Data Change Detection (Part D)
+  // ============================
+
+  async checkForDataChanges(): Promise<void> {
+    const plan = this.plan();
+    if (!plan || plan.status !== 'completed') return;
+
+    const changes: string[] = [];
+
+    try {
+      // Check for newer blood reports
+      const plans = await this.treatmentService.loadTreatmentPlans();
+      // Use medications service to detect medication changes - count is fine
+      const meds = await this.medicationsService.loadMedications();
+      const activeMeds = meds.filter((m: any) => m.is_active);
+      const newMeds = activeMeds.filter((m: any) =>
+        m.updated_at && new Date(m.updated_at) > new Date(plan.created_at)
+      );
+      if (newMeds.length > 0) {
+        changes.push('Medication changes detected');
+      }
+    } catch {
+      // Silently skip
+    }
+
+    this.changeDetails.set(changes);
+    this.dataChangedSincePlan.set(changes.length > 0);
+  }
+
+  // ============================
+  // Archived Plans (Part D)
+  // ============================
+
+  async loadArchivedPlans(): Promise<void> {
+    try {
+      const plans = await this.treatmentService.loadTreatmentPlans();
+      this.archivedPlans.set(
+        plans.filter(p => p.status === 'superseded')
+          .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+      );
+    } catch {
+      this.archivedPlans.set([]);
+    }
+  }
+
+  // ============================
+  // UI Toggle Helpers
+  // ============================
+
+  toggleCurrentMeds(): void {
+    this.showCurrentMeds.set(!this.showCurrentMeds());
+  }
+
+  toggleArchive(): void {
+    this.showArchive.set(!this.showArchive());
   }
 
   // ============================
@@ -1415,11 +1580,30 @@ export class TreatmentComponent implements OnInit {
 
   async regeneratePlan(): Promise<void> {
     if (!this.reportId) return;
+
+    // Archive the current completed plan before regenerating
+    const currentPlan = this.plan();
+    if (currentPlan && currentPlan.status === 'completed') {
+      await this.treatmentService.archivePlan(currentPlan.id);
+    }
+
     this.plan.set(null);
     this.finalPlan.set(null);
     this.expandedFinding.set(null);
     this.addedSupplements.set(new Set());
+    this.dataChangedSincePlan.set(false);
+    this.changeDetails.set([]);
     await this.startGeneration();
+  }
+
+  async regenerateFromLatest(): Promise<void> {
+    if (this.isRegenerating()) return;
+    this.isRegenerating.set(true);
+    try {
+      await this.regeneratePlan();
+    } finally {
+      this.isRegenerating.set(false);
+    }
   }
 
   // ============================

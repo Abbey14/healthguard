@@ -4,7 +4,7 @@
 
 // --- Treatment Plan Status ---
 
-export type TreatmentPlanStatus = 'pending' | 'tier_assessment' | 'specialist' | 'pharmacologist' | 'synthesis' | 'completed' | 'failed';
+export type TreatmentPlanStatus = 'pending' | 'tier_assessment' | 'specialist' | 'pharmacologist' | 'synthesis' | 'completed' | 'failed' | 'superseded';
 
 // --- Treatment Tier ---
 

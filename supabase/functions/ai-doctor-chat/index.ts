@@ -8,8 +8,8 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { buildSystemPrompt } from "./system-prompt.ts";
 
 const OPENROUTER_API_KEY = Deno.env.get("OPENROUTER_API_KEY");
-const DEFAULT_MODEL = "anthropic/claude-sonnet-4";
-const VISION_MODEL = "anthropic/claude-sonnet-4"; // Vision-capable model
+const DEFAULT_MODEL = "anthropic/claude-sonnet-4.6";
+const VISION_MODEL = "anthropic/claude-sonnet-4.6"; // Vision-capable model
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",

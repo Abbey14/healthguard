@@ -2,7 +2,12 @@ import { Component, OnInit, output, signal, computed } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ProfileService } from '../../../core/services/profile.service';
 import { NotificationService } from '../../../core/services/notification.service';
+import { SettingsService } from '../../../core/services/settings.service';
 import { BLOOD_TYPES } from '../../../core/constants/conditions';
+import {
+  kgToLbs, lbsToKg, cmToFeetInches, feetInchesToCm,
+  FeetInches,
+} from '../../../core/utils/unit-converter';
 
 @Component({
   selector: 'app-basic-info-step',
@@ -52,17 +57,66 @@ import { BLOOD_TYPES } from '../../../core/constants/conditions';
           </select>
         </div>
 
-        <!-- Height, Weight, Waist -->
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div>
-            <label class="block text-sm font-medium text-gray-700 mb-1">Height (cm)</label>
+        <!-- Height with unit toggle -->
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label class="text-sm font-medium text-gray-700">Height</label>
+            <div class="flex items-center bg-gray-100 rounded-md p-0.5">
+              <button type="button" (click)="setHeightUnit('cm')"
+                [class]="heightUnit() === 'cm' ? 'px-2 py-0.5 text-xs font-medium rounded bg-white shadow-sm text-gray-800' : 'px-2 py-0.5 text-xs font-medium text-gray-500 hover:text-gray-700'">
+                cm
+              </button>
+              <button type="button" (click)="setHeightUnit('ft_in')"
+                [class]="heightUnit() === 'ft_in' ? 'px-2 py-0.5 text-xs font-medium rounded bg-white shadow-sm text-gray-800' : 'px-2 py-0.5 text-xs font-medium text-gray-500 hover:text-gray-700'">
+                ft/in
+              </button>
+            </div>
+          </div>
+          @if (heightUnit() === 'cm') {
             <input formControlName="height_cm" type="number" placeholder="e.g. 170"
               class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none transition-colors" />
-          </div>
+          } @else {
+            <div class="grid grid-cols-2 gap-3">
+              <div class="relative">
+                <input type="number" [value]="heightFeet()" (input)="onFeetChange($event)" placeholder="5"
+                  class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none transition-colors" />
+                <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-400">ft</span>
+              </div>
+              <div class="relative">
+                <input type="number" [value]="heightInches()" (input)="onInchesChange($event)" placeholder="7" [max]="11"
+                  class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none transition-colors" />
+                <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-400">in</span>
+              </div>
+            </div>
+          }
+        </div>
+
+        <!-- Weight & Waist with unit toggle -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <label class="block text-sm font-medium text-gray-700 mb-1">Weight (kg)</label>
-            <input formControlName="weight_kg" type="number" placeholder="e.g. 72"
-              class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none transition-colors" />
+            <div class="flex items-center justify-between mb-1">
+              <label class="text-sm font-medium text-gray-700">Weight</label>
+              <div class="flex items-center bg-gray-100 rounded-md p-0.5">
+                <button type="button" (click)="setWeightUnit('kg')"
+                  [class]="weightUnit() === 'kg' ? 'px-2 py-0.5 text-xs font-medium rounded bg-white shadow-sm text-gray-800' : 'px-2 py-0.5 text-xs font-medium text-gray-500 hover:text-gray-700'">
+                  kg
+                </button>
+                <button type="button" (click)="setWeightUnit('lbs')"
+                  [class]="weightUnit() === 'lbs' ? 'px-2 py-0.5 text-xs font-medium rounded bg-white shadow-sm text-gray-800' : 'px-2 py-0.5 text-xs font-medium text-gray-500 hover:text-gray-700'">
+                  lbs
+                </button>
+              </div>
+            </div>
+            @if (weightUnit() === 'kg') {
+              <input formControlName="weight_kg" type="number" placeholder="e.g. 72"
+                class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none transition-colors" />
+            } @else {
+              <div class="relative">
+                <input type="number" [value]="weightLbs()" (input)="onLbsChange($event)" placeholder="e.g. 158"
+                  class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none transition-colors" />
+                <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-400">lbs</span>
+              </div>
+            }
           </div>
           <div>
             <label class="block text-sm font-medium text-gray-700 mb-1">Waist Circumference (cm)</label>
@@ -96,6 +150,17 @@ export class BasicInfoStepComponent implements OnInit {
   form!: FormGroup;
   bloodTypes = BLOOD_TYPES;
   private loaded = false;
+
+  // Unit preferences
+  weightUnit = signal<'kg' | 'lbs'>('kg');
+  heightUnit = signal<'cm' | 'ft_in'>('cm');
+
+  // For ft/in display
+  heightFeet = signal<number | null>(null);
+  heightInches = signal<number | null>(null);
+
+  // For lbs display
+  weightLbs = signal<number | null>(null);
 
   // Signals to drive reactive BMI
   heightSignal = signal<number | null>(null);
@@ -147,6 +212,7 @@ export class BasicInfoStepComponent implements OnInit {
     private fb: FormBuilder,
     private profileService: ProfileService,
     private notifications: NotificationService,
+    private settingsService: SettingsService,
   ) {}
 
   ngOnInit() {
@@ -174,7 +240,18 @@ export class BasicInfoStepComponent implements OnInit {
       if (this.loaded) this.autoSave();
     });
 
+    this.loadSettings();
     this.loadData();
+  }
+
+  private async loadSettings() {
+    try {
+      const settings = await this.settingsService.getSettings();
+      this.weightUnit.set((settings.units_weight as 'kg' | 'lbs') || 'kg');
+      this.heightUnit.set((settings.units_height as 'cm' | 'ft_in') || 'cm');
+    } catch {
+      // Use defaults
+    }
   }
 
   private async loadData() {
@@ -194,11 +271,78 @@ export class BasicInfoStepComponent implements OnInit {
         this.weightSignal.set(profile.weight_kg ?? null);
         this.dbBmi.set(profile.bmi ?? null);
         this.sexChanged.emit(profile.sex ?? '');
+
+        // Set display values for alternative units
+        if (profile.height_cm) {
+          const fi = cmToFeetInches(profile.height_cm);
+          this.heightFeet.set(fi.feet);
+          this.heightInches.set(fi.inches);
+        }
+        if (profile.weight_kg) {
+          this.weightLbs.set(kgToLbs(profile.weight_kg));
+        }
       }
     } catch {
       this.notifications.error('Failed to load basic info');
     } finally {
       this.loaded = true;
+    }
+  }
+
+  // ============================
+  // Unit Toggle Handlers
+  // ============================
+
+  setHeightUnit(unit: 'cm' | 'ft_in') {
+    this.heightUnit.set(unit);
+    // Sync display values
+    const cmVal = this.form.get('height_cm')!.value;
+    if (cmVal && unit === 'ft_in') {
+      const fi = cmToFeetInches(cmVal);
+      this.heightFeet.set(fi.feet);
+      this.heightInches.set(fi.inches);
+    }
+    // Persist preference
+    this.settingsService.saveSettings({ units_height: unit }).catch(() => {});
+  }
+
+  setWeightUnit(unit: 'kg' | 'lbs') {
+    this.weightUnit.set(unit);
+    const kgVal = this.form.get('weight_kg')!.value;
+    if (kgVal && unit === 'lbs') {
+      this.weightLbs.set(kgToLbs(kgVal));
+    }
+    // Persist preference
+    this.settingsService.saveSettings({ units_weight: unit }).catch(() => {});
+  }
+
+  onFeetChange(event: Event) {
+    const val = +(event.target as HTMLInputElement).value;
+    this.heightFeet.set(val);
+    this.updateCmFromFeetInches();
+  }
+
+  onInchesChange(event: Event) {
+    const val = +(event.target as HTMLInputElement).value;
+    this.heightInches.set(Math.min(val, 11));
+    this.updateCmFromFeetInches();
+  }
+
+  private updateCmFromFeetInches() {
+    const ft = this.heightFeet() ?? 0;
+    const inc = this.heightInches() ?? 0;
+    if (ft > 0 || inc > 0) {
+      const cm = feetInchesToCm(ft, inc);
+      this.form.get('height_cm')!.setValue(cm, { emitEvent: true });
+    }
+  }
+
+  onLbsChange(event: Event) {
+    const val = +(event.target as HTMLInputElement).value;
+    this.weightLbs.set(val);
+    if (val > 0) {
+      const kg = lbsToKg(val);
+      this.form.get('weight_kg')!.setValue(kg, { emitEvent: true });
     }
   }
 

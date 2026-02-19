@@ -1,6 +1,6 @@
 import { Component, OnInit, signal, computed } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { SlicePipe } from '@angular/common';
+import { SlicePipe, DecimalPipe } from '@angular/common';
 import { DashboardService, DashboardData, ActionItem, HealthCategoryCard, ActivityItem } from '../../core/services/dashboard.service';
 import { ChatNavigationService } from '../../core/services/chat-navigation.service';
 import { DiagnosticService } from '../../core/services/diagnostic.service';
@@ -17,136 +17,439 @@ import { LongitudinalService } from '../../core/services/longitudinal.service';
 import { LongitudinalSummary, BiomarkerTimeline } from '../../core/models/longitudinal.model';
 import { HealthCameraComponent } from '../../shared/components/health-camera/health-camera.component';
 import { SettingsService, DashboardWidgetPrefs } from '../../core/services/settings.service';
+import { todayIST } from '../../shared/utils/date.utils';
+import { HealthProfileService } from '../../core/services/health-profile.service';
+import { InAppNotificationService, NOTIFICATION_TYPE_CONFIG, NotificationType } from '../../core/services/in-app-notification.service';
+import { LifestyleInsightsService, LifestyleSummary } from '../../core/services/lifestyle-insights.service';
+import { GamificationService, DailyHealthScore } from '../../core/services/gamification.service';
+import { QuickTapService, QuickTapPattern } from '../../core/services/quick-tap.service';
+import { SparklineComponent } from '../../shared/components/sparkline/sparkline.component';
+import { RELATIONSHIP_LABELS, ProfileRelationship } from '../../core/models/health-profile.model';
+import { HealthScoreService, HealthScore, PillarDetail, MetricComponent } from '../../core/services/health-score.service';
+import { AiHealthInsightsService, HealthAIInsights } from '../../core/services/ai-health-insights.service';
+import { CycleTrackingService } from '../../core/services/cycle-tracking.service';
+import { RoutineService, Blueprint, Checkin } from '../../core/services/routine.service';
+import { RoutineAutoLogService } from '../../core/services/routine-auto-log.service';
+import { CgmService, DailySummary as CgmDailySummary, CGMReading } from '../../core/services/cgm.service';
+import { CyclePhaseInfo, CYCLE_PHASE_LABELS, CYCLE_PHASE_EMOJIS, CYCLE_PHASE_COLORS } from '../../core/models/cycle-tracking.model';
+import { FeatureModulesService } from '../../core/services/feature-modules.service';
 
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [SlicePipe, HealthCameraComponent, RouterLink],
+  imports: [SlicePipe, DecimalPipe, HealthCameraComponent, RouterLink, SparklineComponent],
   template: `
-    <div class="space-y-6 animate-fade-in">
+    <div class="space-y-5 animate-fade-in">
 
       <!-- ============================================ -->
-      <!-- SECTION 1: Welcome & Health Summary Bar      -->
+      <!-- MOBILE: Date + Greeting (shown in content)   -->
+      <!-- ============================================ -->
+      <div class="sm:hidden">
+        <div class="text-[11px] mb-1" style="color: var(--hg-text-tertiary);">{{ todayDate() }}</div>
+        <div class="font-display text-xl font-bold" style="color: var(--hg-text-primary);">
+          {{ greeting() }}, {{ (data()?.userName || 'there').split(' ')[0] }}
+        </div>
+      </div>
+
+      <!-- ============================================ -->
+      <!-- SECTION 1: Health Pillars + Overall Score     -->
       <!-- ============================================ -->
       @if (loading()) {
-        <!-- Welcome skeleton -->
-        <div class="relative overflow-hidden bg-gradient-to-br from-primary-600 via-primary-700 to-primary-800 rounded-2xl p-6 lg:p-8 text-white shadow-lg">
-          <div class="flex items-center justify-between">
-            <div class="space-y-3">
-              <div class="h-7 w-48 bg-white/20 rounded-lg animate-pulse"></div>
-              <div class="h-4 w-64 bg-white/15 rounded animate-pulse"></div>
-              <div class="h-3 w-40 bg-white/10 rounded animate-pulse mt-2"></div>
-            </div>
-            <div class="hidden sm:flex items-center gap-5">
-              <div class="w-24 h-24 bg-white/10 rounded-full animate-pulse"></div>
-            </div>
+        <div class="space-y-3 animate-pulse">
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+            @for (i of [1,2,3,4,5]; track i) {
+              <div class="h-[160px] rounded-2xl bg-gray-100"></div>
+            }
           </div>
         </div>
-      } @else {
-        <div class="relative overflow-hidden bg-gradient-to-br from-primary-600 via-primary-700 to-primary-800 rounded-2xl p-6 lg:p-8 text-white shadow-lg">
-          <!-- Decorative pattern -->
-          <div class="absolute top-0 right-0 w-72 h-72 opacity-[0.07]">
-            <svg viewBox="0 0 200 200" fill="none">
-              <circle cx="100" cy="100" r="90" stroke="white" stroke-width="1"/>
-              <circle cx="100" cy="100" r="70" stroke="white" stroke-width="1"/>
-              <circle cx="100" cy="100" r="50" stroke="white" stroke-width="1"/>
-              <circle cx="100" cy="100" r="30" stroke="white" stroke-width="1"/>
-              <path d="M80 100 L100 80 L120 100 L100 120 Z" stroke="white" stroke-width="1"/>
-            </svg>
-          </div>
-
-          <div class="relative z-10 flex items-center justify-between">
-            <div>
-              <p class="text-primary-200 text-xs font-medium tracking-wide uppercase">{{ todayDate() }}</p>
-              <h1 class="text-xl lg:text-2xl font-bold tracking-tight mt-1">
-                {{ greeting() }}, {{ data()?.userName || 'there' }} 👋
-              </h1>
-              <p class="text-primary-200 text-sm mt-1.5 leading-relaxed max-w-lg">
-                @if (data()?.healthScore?.score === -1) {
-                  Get started by completing your profile and uploading a health report.
-                } @else if (data()?.actionItems?.length) {
-                  You have {{ data()?.actionItems?.length }} action item{{ (data()?.actionItems?.length || 0) > 1 ? 's' : '' }} to review.
-                } @else {
-                  Your health dashboard is looking good. Keep up the great work!
-                }
-              </p>
+      } @else if (pillarCards().length > 0) {
+        <!-- Overall Score — compact inline row -->
+        <div class="flex items-center gap-3 sm:gap-4">
+          <!-- Score Ring (compact) -->
+          @if (computingPillarScore()) {
+            <div class="relative w-14 h-14 shrink-0">
+              <svg class="w-full h-full -rotate-90 animate-pulse" viewBox="0 0 100 100">
+                <circle cx="50" cy="50" r="42" fill="none" stroke="#f1f5f9" stroke-width="8"/>
+              </svg>
+              <div class="absolute inset-0 flex items-center justify-center">
+                <span class="text-[8px] font-medium" style="color: var(--hg-text-muted);">...</span>
+              </div>
             </div>
+          } @else if (pillarScore()) {
+            <div class="relative w-14 h-14 shrink-0 cursor-default" title="Overall health score based on 5 pillars">
+              <svg class="w-full h-full -rotate-90" viewBox="0 0 100 100">
+                <circle cx="50" cy="50" r="42" fill="none" stroke="#f1f5f9" stroke-width="8"/>
+                <circle cx="50" cy="50" r="42" fill="none"
+                  [attr.stroke]="pillarRingColor()"
+                  stroke-width="8" stroke-linecap="round"
+                  [attr.stroke-dasharray]="pillarRingDash()"
+                  stroke-dashoffset="0"
+                  class="transition-all duration-1000 ease-out"/>
+              </svg>
+              <div class="absolute inset-0 flex flex-col items-center justify-center">
+                <span class="font-display text-[20px] font-bold leading-none" style="color: var(--hg-text-primary);">{{ pillarScore()!.overall_score }}</span>
+              </div>
+            </div>
+          } @else {
+            <div class="relative w-14 h-14 shrink-0">
+              <svg class="w-full h-full -rotate-90" viewBox="0 0 100 100">
+                <circle cx="50" cy="50" r="42" fill="none" stroke="#f1f5f9" stroke-width="8"/>
+              </svg>
+              <div class="absolute inset-0 flex items-center justify-center">
+                <span class="text-sm font-bold" style="color: var(--hg-text-muted);">\u2014</span>
+              </div>
+            </div>
+          }
 
-            <!-- Health Score Ring -->
-            <div class="hidden sm:flex flex-col items-center gap-1.5">
-              @if (data()?.healthScore; as hs) {
-                @if (hs.score === -1) {
-                  <div class="relative w-24 h-24">
-                    <svg class="w-24 h-24 -rotate-90" viewBox="0 0 100 100">
-                      <circle cx="50" cy="50" r="42" fill="none" stroke="rgba(255,255,255,0.15)" stroke-width="7"/>
-                    </svg>
-                    <div class="absolute inset-0 flex flex-col items-center justify-center">
-                      <span class="text-lg font-bold text-white/60">—</span>
-                      <span class="text-[9px] text-white/40 font-medium">No Data</span>
-                    </div>
-                  </div>
+          <!-- Score label + data sources -->
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center gap-2">
+              <span class="text-[13px] font-semibold" style="color: var(--hg-text-primary);">
+                @if (pillarScore()) {
+                  {{ pillarScoreLabel() }} Health
                 } @else {
-                  <div class="relative w-24 h-24 cursor-default" [title]="hs.disclaimer">
-                    <svg class="w-24 h-24 -rotate-90" viewBox="0 0 100 100">
-                      <circle cx="50" cy="50" r="42" fill="none" stroke="rgba(255,255,255,0.15)" stroke-width="7"/>
-                      <circle cx="50" cy="50" r="42" fill="none"
-                        [attr.stroke]="scoreRingColor()"
-                        stroke-width="7"
-                        stroke-linecap="round"
-                        [attr.stroke-dasharray]="scoreRingDasharray()"
-                        stroke-dashoffset="0"
-                        class="transition-all duration-1000 ease-out"
-                      />
-                    </svg>
-                    <div class="absolute inset-0 flex flex-col items-center justify-center">
-                      <span class="text-2xl font-bold">{{ hs.score }}</span>
-                      <span class="text-[9px] text-white/70 font-medium">{{ hs.label }}</span>
-                    </div>
-                  </div>
+                  Health Score
                 }
-                <p class="text-[9px] text-white/40 text-center max-w-[120px] leading-tight">{{ hs.basedOn }}</p>
+              </span>
+              @if (pillarScore()) {
+                <span class="text-[10px] px-1.5 py-0.5 rounded-md font-medium" style="background: var(--hg-brand-primary-bg); color: var(--hg-brand-primary);">
+                  {{ pillarScore()!.overall_confidence }}% confidence
+                </span>
               }
             </div>
-          </div>
-
-          <!-- Mobile Health Score -->
-          <div class="sm:hidden mt-5 flex items-center gap-4 bg-white/10 backdrop-blur-sm rounded-xl p-3">
-            @if (data()?.healthScore; as hs) {
-              @if (hs.score === -1) {
-                <div class="w-12 h-12 rounded-full bg-white/10 flex items-center justify-center">
-                  <span class="text-sm font-bold text-white/60">—</span>
-                </div>
-                <div>
-                  <p class="text-xs font-medium text-white/80">Health Score</p>
-                  <p class="text-[10px] text-white/50">Complete profile to see your score</p>
-                </div>
-              } @else {
-                <div class="relative w-12 h-12">
-                  <svg class="w-12 h-12 -rotate-90" viewBox="0 0 100 100">
-                    <circle cx="50" cy="50" r="42" fill="none" stroke="rgba(255,255,255,0.15)" stroke-width="8"/>
-                    <circle cx="50" cy="50" r="42" fill="none"
-                      [attr.stroke]="scoreRingColor()"
-                      stroke-width="8"
-                      stroke-linecap="round"
-                      [attr.stroke-dasharray]="scoreRingDasharray()"
-                    />
-                  </svg>
-                  <div class="absolute inset-0 flex items-center justify-center">
-                    <span class="text-sm font-bold">{{ hs.score }}</span>
+            @if (pillarDataSources().length > 0) {
+              <div class="flex flex-wrap items-center gap-2.5 mt-1">
+                @for (src of pillarDataSources(); track src.key) {
+                  <div class="flex items-center gap-1 text-[10px]" [style.color]="src.available ? '#64748b' : '#cbd5e1'">
+                    <div class="w-1.5 h-1.5 rounded-full" [style.background]="src.available ? '#22c55e' : '#e2e8f0'"></div>
+                    {{ src.label }}
                   </div>
-                </div>
-                <div>
-                  <p class="text-xs font-semibold text-white">Health Score: {{ hs.label }}</p>
-                  <p class="text-[10px] text-white/50">{{ hs.basedOn }}</p>
-                </div>
-              }
+                }
+              </div>
             }
+          </div>
+
+          <!-- Last updated (right side) -->
+          @if (pillarScoreAge()) {
+            <div class="text-[10px] shrink-0 hidden sm:block" style="color: var(--hg-text-tertiary);">Updated {{ pillarScoreAge() }}</div>
+          }
+        </div>
+
+        <!-- 5 Pillar Cards — full-width row -->
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+          @for (p of pillarCards(); track p.key) {
+            <div class="rounded-2xl p-4 cursor-pointer transition-all duration-150 hover:scale-[1.02] hover:shadow-md"
+                 [style.background]="getPillarGradient(p.key)"
+                 [style.border]="'1px solid ' + getPillarAccent(p.key) + '15'"
+                 (click)="togglePillarExpand(p.key)">
+              <div class="flex justify-between items-center">
+                <div class="flex items-center gap-2">
+                  <span class="text-xl">{{ p.icon }}</span>
+                  <span class="text-[12px] font-semibold" [style.color]="getPillarTextColor(p.key)">{{ getExpandedPillarName(p.key) }}</span>
+                </div>
+                <span class="text-[11px] font-semibold px-1.5 py-0.5 rounded-md" [style.color]="getPillarTrendColor(p)" [style.background]="getPillarTrendColor(p) + '12'">
+                  {{ getPillarTrendIcon(p) }}{{ getPillarTrendVal(p) }}
+                </span>
+              </div>
+
+              <div class="flex items-end gap-3 mt-3">
+                <div class="font-display text-4xl font-bold leading-none" [style.color]="getPillarTextColor(p.key)">{{ p.score }}</div>
+                <div class="flex-1">
+                  <div class="h-[5px] rounded-[3px]" [style.background]="getPillarAccent(p.key) + '20'">
+                    <div class="h-full rounded-[3px] transition-all duration-700" [style.width.%]="p.score" [style.background]="getPillarAccent(p.key)"></div>
+                  </div>
+                  <div class="flex justify-between mt-1">
+                    <span class="text-[10px] opacity-60" [style.color]="getPillarTextColor(p.key)">
+                      {{ p.confidence >= 75 ? '\u2705' : p.confidence < 50 ? '\u26A0\uFE0F' : '' }} {{ p.confidence }}% confidence
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              @if (p.tip) {
+                <div class="text-[11px] mt-2.5 leading-snug opacity-65 line-clamp-2" [style.color]="getPillarTextColor(p.key)">{{ p.tip }}</div>
+              }
+            </div>
+          }
+        </div>
+
+        <!-- Expanded Pillar Detail -->
+        @if (expandedPillar() && expandedPillarDetail()) {
+          <div class="bg-white p-4 rounded-xl border animate-fade-in" style="border-color: var(--hg-border-light);">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-semibold text-gray-700">
+                {{ getExpandedPillarLabel() }} \u2014 Metric Breakdown
+              </span>
+              <button (click)="expandedPillar.set(null)" class="text-[10px] text-gray-400 hover:text-gray-600">\u2716</button>
+            </div>
+            <div class="space-y-1.5">
+              @for (c of expandedPillarDetail()!.components; track c.metric) {
+                <div class="flex items-center gap-2 text-[11px]">
+                  <span class="w-2 h-2 rounded-full shrink-0" [style.background]="getPillarColor(c.score)"></span>
+                  <span class="text-gray-600 flex-1 truncate">{{ c.display_name }}</span>
+                  <span class="font-medium text-gray-800">{{ c.value }} {{ c.unit }}</span>
+                  <span class="text-gray-400 w-7 text-right">{{ c.score }}</span>
+                  <span class="text-[9px] px-1 py-0.5 rounded"
+                        [class]="c.source === 'wearable' ? 'bg-blue-50 text-blue-500' :
+                                 c.source === 'blood_report' ? 'bg-red-50 text-red-500' :
+                                 c.source === 'diary' ? 'bg-purple-50 text-purple-500' :
+                                 'bg-gray-50 text-gray-400'">
+                    {{ c.source === 'blood_report' ? 'lab' : c.source }}
+                  </span>
+                </div>
+              }
+            </div>
+            @if (expandedPillarDetail()!.missing_data.length > 0) {
+              <div class="mt-2 pt-2 border-t border-gray-200">
+                <p class="text-[10px] text-amber-600 font-medium mb-1">\u{26A0}\u{FE0F} Missing Data (would improve confidence):</p>
+                @for (m of expandedPillarDetail()!.missing_data; track m) {
+                  <p class="text-[10px] text-gray-400 ml-3">\u{2022} {{ m }}</p>
+                }
+              </div>
+            }
+          </div>
+        }
+      }
+
+      <!-- Profile context banner (when viewing non-default profile) -->
+      @if (profileService.activeProfile() && !profileService.activeProfile()!.is_default) {
+        <div
+          class="flex items-center gap-3 px-4 py-3 rounded-xl"
+          [style.background]="profileService.activeProfile()!.color + '12'"
+          [style.border-left]="'4px solid ' + profileService.activeProfile()!.color"
+        >
+          <span class="text-2xl">{{ profileService.activeProfile()!.avatar_emoji }}</span>
+          <div>
+            <div class="text-sm font-semibold text-gray-800">{{ profileService.activeProfile()!.name }}'s Health Data</div>
+            <div class="text-[11px] text-gray-500">{{ getProfileRelLabel(profileService.activeProfile()!.relationship) }} &middot; Switch profiles from the sidebar</div>
           </div>
         </div>
       }
 
       <!-- ============================================ -->
-      <!-- SECTION 2: Action Items                      -->
+      <!-- SECTION 1B: Onboarding Completion Card       -->
+      <!-- ============================================ -->
+      @if (showOnboardingCard()) {
+        <div class="bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 rounded-2xl p-4 sm:p-5">
+          <div class="flex items-start gap-3">
+            <div class="w-10 h-10 rounded-xl bg-amber-100 flex items-center justify-center shrink-0">
+              <svg class="w-5 h-5 text-amber-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z"/>
+              </svg>
+            </div>
+            <div class="flex-1 min-w-0">
+              <h3 class="text-sm font-bold text-gray-800 mb-0.5">Complete Your Health Profile</h3>
+              <p class="text-xs text-gray-500 mb-3">Finish setting up to get personalized health insights and AI analysis.</p>
+              <div class="flex items-center gap-1.5 mb-3">
+                @for (s of [1,2,3,4]; track s) {
+                  <div class="h-1.5 flex-1 rounded-full transition-colors"
+                       [class]="onboardingStep() >= s ? 'bg-amber-500' : 'bg-gray-200'"></div>
+                }
+              </div>
+              <a routerLink="/onboarding"
+                 class="inline-flex items-center gap-1.5 px-4 py-2 bg-amber-500 text-white rounded-lg text-xs font-semibold hover:bg-amber-600 transition-colors">
+                Continue Setup
+                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"/>
+                </svg>
+              </a>
+            </div>
+          </div>
+        </div>
+      }
+
+      <!-- (Section 2 removed — pillar cards merged into Section 1 above) -->
+
+      <!-- ============================================ -->
+      <!-- SECTION 3: AI Insights + Pending (2-col)     -->
+      <!-- ============================================ -->
+      @if (!loading()) {
+        <div class="grid grid-cols-1 lg:grid-cols-5 gap-4">
+          <!-- AI Insights (3/5 width on desktop) -->
+          <div class="lg:col-span-3 bg-white rounded-2xl p-5 border" style="border-color: var(--hg-border-light); box-shadow: var(--hg-shadow-sm);">
+            @if (latestAiInsight()) {
+              <div class="flex justify-between items-center mb-3.5">
+                <div class="flex items-center gap-2">
+                  <div class="w-[30px] h-[30px] rounded-lg flex items-center justify-center text-[16px]" style="background: var(--hg-brand-primary-bg);">🧠</div>
+                  <div>
+                    <div class="text-[14px] font-semibold" style="color: var(--hg-text-primary);">AI Health Insights</div>
+                    <div class="text-[10px]" style="color: var(--hg-text-tertiary);">{{ aiInsightsAge() || 'Generated today' }}</div>
+                  </div>
+                </div>
+                <button (click)="navigateTo('/insights')" class="text-[12px] font-medium cursor-pointer" style="color: var(--hg-brand-primary);">View all →</button>
+              </div>
+              <div class="text-[13px] leading-relaxed mb-3.5" style="color: var(--hg-text-secondary);">{{ latestAiInsight()!.summary }}</div>
+              <!-- Risk alerts + badges -->
+              <div class="flex gap-2 flex-wrap mb-4">
+                @if (latestAiInsight()!.risk_alerts?.length) {
+                  @for (alert of latestAiInsight()!.risk_alerts!.slice(0, 2); track $index) {
+                    <div class="px-2.5 py-1.5 rounded-lg text-[11px] border"
+                         [class]="alert.severity === 'high' ? 'bg-red-50 border-red-200 text-red-800' : alert.severity === 'medium' ? 'bg-amber-50 border-amber-200 text-amber-800' : 'bg-blue-50 border-blue-200 text-blue-800'">
+                      {{ alert.severity === 'high' ? '🔴' : '⚠️' }} {{ alert.title }}
+                    </div>
+                  }
+                }
+              </div>
+              <!-- Weekly Goals -->
+              @if (latestAiInsight()!.weekly_goals?.length) {
+                <div class="pt-3.5 border-t" style="border-color: var(--hg-border-subtle);">
+                  <div class="text-[12px] font-semibold mb-2" style="color: var(--hg-text-primary);">🎯 This Week's Goals</div>
+                  <div class="flex flex-col gap-1.5">
+                    @for (g of latestAiInsight()!.weekly_goals!.slice(0, 3); track $index) {
+                      <div class="flex items-center gap-2 text-[12px]" style="color: var(--hg-text-secondary);">
+                        <div class="w-4 h-4 rounded border-[1.5px] border-gray-300 shrink-0"></div>
+                        <span>{{ g.goal }}</span>
+                        @if (g.pillar) {
+                          <span class="ml-auto text-[9px] font-semibold px-1.5 py-0.5 rounded shrink-0"
+                                [style.background]="g.pillar === 'stress_mental' ? '#fef3c7' : g.pillar === 'physical_fitness' ? '#dcfce7' : '#dbeafe'">
+                            {{ g.pillar === 'stress_mental' ? 'Stress' : g.pillar === 'physical_fitness' ? 'Fitness' : g.pillar === 'cardiovascular' ? 'Cardio' : g.pillar === 'recovery_sleep' ? 'Recovery' : 'Body' }}
+                          </span>
+                        }
+                      </div>
+                    }
+                  </div>
+                </div>
+              }
+            } @else {
+              <div class="flex items-center gap-2 mb-3">
+                <div class="w-[30px] h-[30px] rounded-lg flex items-center justify-center text-[16px]" style="background: var(--hg-brand-primary-bg);">🧠</div>
+                <span class="text-[14px] font-semibold" style="color: var(--hg-text-primary);">AI Health Insights</span>
+              </div>
+              <div class="text-center py-6">
+                <div class="text-xs mb-3" style="color: var(--hg-text-tertiary);">Generate your first AI health insights</div>
+                <button (click)="navigateTo('/insights')"
+                        class="px-4 py-2 text-white rounded-lg text-xs font-semibold transition-colors hover:opacity-90"
+                        style="background: var(--hg-brand-primary);">
+                  Get Started
+                </button>
+              </div>
+            }
+          </div>
+
+          <!-- Pending + Quick Log (2/5 width on desktop) -->
+          <div class="lg:col-span-2 flex flex-col gap-4">
+            <!-- Pending -->
+            @if (notifService.unreadCount() > 0) {
+              <div class="bg-white rounded-2xl p-5 border" style="border-color: var(--hg-border-light); box-shadow: var(--hg-shadow-sm);">
+                <div class="flex justify-between items-center mb-3">
+                  <div class="text-[14px] font-semibold" style="color: var(--hg-text-primary);">⏰ Pending</div>
+                  <button (click)="notifService.panelOpen.set(true)" class="text-[12px] font-medium cursor-pointer" style="color: var(--hg-brand-primary);">View all →</button>
+                </div>
+                <div class="flex flex-col gap-2">
+                  @for (group of notifService.notifications().slice(0, 3); track group.group_key) {
+                    @if (group.unreadCount > 0 && !group.items[0]?.acted_on) {
+                      <div class="flex justify-between items-center p-2.5 rounded-[10px]" style="background: var(--hg-bg-primary);">
+                        <div>
+                          <div class="text-[12px] font-medium" style="color: var(--hg-text-primary);">{{ group.icon }} {{ group.itemSummary }}</div>
+                          <div class="text-[10px]" style="color: var(--hg-text-tertiary);">{{ group.dayLabel }}</div>
+                        </div>
+                        @if (group.action_type === 'batch_log_meds') {
+                          <button (click)="notifService.batchLogMedicationsTaken(group.action_data.medication_ids, group.action_data.date)"
+                                  class="px-2.5 py-1 rounded-md text-[10px] font-semibold text-white shrink-0"
+                                  style="background: var(--hg-brand-primary);">
+                            All Taken
+                          </button>
+                        }
+                      </div>
+                    }
+                  }
+                </div>
+              </div>
+            }
+
+            <!-- Quick Log -->
+            <div class="bg-white rounded-2xl p-4 border" style="border-color: var(--hg-border-light); box-shadow: var(--hg-shadow-sm);">
+              <div class="text-[12px] font-semibold mb-2.5" style="color: var(--hg-text-primary);">⚡ Quick Log</div>
+              <div class="grid grid-cols-2 gap-2">
+                <button (click)="openDiaryFab()" class="flex items-center gap-2 p-2.5 rounded-[10px] text-[12px] font-medium cursor-pointer transition-colors hover:opacity-80" style="background: #fef3c7; color: var(--hg-text-primary);">
+                  <span class="text-[16px]">📝</span> Diary Entry
+                </button>
+                <button (click)="navigateTo('/samsung-health')" class="flex items-center gap-2 p-2.5 rounded-[10px] text-[12px] font-medium cursor-pointer transition-colors hover:opacity-80" style="background: #f3e8ff; color: var(--hg-text-primary);">
+                  <span class="text-[16px]">⌚</span> Sync Watch
+                </button>
+                <button (click)="navigateTo('/records')" class="flex items-center gap-2 p-2.5 rounded-[10px] text-[12px] font-medium cursor-pointer transition-colors hover:opacity-80" style="background: #dbeafe; color: var(--hg-text-primary);">
+                  <span class="text-[16px]">🔬</span> Upload Report
+                </button>
+                <button (click)="navigateTo('/medications')" class="flex items-center gap-2 p-2.5 rounded-[10px] text-[12px] font-medium cursor-pointer transition-colors hover:opacity-80" style="background: #dcfce7; color: var(--hg-text-primary);">
+                  <span class="text-[16px]">💊</span> Log Meds
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      }
+
+      <!-- ============================================ -->
+      <!-- SECTION 4: Streaks + Action Items (2-col)    -->
+      <!-- ============================================ -->
+      @if (!loading()) {
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- Streaks & Badges -->
+          @if (fm.isEnabled('gamification')) {
+          <div class="bg-white rounded-2xl p-4 border" style="border-color: var(--hg-border-light); box-shadow: var(--hg-shadow-sm);">
+            <div class="flex justify-between items-center mb-3">
+              <span class="text-[14px] font-semibold" style="color: var(--hg-text-primary);">🏆 Streaks & Badges</span>
+              <button (click)="navigateTo('/achievements')" class="text-[12px] font-medium cursor-pointer" style="color: var(--hg-brand-primary);">View all →</button>
+            </div>
+            <div class="flex gap-2 mb-3 flex-wrap">
+              @for (streak of topStreaks(); track streak.type) {
+                <span class="px-2.5 py-1 rounded-lg text-[12px] font-semibold" style="background: #dcfce7; color: #166534;">
+                  {{ streak.icon }} {{ streak.current }} 🔥
+                </span>
+              }
+              @if (topStreaks().length === 0) {
+                <span class="text-xs" style="color: var(--hg-text-tertiary);">No active streaks — start today!</span>
+              }
+            </div>
+            <div class="flex gap-2 flex-wrap">
+              @for (badge of recentBadges(); track badge.badge_id) {
+                <div [title]="badge.badge_name + ': ' + badge.badge_description"
+                     class="w-8 h-8 rounded-lg flex items-center justify-center text-[16px]" style="background: var(--hg-bg-primary);">
+                  {{ badge.badge_icon }}
+                </div>
+              }
+              @if (gamification.totalBadges() > 6) {
+                <div class="w-8 h-8 rounded-lg flex items-center justify-center text-[11px]" style="background: var(--hg-bg-primary); color: var(--hg-text-tertiary);">
+                  +{{ gamification.totalBadges() - 6 }}
+                </div>
+              }
+              @if (gamification.totalBadges() === 0) {
+                <span class="text-xs" style="color: var(--hg-text-tertiary);">Earn badges by building healthy habits!</span>
+              }
+            </div>
+          </div>
+          }
+
+          <!-- Action Items -->
+          @if (data()?.actionItems?.length) {
+            <div class="bg-white rounded-2xl p-4 border" style="border-color: var(--hg-border-light); box-shadow: var(--hg-shadow-sm);">
+              <div class="flex justify-between items-center mb-3">
+                <span class="text-[14px] font-semibold" style="color: var(--hg-text-primary);">📋 Action Items</span>
+                <span class="text-[12px] font-semibold text-red-500">{{ data()!.actionItems.length }} pending</span>
+              </div>
+              <div class="flex flex-col gap-2">
+                @for (action of data()!.actionItems.slice(0, 3); track action.id) {
+                  <button (click)="handleAction(action)"
+                    class="flex items-center gap-2.5 p-2.5 rounded-[10px] cursor-pointer text-left transition-colors hover:opacity-80"
+                    [style.background]="action.priority === 'urgent' ? '#fef2f2' : action.priority === 'important' ? '#fffbeb' : '#f8fafc'">
+                    <span class="text-[14px]">{{ action.priority === 'urgent' ? '🔴' : action.priority === 'important' ? '🟡' : '🔵' }}</span>
+                    <div class="flex-1 min-w-0">
+                      <div class="text-[12px] font-medium truncate"
+                           [style.color]="action.priority === 'urgent' ? '#991b1b' : action.priority === 'important' ? '#92400e' : '#334155'">
+                        {{ action.title }}
+                      </div>
+                    </div>
+                    <span class="text-[12px]" style="color: var(--hg-text-tertiary);">→</span>
+                  </button>
+                }
+              </div>
+            </div>
+          }
+        </div>
+      }
+
+      <!-- ============================================ -->
+      <!-- SECTION 5: Additional Action Items (full)    -->
       <!-- ============================================ -->
       @if (loading()) {
         <div class="space-y-3">
@@ -274,7 +577,7 @@ import { SettingsService, DashboardWidgetPrefs } from '../../core/services/setti
       <!-- ============================================ -->
       <!-- SECTION 3B: Diagnostic Intelligence           -->
       <!-- ============================================ -->
-      @if (!loading() && latestDiagnostic()) {
+      @if (!loading() && latestDiagnostic() && fm.isEnabled('ai_diagnosis')) {
         <div>
           <div class="flex items-center justify-between mb-3">
             <h2 class="text-sm font-semibold text-gray-800">Diagnostic Intelligence</h2>
@@ -354,7 +657,7 @@ import { SettingsService, DashboardWidgetPrefs } from '../../core/services/setti
       <!-- ============================================ -->
       <!-- SECTION 3C: Treatment Plan Widget            -->
       <!-- ============================================ -->
-      @if (!loading()) {
+      @if (!loading() && fm.isEnabled('treatment_plans')) {
         @if (treatmentPlan(); as tp) {
           <div>
             <div class="flex items-center justify-between mb-3">
@@ -485,7 +788,7 @@ import { SettingsService, DashboardWidgetPrefs } from '../../core/services/setti
           }
 
           <!-- Today's Medications -->
-          @if (data()?.currentMedications?.length) {
+          @if (data()?.currentMedications?.length && fm.isEnabled('medications')) {
             <div>
               <div class="flex items-center justify-between mb-3">
                 <h2 class="text-sm font-semibold text-gray-800">Today's Medications</h2>
@@ -533,7 +836,7 @@ import { SettingsService, DashboardWidgetPrefs } from '../../core/services/setti
       <!-- ============================================ -->
       <!-- SECTION 5B: Wearable Health Snapshot          -->
       <!-- ============================================ -->
-      @if (!loading() && dashboardPrefs()?.show_wearable !== false) {
+      @if (!loading() && dashboardPrefs()?.show_wearable !== false && fm.isEnabled('samsung_health')) {
         <div class="card p-5">
           <div class="flex items-center justify-between mb-3">
             <h2 class="text-sm font-semibold text-gray-800 flex items-center gap-2">
@@ -677,18 +980,22 @@ import { SettingsService, DashboardWidgetPrefs } from '../../core/services/setti
               (dismissed)="showDashboardCamera.set(false)"
             />
           } @else {
-            <div class="grid grid-cols-3 gap-2">
-              <button (click)="openDashboardCamera('wearable')" class="flex flex-col items-center gap-1.5 p-3 bg-gray-50 hover:bg-primary-50 rounded-xl transition-colors border border-gray-100 hover:border-primary-200">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <button (click)="openDashboardCamera('wearable')" class="flex flex-col items-center gap-1.5 p-3 bg-gray-50 hover:bg-primary-50 active:bg-primary-100 rounded-xl transition-colors border border-gray-100 hover:border-primary-200">
                 <span class="text-lg">⌚</span>
                 <span class="text-[10px] text-gray-600 font-medium">Watch Screen</span>
               </button>
-              <button (click)="openDashboardCamera('body_composition')" class="flex flex-col items-center gap-1.5 p-3 bg-gray-50 hover:bg-primary-50 rounded-xl transition-colors border border-gray-100 hover:border-primary-200">
+              <button (click)="openDashboardCamera('body_composition')" class="flex flex-col items-center gap-1.5 p-3 bg-gray-50 hover:bg-primary-50 active:bg-primary-100 rounded-xl transition-colors border border-gray-100 hover:border-primary-200">
                 <span class="text-lg">⚖️</span>
                 <span class="text-[10px] text-gray-600 font-medium">Scale Report</span>
               </button>
-              <button (click)="openDashboardCamera('food')" class="flex flex-col items-center gap-1.5 p-3 bg-gray-50 hover:bg-primary-50 rounded-xl transition-colors border border-gray-100 hover:border-primary-200">
+              <button (click)="openDashboardCamera('food')" class="flex flex-col items-center gap-1.5 p-3 bg-gray-50 hover:bg-primary-50 active:bg-primary-100 rounded-xl transition-colors border border-gray-100 hover:border-primary-200">
                 <span class="text-lg">🍽️</span>
                 <span class="text-[10px] text-gray-600 font-medium">Food Photo</span>
+              </button>
+              <button (click)="navigateToQuickWeight()" class="flex flex-col items-center gap-1.5 p-3 bg-green-50 hover:bg-green-100 active:bg-green-200 rounded-xl transition-colors border border-green-100 hover:border-green-200">
+                <span class="text-lg">⚡</span>
+                <span class="text-[10px] text-green-700 font-medium">Log Weight</span>
               </button>
             </div>
             <p class="text-[10px] text-gray-400 text-center mt-2">Snap any health image — AI will classify and extract data automatically</p>
@@ -699,7 +1006,7 @@ import { SettingsService, DashboardWidgetPrefs } from '../../core/services/setti
       <!-- ============================================ -->
       <!-- SECTION 5C: Today's Diary                    -->
       <!-- ============================================ -->
-      @if (!loading() && dashboardPrefs()?.show_diary !== false) {
+      @if (!loading() && dashboardPrefs()?.show_diary !== false && fm.isEnabled('lifestyle_diary')) {
         <div class="card p-5">
           <div class="flex items-center justify-between mb-3">
             <h2 class="text-sm font-semibold text-gray-800 flex items-center gap-2">
@@ -729,9 +1036,9 @@ import { SettingsService, DashboardWidgetPrefs } from '../../core/services/setti
               </div>
             }
           } @else {
-            <div class="flex items-center justify-between">
+            <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
               <p class="text-xs text-gray-400">How's your day going?</p>
-              <div class="flex gap-1.5">
+              <div class="flex gap-1.5 shrink-0">
                 <button (click)="showDiaryCamera.set(true)" class="text-xs text-primary-600 hover:text-primary-700 font-medium px-3 py-1.5 bg-primary-50 rounded-lg">📸 Food Photo</button>
                 <button (click)="openDiaryFab()" class="text-xs text-primary-600 hover:text-primary-700 font-medium px-3 py-1.5 bg-primary-50 rounded-lg">📝 Add a note</button>
               </div>
@@ -751,9 +1058,38 @@ import { SettingsService, DashboardWidgetPrefs } from '../../core/services/setti
       }
 
       <!-- ============================================ -->
+      <!-- SECTION 5C2: Quick-Log Buttons               -->
+      <!-- ============================================ -->
+      @if (!loading() && quickTapService.currentTimePatterns().length > 0) {
+        <div class="card p-4">
+          <div class="flex items-center justify-between mb-2.5">
+            <h2 class="text-sm font-semibold text-gray-800 flex items-center gap-1.5">
+              <span class="text-base">\u{26A1}</span> Quick Log
+            </h2>
+            <div class="flex items-center gap-2">
+              <button (click)="dashboardSameAsYesterday()" [disabled]="quickTapping()"
+                class="text-[10px] text-gray-500 hover:text-primary-600 font-medium px-2 py-1 rounded-lg hover:bg-primary-50 transition-colors disabled:opacity-40">
+                \u{1F504} Yesterday
+              </button>
+              <button (click)="navigateTo('/diary')" class="text-[11px] text-primary-600 hover:text-primary-700 font-medium">All \u{2192}</button>
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            @for (pattern of quickTapService.currentTimePatterns(); track pattern.id) {
+              <button (click)="dashboardTapPattern(pattern)" [disabled]="quickTapping()"
+                class="inline-flex items-center gap-1 px-3 py-1.5 bg-white border border-gray-200 rounded-full text-xs font-medium text-gray-700 hover:bg-primary-50 hover:border-primary-300 hover:text-primary-700 transition-all disabled:opacity-40 active:scale-95">
+                <span>{{ pattern.emoji }}</span>
+                <span>{{ pattern.label }}</span>
+              </button>
+            }
+          </div>
+        </div>
+      }
+
+      <!-- ============================================ -->
       <!-- SECTION 5D: Today's Checklist Widget         -->
       <!-- ============================================ -->
-      @if (!loading() && dashboardPrefs()?.show_checklist !== false) {
+      @if (!loading() && dashboardPrefs()?.show_checklist !== false && fm.isEnabled('daily_checklist')) {
         <div class="card p-5">
           <div class="flex items-center justify-between mb-3">
             <h2 class="text-sm font-semibold text-gray-800 flex items-center gap-2">
@@ -852,6 +1188,204 @@ import { SettingsService, DashboardWidgetPrefs } from '../../core/services/setti
               </div>
             }
           }
+        </div>
+      }
+
+      <!-- ============================================ -->
+      <!-- SECTION 5D2: Routine Adherence Widget         -->
+      <!-- ============================================ -->
+      @if (!loading() && routineBlueprint() && fm.isEnabled('my_routine')) {
+        <div class="card p-5">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-sm font-semibold text-gray-800 flex items-center gap-2">
+              <span class="text-base">🔄</span> Today's Routine
+            </h2>
+            <button (click)="navigateTo('/my-routine')" class="text-[11px] text-primary-600 hover:text-primary-700 font-medium">Open Check-in &#x2192;</button>
+          </div>
+
+          @if (routineLoading()) {
+            <div class="flex items-center justify-center py-4">
+              <div class="w-5 h-5 border-2 border-primary-200 border-t-primary-600 rounded-full animate-spin"></div>
+            </div>
+          } @else if (routineCheckin()) {
+            <div class="flex items-center gap-5">
+              <!-- Progress Ring -->
+              <div class="relative w-16 h-16 shrink-0">
+                <svg class="w-16 h-16 -rotate-90" viewBox="0 0 80 80">
+                  <circle cx="40" cy="40" r="34" fill="none" stroke="#e5e7eb" stroke-width="5"/>
+                  <circle cx="40" cy="40" r="34" fill="none"
+                    [attr.stroke]="routineAdherence() >= 80 ? '#22c55e' : routineAdherence() >= 50 ? '#eab308' : '#ef4444'"
+                    stroke-width="5" stroke-linecap="round"
+                    [attr.stroke-dasharray]="routineRingDash()"
+                    stroke-dashoffset="0"
+                    class="transition-all duration-500"
+                  />
+                </svg>
+                <div class="absolute inset-0 flex flex-col items-center justify-center">
+                  <span class="text-lg font-bold text-gray-800">{{ routineAdherence() }}%</span>
+                </div>
+              </div>
+
+              <!-- Details -->
+              <div class="flex-1">
+                <div class="text-xs font-medium text-gray-500">{{ routineCompleted() }}/{{ routineTotal() }} completed</div>
+                @if (routineNextSlot(); as next) {
+                  <div class="mt-1.5 text-xs text-gray-600">
+                    <span class="font-medium">Next:</span> {{ getRoutineSlotEmoji(next.category) }} {{ next.label }} at {{ next.time }}
+                  </div>
+                } @else {
+                  <div class="mt-1.5 text-xs text-green-600 font-medium">&#x1F389; All done for today!</div>
+                }
+              </div>
+            </div>
+          } @else {
+            <!-- No check-in yet today -->
+            <div class="flex items-center gap-4">
+              <div class="relative w-16 h-16 shrink-0">
+                <svg class="w-16 h-16 -rotate-90" viewBox="0 0 80 80">
+                  <circle cx="40" cy="40" r="34" fill="none" stroke="#e5e7eb" stroke-width="5"/>
+                </svg>
+                <div class="absolute inset-0 flex flex-col items-center justify-center">
+                  <span class="text-sm font-bold text-gray-400">—</span>
+                </div>
+              </div>
+              <div class="flex-1">
+                <div class="text-xs text-gray-500 mb-1.5">No check-in yet today</div>
+                @if (routineNextSlot(); as next) {
+                  <div class="text-xs text-gray-600">
+                    <span class="font-medium">Next:</span> {{ getRoutineSlotEmoji(next.category) }} {{ next.label }} at {{ next.time }}
+                  </div>
+                }
+                <button (click)="navigateTo('/my-routine')"
+                  class="mt-2 text-xs font-medium px-3 py-1.5 rounded-lg"
+                  style="background: var(--hg-brand-bg); color: var(--hg-brand);">
+                  Start Check-in
+                </button>
+              </div>
+            </div>
+          }
+        </div>
+      }
+
+      <!-- ============================================ -->
+      <!-- SECTION 5D3: Glucose / CGM Snapshot Widget    -->
+      <!-- ============================================ -->
+      @if (!loading() && glucoseTodaySummary() && fm.isEnabled('cgm_glucose')) {
+        <div class="card p-5" style="border-left: 3px solid #e11d48;">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-sm font-semibold text-gray-800 flex items-center gap-2">
+              <span class="text-base">🩸</span> Glucose Today
+            </h2>
+            <button (click)="navigateTo('/glucose')" class="text-[11px] text-primary-600 hover:text-primary-700 font-medium">Full Dashboard &#x2192;</button>
+          </div>
+
+          <div class="grid grid-cols-4 gap-3">
+            <!-- Latest -->
+            <div class="text-center">
+              @if (glucoseLatestReading()) {
+                <div class="text-lg font-bold" [style.color]="getGlucoseDashColor(glucoseLatestReading()!.glucose_mg_dl)">
+                  {{ glucoseLatestReading()!.glucose_mg_dl }}
+                </div>
+              } @else {
+                <div class="text-lg font-bold text-gray-300">—</div>
+              }
+              <div class="text-[9px] text-gray-400 mt-0.5">Latest mg/dL</div>
+            </div>
+
+            <!-- Avg -->
+            <div class="text-center">
+              <div class="text-lg font-bold text-gray-800">{{ glucoseTodaySummary()!.avg_glucose | number:'1.0-0' }}</div>
+              <div class="text-[9px] text-gray-400 mt-0.5">Average</div>
+            </div>
+
+            <!-- TIR -->
+            <div class="text-center">
+              <div class="text-lg font-bold" [style.color]="glucoseTodaySummary()!.time_in_range >= 70 ? '#16a34a' : glucoseTodaySummary()!.time_in_range >= 50 ? '#eab308' : '#ef4444'">
+                {{ glucoseTodaySummary()!.time_in_range | number:'1.0-0' }}%
+              </div>
+              <div class="text-[9px] text-gray-400 mt-0.5">In Range</div>
+            </div>
+
+            <!-- CV -->
+            <div class="text-center">
+              @if (glucoseTodaySummary()!.cv) {
+                <div class="text-lg font-bold" [style.color]="glucoseTodaySummary()!.cv! <= 33 ? '#16a34a' : '#ef4444'">
+                  {{ glucoseTodaySummary()!.cv | number:'1.0-0' }}%
+                </div>
+              } @else {
+                <div class="text-lg font-bold text-gray-300">—</div>
+              }
+              <div class="text-[9px] text-gray-400 mt-0.5">CV</div>
+            </div>
+          </div>
+
+          <!-- Mini TIR bar -->
+          <div class="mt-3 h-2.5 bg-gray-100 rounded-full overflow-hidden flex">
+            <div class="h-full" style="background: #b91c1c;" [style.width.%]="glucoseTodaySummary()!.time_very_low"></div>
+            <div class="h-full" style="background: #ef4444;" [style.width.%]="glucoseTodaySummary()!.time_low"></div>
+            <div class="h-full" style="background: #22c55e;" [style.width.%]="glucoseTodaySummary()!.time_in_range"></div>
+            <div class="h-full" style="background: #eab308;" [style.width.%]="glucoseTodaySummary()!.time_high"></div>
+            <div class="h-full" style="background: #dc2626;" [style.width.%]="glucoseTodaySummary()!.time_very_high"></div>
+          </div>
+          <div class="flex justify-between mt-1 text-[8px] text-gray-400">
+            <span>Very Low</span><span>Low</span><span class="text-green-600 font-medium">In Range</span><span>High</span><span>Very High</span>
+          </div>
+        </div>
+      }
+
+      <!-- ============================================ -->
+      <!-- SECTION 5E: Cycle Tracking Status Card        -->
+      <!-- ============================================ -->
+      @if (!loading() && cycleTrackingEnabled() && fm.isEnabled('womens_health') && cyclePhaseInfo(); as phase) {
+        <div class="card p-5" style="border-left: 3px solid #e11d48;">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-sm font-semibold text-gray-800 flex items-center gap-2">
+              <span class="text-base">🌸</span> Cycle Status
+            </h2>
+            <button (click)="navigateTo('/womens-health')" class="text-[11px] font-medium hover:opacity-80" style="color: #e11d48;">Open Tracker &#x2192;</button>
+          </div>
+
+          <div class="flex items-center gap-4">
+            <!-- Cycle progress ring -->
+            <div class="relative w-16 h-16 shrink-0">
+              <svg class="w-16 h-16 -rotate-90" viewBox="0 0 80 80">
+                <circle cx="40" cy="40" r="34" fill="none" stroke="#fecdd3" stroke-width="5"/>
+                <circle cx="40" cy="40" r="34" fill="none"
+                  [attr.stroke]="getCyclePhaseColor(phase.phase).dot"
+                  stroke-width="5" stroke-linecap="round"
+                  [attr.stroke-dasharray]="getCycleProgressDash()"
+                  stroke-dashoffset="0"
+                  class="transition-all duration-500"
+                />
+              </svg>
+              <div class="absolute inset-0 flex flex-col items-center justify-center">
+                <span class="text-sm font-bold text-gray-800">{{ phase.cycleDay }}</span>
+                <span class="text-[9px] text-gray-400">day</span>
+              </div>
+            </div>
+
+            <!-- Phase info -->
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-1.5 mb-1">
+                <span class="text-sm">{{ getCyclePhaseEmoji(phase.phase) }}</span>
+                <span class="text-sm font-semibold" [style.color]="getCyclePhaseColor(phase.phase).dot">
+                  {{ getCyclePhaseLabel(phase.phase) }} Phase
+                </span>
+              </div>
+              <p class="text-xs text-gray-500">
+                Day {{ phase.dayInPhase }} of {{ phase.totalPhaseDays }} in this phase
+              </p>
+              @if (phase.daysUntilNextPeriod > 0) {
+                <p class="text-[11px] text-gray-400 mt-1">
+                  ~{{ phase.daysUntilNextPeriod }} days until next period
+                </p>
+              } @else {
+                <p class="text-[11px] font-medium mt-1" style="color: #e11d48;">
+                  Period expected soon
+                </p>
+              }
+            </div>
+          </div>
         </div>
       }
 
@@ -973,12 +1507,19 @@ export class DashboardComponent implements OnInit {
   diaryEntries = signal<DiaryEntry[]>([]);
   diarySummary = signal<string | null>(null);
 
+  // Onboarding incomplete card
+  showOnboardingCard = signal(false);
+  onboardingStep = signal(0);
+
   // Longitudinal widget signals
   longitudinalSummary = signal<LongitudinalSummary | null>(null);
   longitudinalLoading = signal(false);
 
   // Dashboard widget visibility from settings
   dashboardPrefs = signal<DashboardWidgetPrefs | null>(null);
+
+  // Quick-tap widget
+  quickTapping = signal(false);
 
   // Health Camera widget
   showDashboardCamera = signal(false);
@@ -991,6 +1532,37 @@ export class DashboardComponent implements OnInit {
   checklistStreak = signal(0);
   checklistLoading = signal(false);
   checklistGenerating = signal(false);
+
+  // Cycle tracking widget signals
+  cyclePhaseInfo = signal<CyclePhaseInfo | null>(null);
+  cycleTrackingEnabled = signal(false);
+
+  // Glucose / CGM widget signals
+  glucoseTodaySummary = signal<CgmDailySummary | null>(null);
+  glucoseLatestReading = signal<CGMReading | null>(null);
+
+  // Routine widget signals
+  routineBlueprint = signal<Blueprint | null>(null);
+  routineCheckin = signal<Checkin | null>(null);
+  routineLoading = signal(false);
+
+  routineAdherence = computed(() => this.routineCheckin()?.overall_adherence ?? 0);
+  routineCompleted = computed(() => this.routineCheckin()?.slots_completed ?? 0);
+  routineTotal = computed(() => this.routineCheckin()?.slots_total ?? 0);
+  routineRingDash = computed(() => {
+    const pct = this.routineAdherence();
+    const circumference = 2 * Math.PI * 34;
+    const filled = (pct / 100) * circumference;
+    return `${filled.toFixed(1)} ${circumference.toFixed(1)}`;
+  });
+  routineNextSlot = computed(() => {
+    const bp = this.routineBlueprint();
+    if (!bp) return null;
+    const now = new Date();
+    const currentTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    const next = bp.time_slots.find(s => s.time > currentTime);
+    return next || null;
+  });
 
   checklistTotal = computed(() => this.checklistItems().length);
   checklistCompleted = computed(() => {
@@ -1284,6 +1856,91 @@ export class DashboardComponent implements OnInit {
     },
   ];
 
+  // ── Health Pillar Score signals ──
+  pillarScore = signal<HealthScore | null>(null);
+  computingPillarScore = signal(false);
+  expandedPillar = signal<string | null>(null);
+
+  pillarRingColor = computed(() => {
+    const ps = this.pillarScore();
+    if (!ps) return '#94a3b8';
+    const s = ps.overall_score;
+    if (s >= 80) return '#22c55e';
+    if (s >= 60) return '#eab308';
+    if (s >= 40) return '#f97316';
+    return '#ef4444';
+  });
+
+  pillarRingDash = computed(() => {
+    const ps = this.pillarScore();
+    if (!ps) return '0 264';
+    const circumference = 2 * Math.PI * 42;
+    const filled = (ps.overall_score / 100) * circumference;
+    return `${filled.toFixed(1)} ${circumference.toFixed(1)}`;
+  });
+
+  pillarScoreLabel = computed(() => {
+    const ps = this.pillarScore();
+    if (!ps) return '';
+    const s = ps.overall_score;
+    if (s >= 85) return 'Excellent';
+    if (s >= 70) return 'Good';
+    if (s >= 55) return 'Fair';
+    if (s >= 40) return 'Needs Work';
+    return 'Poor';
+  });
+
+  pillarCards = computed(() => {
+    const ps = this.pillarScore();
+    if (!ps) return [];
+    const pillars = [
+      { key: 'cardiovascular', icon: '❤️', label: 'Cardio', score: ps.cardiovascular_score, confidence: ps.cardiovascular_confidence },
+      { key: 'recovery_sleep', icon: '😴', label: 'Recovery', score: ps.recovery_sleep_score, confidence: ps.recovery_sleep_confidence },
+      { key: 'physical_fitness', icon: '🏃', label: 'Fitness', score: ps.physical_fitness_score, confidence: ps.physical_fitness_confidence },
+      { key: 'stress_mental', icon: '🧠', label: 'Stress', score: ps.stress_mental_score, confidence: ps.stress_mental_confidence },
+      { key: 'body_metabolic', icon: '⚖️', label: 'Body', score: ps.body_metabolic_score, confidence: ps.body_metabolic_confidence },
+    ];
+    return pillars.map(p => {
+      const detail = ps.pillar_details?.[p.key];
+      const tip = detail?.improvement_tips?.[0] || '';
+      return { ...p, score: Math.round(p.score ?? 0), confidence: Math.round(p.confidence ?? 0), tip };
+    });
+  });
+
+  pillarDataSources = computed(() => {
+    const ps = this.pillarScore();
+    if (!ps?.data_sources) return [];
+    const ds = ps.data_sources;
+    return [
+      { key: 'wearable', label: 'Wearable', available: ds.wearable?.available },
+      { key: 'blood', label: 'Blood Reports', available: ds.blood_reports?.available },
+      { key: 'body', label: 'Body Metrics', available: ds.body_metrics?.available },
+      { key: 'diary', label: 'Diary', available: ds.diary?.available },
+      { key: 'meds', label: 'Medications', available: ds.medications?.available },
+      { key: 'diagnosis', label: 'Diagnosis', available: ds.diagnosis?.available },
+    ];
+  });
+
+  expandedPillarDetail = computed((): PillarDetail | null => {
+    const key = this.expandedPillar();
+    const ps = this.pillarScore();
+    if (!key || !ps?.pillar_details) return null;
+    return ps.pillar_details[key] || null;
+  });
+
+  pillarScoreAge = computed((): string => {
+    const ps = this.pillarScore();
+    if (!ps?.computed_at) return '';
+    const diffMs = Date.now() - new Date(ps.computed_at).getTime();
+    const mins = Math.floor(diffMs / 60000);
+    if (mins < 1) return 'just now';
+    if (mins < 60) return `${mins}m ago`;
+    const hrs = Math.floor(mins / 60);
+    if (hrs < 24) return `${hrs}h ago`;
+    const days = Math.floor(hrs / 24);
+    return `${days}d ago`;
+  });
+
   constructor(
     private dashboardService: DashboardService,
     private chatNavService: ChatNavigationService,
@@ -1294,8 +1951,96 @@ export class DashboardComponent implements OnInit {
     private checklistService: ChecklistService,
     private longitudinalService: LongitudinalService,
     private settingsService: SettingsService,
+    public profileService: HealthProfileService,
+    public notifService: InAppNotificationService,
+    private lifestyleService: LifestyleInsightsService,
+    public gamification: GamificationService,
+    public quickTapService: QuickTapService,
+    private healthScoreService: HealthScoreService,
+    private aiInsightsService: AiHealthInsightsService,
+    private cycleTrackingService: CycleTrackingService,
+    private routineService: RoutineService,
+    private cgmService: CgmService,
     private router: Router,
+    public fm: FeatureModulesService,
+    private routineAutoLogService: RoutineAutoLogService,
   ) {}
+
+  latestInsights = signal<LifestyleSummary | null>(null);
+  latestAiInsight = signal<HealthAIInsights | null>(null);
+
+  aiTrendIcon(): string {
+    const i = this.latestAiInsight();
+    if (!i) return '';
+    return i.overall_trend === 'improving' ? '↗️' : i.overall_trend === 'declining' ? '↘️' : '➡️';
+  }
+
+  aiTrendLabel(): string {
+    const i = this.latestAiInsight();
+    if (!i) return '';
+    return i.overall_trend === 'improving' ? 'Improving' : i.overall_trend === 'declining' ? 'Declining' : 'Stable';
+  }
+
+  aiTrendColor(): string {
+    const i = this.latestAiInsight();
+    if (!i) return 'text-gray-500';
+    return i.overall_trend === 'improving' ? 'text-green-600' : i.overall_trend === 'declining' ? 'text-red-600' : 'text-blue-600';
+  }
+
+  aiInsightsAge(): string | null {
+    return this.aiInsightsService.getInsightsAge();
+  }
+
+  getInsightsScoreColor(score: number): string {
+    if (score >= 80) return '#16a34a';
+    if (score >= 60) return '#3b82f6';
+    if (score >= 40) return '#f59e0b';
+    return '#ef4444';
+  }
+
+  // Gamification dashboard helpers
+  dashboardBreakdown = computed(() => {
+    const s = this.gamification.todayScore();
+    if (!s) return [];
+    return [
+      { key: 'med', icon: '\u{1F48A}', score: s.medication_score, max: 25, color: '#3b82f6' },
+      { key: 'act', icon: '\u{1F3C3}', score: s.activity_score, max: 20, color: '#059669' },
+      { key: 'slp', icon: '\u{1F634}', score: s.sleep_score, max: 20, color: '#8b5cf6' },
+      { key: 'dry', icon: '\u{1F4DD}', score: s.diary_score, max: 15, color: '#7c3aed' },
+      { key: 'chk', icon: '\u{2611}\u{FE0F}', score: s.checklist_score, max: 15, color: '#f59e0b' },
+      { key: 'wgt', icon: '\u{2696}\u{FE0F}', score: s.weight_score, max: 5, color: '#64748b' },
+    ];
+  });
+
+  topStreaks = computed(() => {
+    return this.gamification.streaks()
+      .filter(s => s.current_streak > 0)
+      .sort((a, b) => b.current_streak - a.current_streak)
+      .slice(0, 4)
+      .map(s => ({
+        type: s.streak_type,
+        icon: s.streak_type === 'medication' ? '\u{1F48A}' : s.streak_type === 'diary' ? '\u{1F4DD}' :
+              s.streak_type === 'activity' ? '\u{1F3C3}' : s.streak_type === 'checklist' ? '\u{2611}\u{FE0F}' : '\u{26A1}',
+        current: s.current_streak,
+      }));
+  });
+
+  recentBadges = computed(() => {
+    return this.gamification.earnedBadges().slice(0, 6);
+  });
+
+  getScoreColor(score: number): string {
+    if (score >= 80) return '#16a34a';
+    if (score >= 60) return '#3b82f6';
+    if (score >= 40) return '#f59e0b';
+    return '#ef4444';
+  }
+
+  getScoreDash(score: number, radius: number): string {
+    const circumference = 2 * Math.PI * radius;
+    const filled = (score / 100) * circumference;
+    return `${filled} ${circumference}`;
+  }
 
   async ngOnInit() {
     try {
@@ -1305,7 +2050,7 @@ export class DashboardComponent implements OnInit {
         this.treatmentService.getLatestCompletedPlan().catch(() => null),
         this.wearableService.getTodayEntry().catch(() => null),
         this.diaryService.getTodayEntries().catch(() => [] as DiaryEntry[]),
-        this.diaryService.getDailySummary(new Date().toISOString().split('T')[0]).catch(() => null),
+        this.diaryService.getDailySummary(todayIST()).catch(() => null),
       ]);
       this.data.set(dashboardData);
       this.latestDiagnostic.set(latestDiag);
@@ -1329,6 +2074,80 @@ export class DashboardComponent implements OnInit {
 
     // Load longitudinal data (non-blocking, parallel with checklist)
     this.loadLongitudinalData();
+
+    // Check onboarding status (non-blocking)
+    this.checkOnboardingStatus();
+
+    // Load latest lifestyle insights (non-blocking)
+    this.loadLatestInsights();
+
+    // Load latest AI health insights (non-blocking)
+    this.loadLatestAiInsights();
+
+    // Initialize gamification (non-blocking)
+    this.gamification.initialize();
+
+    // Load quick-tap patterns (non-blocking)
+    this.quickTapService.loadPatterns();
+
+    // Load & auto-compute health pillar scores (non-blocking)
+    this.loadHealthScores();
+
+    // Load cycle tracking status (non-blocking)
+    this.loadCycleData();
+
+    // Load routine data (non-blocking)
+    this.loadRoutineData();
+
+    // Load glucose/CGM data (non-blocking)
+    this.loadGlucoseData();
+
+    // Run routine auto-log (non-blocking, fire-and-forget)
+    this.runAutoLog();
+  }
+
+  private autoLogInterval: any;
+
+  private async runAutoLog(): Promise<void> {
+    try {
+      const result = await this.routineAutoLogService.processAutoLogForToday();
+      if (result.logged > 0) {
+        console.log(`[Dashboard] Auto-logged ${result.logged} routine slots (${result.entries_created} entries)`);
+      }
+    } catch (err) {
+      console.warn('[Dashboard] Auto-log failed:', err);
+    }
+    // Set up periodic check every 15 minutes
+    this.autoLogInterval = setInterval(() => {
+      this.routineAutoLogService.processAutoLogForToday()
+        .catch(err => console.warn('[Dashboard] Periodic auto-log failed:', err));
+    }, 15 * 60 * 1000);
+  }
+
+  private async loadLatestInsights(): Promise<void> {
+    try {
+      await this.lifestyleService.loadLatest('weekly');
+      const summary = this.lifestyleService.currentSummary();
+      if (summary) this.latestInsights.set(summary);
+      // Reset service state so insights page starts fresh
+      this.lifestyleService.currentSummary.set(null);
+    } catch {
+      // non-fatal
+    }
+  }
+
+  private async loadLatestAiInsights(): Promise<void> {
+    try {
+      await this.aiInsightsService.loadLatest();
+      const insight = this.aiInsightsService.currentInsights();
+      if (insight?.insights) {
+        this.latestAiInsight.set(insight.insights as HealthAIInsights);
+      }
+      // Reset service state so insights page starts fresh
+      this.aiInsightsService.currentInsights.set(null);
+    } catch {
+      // non-fatal
+    }
   }
 
   private async loadDashboardPrefs(): Promise<void> {
@@ -1337,6 +2156,22 @@ export class DashboardComponent implements OnInit {
       this.dashboardPrefs.set(settings.dashboard_widgets);
     } catch {
       // Non-fatal — default to showing all widgets
+    }
+  }
+
+  private async checkOnboardingStatus(): Promise<void> {
+    try {
+      const settings = await this.settingsService.getSettings();
+      if (!settings.onboarding_completed && !settings.onboarding_skipped) {
+        this.showOnboardingCard.set(true);
+        this.onboardingStep.set(settings.onboarding_step ?? 0);
+      } else if (settings.onboarding_skipped && !settings.onboarding_completed) {
+        // Skipped but not fully completed — show gentle reminder
+        this.showOnboardingCard.set(true);
+        this.onboardingStep.set(settings.onboarding_step ?? 0);
+      }
+    } catch {
+      // Non-fatal
     }
   }
 
@@ -1376,8 +2211,125 @@ export class DashboardComponent implements OnInit {
     }
   }
 
+  // ── Health Pillar Score methods ──
+
+  private async loadHealthScores(): Promise<void> {
+    const profileId = this.profileService.activeProfileId();
+    if (!profileId) return;
+
+    try {
+      // 1. Try loading the latest score first
+      const latest = await this.healthScoreService.getLatestScore(profileId);
+      if (latest) {
+        this.pillarScore.set(latest);
+      }
+
+      // 2. Check if recomputation is needed (stale, or no score yet)
+      const shouldRecompute = await this.healthScoreService.shouldRecompute(profileId);
+      if (shouldRecompute) {
+        this.computingPillarScore.set(true);
+        try {
+          const newScore = await this.healthScoreService.computeScore(profileId);
+          if (newScore) {
+            this.pillarScore.set(newScore);
+          }
+        } catch (err) {
+          console.warn('[Dashboard] Health score computation failed:', err);
+        } finally {
+          this.computingPillarScore.set(false);
+        }
+      }
+    } catch (err) {
+      console.warn('[Dashboard] Health score load failed:', err);
+    }
+  }
+
+  togglePillarExpand(key: string): void {
+    this.expandedPillar.set(this.expandedPillar() === key ? null : key);
+  }
+
+  getPillarColor(score: number): string {
+    if (score >= 80) return '#16a34a';
+    if (score >= 60) return '#3b82f6';
+    if (score >= 40) return '#f59e0b';
+    return '#ef4444';
+  }
+
+  getExpandedPillarLabel(): string {
+    const key = this.expandedPillar();
+    if (!key) return '';
+    const labels: Record<string, string> = {
+      cardiovascular: 'Cardiovascular Health',
+      recovery_sleep: 'Recovery & Sleep',
+      physical_fitness: 'Physical Fitness',
+      stress_mental: 'Stress & Mental Wellness',
+      body_metabolic: 'Body & Metabolic Health',
+    };
+    return labels[key] || key;
+  }
+
+  getExpandedPillarName(key: string): string {
+    const names: Record<string, string> = {
+      cardiovascular: 'Cardiovascular',
+      recovery_sleep: 'Recovery & Sleep',
+      physical_fitness: 'Physical Fitness',
+      stress_mental: 'Stress & Mental',
+      body_metabolic: 'Body & Metabolic',
+    };
+    return names[key] || key;
+  }
+
+  getPillarGradient(key: string): string {
+    const gradients: Record<string, string> = {
+      cardiovascular: 'linear-gradient(135deg, #fff1f2, #fecdd3)',
+      recovery_sleep: 'linear-gradient(135deg, #eef2ff, #e0e7ff)',
+      physical_fitness: 'linear-gradient(135deg, #f0fdf4, #dcfce7)',
+      stress_mental: 'linear-gradient(135deg, #fffbeb, #fef3c7)',
+      body_metabolic: 'linear-gradient(135deg, #eff6ff, #dbeafe)',
+    };
+    return gradients[key] || 'linear-gradient(135deg, #f8fafc, #f1f5f9)';
+  }
+
+  getPillarAccent(key: string): string {
+    const accents: Record<string, string> = {
+      cardiovascular: '#e11d48',
+      recovery_sleep: '#7c3aed',
+      physical_fitness: '#16a34a',
+      stress_mental: '#d97706',
+      body_metabolic: '#2563eb',
+    };
+    return accents[key] || '#64748b';
+  }
+
+  getPillarTextColor(key: string): string {
+    const colors: Record<string, string> = {
+      cardiovascular: '#9f1239',
+      recovery_sleep: '#4c1d95',
+      physical_fitness: '#14532d',
+      stress_mental: '#78350f',
+      body_metabolic: '#1e3a5f',
+    };
+    return colors[key] || '#334155';
+  }
+
+  getPillarTrendIcon(p: { score: number }): string {
+    return '→';
+  }
+
+  getPillarTrendVal(p: { score: number }): string {
+    return '';
+  }
+
+  getPillarTrendColor(p: { score: number }): string {
+    return '#94a3b8';
+  }
+
   navigateTo(route: string) {
     this.router.navigate([route]);
+  }
+
+  navigateToQuickWeight() {
+    this.router.navigate(['/body-composition'], { queryParams: { action: 'quick-weight' } });
   }
 
   handleAction(action: ActionItem) {
@@ -1499,7 +2451,7 @@ export class DashboardComponent implements OnInit {
     this.showDashboardCamera.set(false);
     // Reload wearable data if saved there
     this.wearableService.getLatestEntry().then(w => {
-      const today = new Date().toISOString().split('T')[0];
+      const today = todayIST();
       if (w && w.date === today) this.wearableToday.set(w);
     }).catch(() => {});
     // Reload diary entries too
@@ -1536,5 +2488,140 @@ export class DashboardComponent implements OnInit {
     } catch {
       return dateStr;
     }
+  }
+
+  // Profile helpers
+  activeProfileName = computed(() => this.profileService.activeProfileName());
+
+  getProfileRelLabel(rel: string): string {
+    return RELATIONSHIP_LABELS[rel as ProfileRelationship] || rel;
+  }
+
+  // Notification widget helper
+  getNotifTypeConfig(type: NotificationType) {
+    return NOTIFICATION_TYPE_CONFIG[type] || { icon: '🔔', color: '#64748b', bgColor: '#f8fafc', borderColor: '#e2e8f0' };
+  }
+
+  // Quick-tap widget helpers
+  async dashboardTapPattern(pattern: QuickTapPattern): Promise<void> {
+    this.quickTapping.set(true);
+    try {
+      const success = await this.quickTapService.tap(pattern);
+      if (success) {
+        // Refresh diary entries to show the new entry
+        const entries = await this.diaryService.getTodayEntries();
+        this.diaryEntries.set(entries);
+      }
+    } finally {
+      this.quickTapping.set(false);
+    }
+  }
+
+  async dashboardSameAsYesterday(): Promise<void> {
+    this.quickTapping.set(true);
+    try {
+      const success = await this.quickTapService.logSameAsYesterday();
+      if (success) {
+        const entries = await this.diaryService.getTodayEntries();
+        this.diaryEntries.set(entries);
+      }
+    } finally {
+      this.quickTapping.set(false);
+    }
+  }
+
+  // ============================
+  // Cycle tracking widget helpers
+  // ============================
+  private async loadCycleData(): Promise<void> {
+    try {
+      const enabled = await this.cycleTrackingService.isCycleTrackingEnabled();
+      this.cycleTrackingEnabled.set(enabled);
+      if (!enabled) return;
+
+      // Use the service's calculateCyclePhase which handles everything internally
+      const today = new Date();
+      const todayStr = today.toISOString().split('T')[0];
+      const phase = await this.cycleTrackingService.calculateCyclePhase(todayStr);
+      if (phase) {
+        this.cyclePhaseInfo.set(phase);
+      }
+    } catch {
+      // non-fatal
+    }
+  }
+
+  getCyclePhaseLabel(phase: string): string {
+    return CYCLE_PHASE_LABELS[phase as keyof typeof CYCLE_PHASE_LABELS] ?? phase;
+  }
+
+  getCyclePhaseEmoji(phase: string): string {
+    return CYCLE_PHASE_EMOJIS[phase as keyof typeof CYCLE_PHASE_EMOJIS] ?? '';
+  }
+
+  getCyclePhaseColor(phase: string): { bg: string; text: string; border: string; dot: string } {
+    return CYCLE_PHASE_COLORS[phase as keyof typeof CYCLE_PHASE_COLORS] ?? { bg: 'bg-gray-50', text: 'text-gray-700', border: 'border-gray-200', dot: '#9ca3af' };
+  }
+
+  getCycleProgressDash(): string {
+    const info = this.cyclePhaseInfo();
+    if (!info) return '0 213.6';
+    const pct = info.cycleDay / info.totalCycleDays;
+    const circumference = 2 * Math.PI * 34;
+    const filled = pct * circumference;
+    return `${filled.toFixed(1)} ${circumference.toFixed(1)}`;
+  }
+
+  // ============================
+  // Routine widget helpers
+  // ============================
+  private async loadRoutineData(): Promise<void> {
+    this.routineLoading.set(true);
+    try {
+      const [bp, checkin] = await Promise.all([
+        this.routineService.getActiveBlueprint(),
+        this.routineService.getTodayCheckin(),
+      ]);
+      this.routineBlueprint.set(bp);
+      this.routineCheckin.set(checkin);
+    } catch {
+      // non-fatal
+    } finally {
+      this.routineLoading.set(false);
+    }
+  }
+
+  getRoutineSlotEmoji(category: string): string {
+    const emojis: Record<string, string> = {
+      wake: '\u2600\uFE0F', meal: '\uD83C\uDF7D\uFE0F', supplement: '\uD83D\uDC8A',
+      exercise: '\uD83C\uDFC3', work: '\uD83D\uDCBC', rest: '\u2615',
+      sleep: '\uD83D\uDE34', water: '\uD83D\uDCA7', custom: '\uD83D\uDCDD',
+    };
+    return emojis[category] || '\uD83D\uDCDD';
+  }
+
+  // ============================
+  // Glucose / CGM widget helpers
+  // ============================
+  private async loadGlucoseData(): Promise<void> {
+    try {
+      const today = todayIST();
+      const [summary, latest] = await Promise.all([
+        this.cgmService.getDailySummary(today),
+        this.cgmService.getLatestReading(),
+      ]);
+      this.glucoseTodaySummary.set(summary);
+      this.glucoseLatestReading.set(latest);
+    } catch {
+      // non-fatal — CGM data may not exist
+    }
+  }
+
+  getGlucoseDashColor(mg: number): string {
+    if (mg < 54) return '#b91c1c';
+    if (mg < 70) return '#ef4444';
+    if (mg <= 180) return '#16a34a';
+    if (mg <= 250) return '#eab308';
+    return '#dc2626';
   }
 }

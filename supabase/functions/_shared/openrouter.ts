@@ -48,16 +48,30 @@ export type ErrorType =
   | "server_error"
   | "unknown";
 
-// Cost per million tokens (input, output) for each model
+// Cost per million tokens (input, output) for each model — updated Feb 2026
 export const MODEL_COSTS: Record<string, { input: number; output: number }> = {
+  // Anthropic
   "anthropic/claude-opus-4.6":     { input: 5.0,   output: 25.0 },
-  "anthropic/claude-sonnet-4.5":   { input: 3.0,   output: 15.0 },
-  "anthropic/claude-opus-4.5":     { input: 15.0,  output: 75.0 },
+  "anthropic/claude-sonnet-4.6":   { input: 3.0,   output: 15.0 },
+  "anthropic/claude-sonnet-4.5":   { input: 3.0,   output: 15.0 },  // Legacy
+  "anthropic/claude-haiku-4.5":    { input: 1.0,   output: 5.0 },
+  "anthropic/claude-sonnet-4":     { input: 3.0,   output: 15.0 },
+  "anthropic/claude-opus-4.5":     { input: 5.0,   output: 25.0 },
   "anthropic/claude-opus-4":       { input: 15.0,  output: 75.0 },
+  // OpenAI
   "openai/gpt-5.2":               { input: 1.75,  output: 14.0 },
   "openai/gpt-5":                  { input: 1.25,  output: 10.0 },
+  "openai/o3":                     { input: 2.0,   output: 8.0 },
+  "openai/o4-mini":                { input: 1.10,  output: 4.40 },
+  "openai/gpt-4o":                 { input: 2.50,  output: 10.0 },
+  // Google
   "google/gemini-3-pro-preview":   { input: 2.0,   output: 12.0 },
+  "google/gemini-3-flash-preview": { input: 0.50,  output: 3.0 },
   "google/gemini-2.5-pro":         { input: 1.25,  output: 10.0 },
+  "google/gemini-2.5-flash":       { input: 0.15,  output: 0.60 },
+  // Z.ai
+  "z-ai/glm-5":                   { input: 0.75,  output: 2.55 },
+  "z-ai/glm-4.5v":                { input: 0.60,  output: 1.80 },
 };
 
 /**
@@ -116,6 +130,40 @@ function classifyError(
   if (status && status >= 500) return "server_error";
   if (errorBody.includes("empty") || errorBody.includes("no content")) return "empty_response";
   return "unknown";
+}
+
+/**
+ * Log AI usage to ai_usage_log table. Fire-and-forget — never blocks callers.
+ */
+export async function logAIUsage(
+  supabaseClient: { from: (table: string) => any },
+  params: {
+    user_id: string;
+    profile_id: string;
+    function_name: string;
+    result: OpenRouterResult;
+  },
+): Promise<void> {
+  try {
+    const { user_id, profile_id, function_name, result } = params;
+    const cost = estimateCost(result.model, result.usage);
+
+    await supabaseClient.from("ai_usage_log").insert({
+      user_id,
+      profile_id,
+      function_name,
+      model_id: result.model,
+      input_tokens: result.usage?.prompt_tokens ?? 0,
+      output_tokens: result.usage?.completion_tokens ?? 0,
+      total_tokens: result.usage?.total_tokens ?? 0,
+      cost_usd: cost,
+      latency_ms: result.latency_ms,
+      status: result.success ? "success" : "error",
+      error_message: result.error ?? null,
+    });
+  } catch (err) {
+    console.warn("[logAIUsage] Failed to log:", err);
+  }
 }
 
 /**

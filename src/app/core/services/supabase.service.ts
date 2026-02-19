@@ -9,7 +9,16 @@ export class SupabaseService {
   private supabase: SupabaseClient;
 
   constructor() {
-    this.supabase = createClient(environment.supabaseUrl, environment.supabaseAnonKey);
+    this.supabase = createClient(environment.supabaseUrl, environment.supabaseAnonKey, {
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: true,
+        flowType: 'pkce',
+        storageKey: 'sb-healthguard-auth-token',
+        lockAcquireTimeout: 10000, // Wait up to 10s for lock instead of failing immediately
+      } as any,
+    });
   }
 
   get client(): SupabaseClient {
@@ -26,8 +35,31 @@ export class SupabaseService {
     return this.supabase.auth.signInWithPassword({ email, password });
   }
 
+  signInWithGoogle() {
+    return this.supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: window.location.origin + '/auth/callback',
+        queryParams: {
+          access_type: 'offline',
+          prompt: 'consent',
+        },
+      },
+    });
+  }
+
   signOut() {
     return this.supabase.auth.signOut();
+  }
+
+  getUser() {
+    return this.supabase.auth.getUser();
+  }
+
+  resetPasswordForEmail(email: string) {
+    return this.supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: window.location.origin + '/auth/callback',
+    });
   }
 
   getSession() {

@@ -33,13 +33,23 @@ interface ProfileSummary {
   };
 }
 
+interface BiomarkerContext {
+  abnormalResults: { name: string; value: string; status: string; date: string }[];
+  medicationMonitoring: { medication: string; requiredTests: string[] }[];
+  weakPillars: { pillar: string; score: number }[];
+  stalledTargets: { biomarker: string; status: string }[];
+  coveredTestCount: number;
+}
+
 interface RequestBody {
   profileSummary: ProfileSummary;
   tests: {
-    essential: { name: string; key: string }[];
-    recommended: { name: string; key: string; reasons: string[] }[];
+    essential: { name: string; key: string; urgency?: string; lastTested?: string }[];
+    recommended: { name: string; key: string; reasons?: string[]; urgency?: string; lastTested?: string }[];
     optional: { name: string; key: string }[];
+    covered?: { name: string; key: string; lastTested?: string; lastValue?: string }[];
   };
+  biomarkerContext?: BiomarkerContext;
 }
 
 Deno.serve(async (req: Request) => {
@@ -62,10 +72,10 @@ Deno.serve(async (req: Request) => {
     }
 
     const body: RequestBody = await req.json();
-    const { profileSummary, tests } = body;
+    const { profileSummary, tests, biomarkerContext } = body;
 
     // Build prompt
-    const prompt = buildPrompt(profileSummary, tests);
+    const prompt = buildPrompt(profileSummary, tests, biomarkerContext);
 
     // Call Claude API
     const claudeResponse = await fetch("https://api.anthropic.com/v1/messages", {
@@ -76,7 +86,7 @@ Deno.serve(async (req: Request) => {
         "anthropic-version": "2023-06-01",
       },
       body: JSON.stringify({
-        model: "claude-sonnet-4-20250514",
+        model: "claude-sonnet-4-20250514",  // Direct Anthropic API — update when sonnet 4.6 model string is available
         max_tokens: 1024,
         messages: [
           {
@@ -123,7 +133,11 @@ Deno.serve(async (req: Request) => {
   }
 });
 
-function buildPrompt(profile: ProfileSummary, tests: RequestBody["tests"]): string {
+function buildPrompt(
+  profile: ProfileSummary,
+  tests: RequestBody["tests"],
+  biomarkerContext?: BiomarkerContext,
+): string {
   const conditionsList = profile.conditions.length > 0
     ? profile.conditions.join(", ")
     : "None reported";
@@ -133,18 +147,85 @@ function buildPrompt(profile: ProfileSummary, tests: RequestBody["tests"]): stri
     : "None reported";
 
   const recommendedList = tests.recommended
-    .map((t) => `- ${t.name} (Reason: ${t.reasons.join("; ")})`)
+    .map((t) => {
+      const reasons = t.reasons ? ` (Reason: ${t.reasons.join("; ")})` : "";
+      const urgency = t.urgency && t.urgency !== "low" ? ` [${t.urgency.toUpperCase()}]` : "";
+      const lastTested = t.lastTested ? ` — Last tested: ${t.lastTested}` : "";
+      return `- ${t.name}${urgency}${reasons}${lastTested}`;
+    })
     .join("\n");
 
-  const essentialList = tests.essential.map((t) => `- ${t.name}`).join("\n");
+  const essentialList = tests.essential
+    .map((t) => {
+      const urgency = t.urgency && t.urgency !== "low" ? ` [${t.urgency.toUpperCase()}]` : "";
+      const lastTested = t.lastTested ? ` — Last tested: ${t.lastTested}` : "";
+      return `- ${t.name}${urgency}${lastTested}`;
+    })
+    .join("\n");
+
   const optionalList = tests.optional.map((t) => `- ${t.name}`).join("\n");
+
+  // Build covered tests list
+  let coveredSection = "";
+  if (tests.covered && tests.covered.length > 0) {
+    const coveredList = tests.covered
+      .map((t) => {
+        const lastTested = t.lastTested ? ` — Last tested: ${t.lastTested}` : "";
+        const lastValue = t.lastValue ? ` (${t.lastValue})` : "";
+        return `- ${t.name}${lastValue}${lastTested}`;
+      })
+      .join("\n");
+    coveredSection = `\nAlready Covered (recent normal results, no action needed):\n${coveredList}\n`;
+  }
 
   let womensNote = "";
   if (profile.womensHealth) {
     womensNote = `\nWomen's Health: PCOD: ${profile.womensHealth.pcod ? "Yes" : "No"}, Menopause Status: ${profile.womensHealth.menopause}`;
   }
 
-  return `You are a preventive health advisor. Based on the following health profile, provide a personalized summary of why these screening tests are recommended.
+  // Build biomarker context section
+  let biomarkerSection = "";
+  if (biomarkerContext) {
+    const parts: string[] = [];
+
+    if (biomarkerContext.abnormalResults.length > 0) {
+      const abnormalList = biomarkerContext.abnormalResults
+        .map((r) => `  - ${r.name}: ${r.value} (${r.status}, tested ${r.date})`)
+        .join("\n");
+      parts.push(`Recent Abnormal Results:\n${abnormalList}`);
+    }
+
+    if (biomarkerContext.medicationMonitoring.length > 0) {
+      const medList = biomarkerContext.medicationMonitoring
+        .map((m) => `  - ${m.medication}: requires ${m.requiredTests.join(", ")}`)
+        .join("\n");
+      parts.push(`Medication Monitoring Needs:\n${medList}`);
+    }
+
+    if (biomarkerContext.weakPillars.length > 0) {
+      const pillarList = biomarkerContext.weakPillars
+        .map((p) => `  - ${p.pillar}: ${p.score}/100`)
+        .join("\n");
+      parts.push(`Weak Health Score Pillars (below 50):\n${pillarList}`);
+    }
+
+    if (biomarkerContext.stalledTargets.length > 0) {
+      const targetList = biomarkerContext.stalledTargets
+        .map((t) => `  - ${t.biomarker}: ${t.status}`)
+        .join("\n");
+      parts.push(`Stalled/Worsened Treatment Targets:\n${targetList}`);
+    }
+
+    if (biomarkerContext.coveredTestCount > 0) {
+      parts.push(`Tests Already Covered by Recent Results: ${biomarkerContext.coveredTestCount}`);
+    }
+
+    if (parts.length > 0) {
+      biomarkerSection = `\nHEALTH DATA INSIGHTS:\n${parts.join("\n\n")}\n`;
+    }
+  }
+
+  return `You are a preventive health advisor. Based on the following health profile and medical data, provide a personalized summary of why these screening tests are recommended.
 
 HEALTH PROFILE:
 - Age: ${profile.age}
@@ -156,10 +237,10 @@ HEALTH PROFILE:
 - Smoking: ${profile.lifestyle.smoking}
 - Alcohol: ${profile.lifestyle.alcohol}
 - Exercise: ${profile.lifestyle.exercise}${womensNote}
-
+${biomarkerSection}
 RECOMMENDED TESTS:
 
-Essential (for all adults):
+Essential (core health panel):
 ${essentialList}
 
 Recommended (based on risk factors):
@@ -167,28 +248,30 @@ ${recommendedList || "None triggered"}
 
 Optional (wellness optimization):
 ${optionalList}
-
+${coveredSection}
 Please respond in EXACTLY this JSON format (no markdown, no code fences):
 {
-  "summary": "A 2-3 sentence personalized health screening overview explaining the key focus areas for this person.",
+  "summary": "A 2-3 sentence personalized health screening overview explaining the key focus areas for this person. If there are abnormal results or medication monitoring needs, mention them specifically.",
   "tierNotes": {
-    "essential": "One sentence about why the essential panel matters for this person specifically.",
-    "recommended": "One sentence about the key risk factors that triggered the recommended tests.",
-    "optional": "One sentence about what the optional tests can reveal for wellness optimization."
+    "essential": "One sentence about why the essential panel matters for this person specifically. Reference any urgent or overdue tests.",
+    "recommended": "One sentence about the key risk factors that triggered the recommended tests. Mention medication monitoring or abnormal results if applicable.",
+    "optional": "One sentence about what the optional tests can reveal for wellness optimization."${tests.covered && tests.covered.length > 0 ? ',\n    "covered": "One sentence explaining which tests are already covered by recent normal results and when they should be retested."' : ""}
   },
-  "observations": "1-2 sentences with any additional health observations or lifestyle suggestions relevant to this person's profile."
+  "observations": "1-2 sentences with additional health observations. If health data is available, reference specific findings (abnormal biomarkers, weak health pillars, stalled treatment targets). Include lifestyle suggestions relevant to this person's profile."
 }
 
 Important:
 - Be warm, empathetic, and encouraging. Use "you/your" language.
 - Do NOT diagnose. Use phrases like "your profile suggests", "it may be helpful to monitor".
+- If abnormal results are present, mention them specifically but reassuringly.
+- If medication monitoring is needed, explain why these tests matter for safe medication use.
 - Keep each field concise (1-3 sentences max).
 - Return ONLY valid JSON, no other text.`;
 }
 
 function parseClaudeResponse(raw: string): {
   summary: string | null;
-  tierNotes: { essential: string; recommended: string; optional: string } | null;
+  tierNotes: { essential: string; recommended: string; optional: string; covered?: string } | null;
   observations: string | null;
 } {
   try {

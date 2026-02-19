@@ -3,12 +3,14 @@ import { Router } from '@angular/router';
 import { ProfileService, FullProfile } from '../../core/services/profile.service';
 import { ScreeningService } from '../../core/services/screening.service';
 import { ScreeningEngineService } from '../../core/services/screening-engine.service';
+import { ScreeningDataService } from '../../core/services/screening-data.service';
 import { NotificationService } from '../../core/services/notification.service';
 import {
   ScreeningPlan,
   ScreeningPlanTest,
   TieredRecommendation,
   AiTierNotes,
+  ScreeningHealthData,
 } from '../../core/models/screening.model';
 import { ProfileIncompleteComponent } from './components/profile-incomplete.component';
 import { AISummaryCardComponent } from './components/ai-summary-card.component';
@@ -29,9 +31,22 @@ type ViewState = 'loading' | 'incomplete' | 'error' | 'recommendations' | 'check
   template: `
     <div class="max-w-4xl mx-auto animate-fade-in">
       <!-- Header -->
-      <div class="mb-5">
-        <h1 class="text-xl font-bold text-gray-900">Screening Recommendations</h1>
-        <p class="text-sm text-gray-500 mt-0.5">Personalized preventive health screening panel based on your profile</p>
+      <div class="flex items-start justify-between mb-5">
+        <div>
+          <h1 class="text-xl font-bold text-gray-900">Screening Recommendations</h1>
+          <p class="text-sm text-gray-500 mt-0.5">Personalized preventive health screening panel based on your profile</p>
+        </div>
+        @if (viewState() === 'recommendations' || viewState() === 'checklist') {
+          <button
+            (click)="regeneratePlan()"
+            class="text-xs text-gray-400 hover:text-primary-600 flex items-center gap-1.5 transition-colors mt-1 shrink-0"
+          >
+            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            Refresh
+          </button>
+        }
       </div>
 
       <!-- Loading -->
@@ -78,24 +93,6 @@ type ViewState = 'loading' | 'incomplete' | 'error' | 'recommendations' | 'check
       <!-- Recommendations View (draft plan) -->
       @if (viewState() === 'recommendations') {
         <div class="space-y-4">
-          <!-- Staleness Banner -->
-          @if (isStale()) {
-            <div class="bg-amber-50 border border-amber-200 rounded-lg p-4 flex items-center justify-between">
-              <div class="flex items-center gap-3">
-                <svg class="w-5 h-5 text-amber-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M12 3a9 9 0 100 18 9 9 0 000-18z" />
-                </svg>
-                <p class="text-sm text-amber-800">Your profile has changed since this plan was generated.</p>
-              </div>
-              <button
-                (click)="regeneratePlan()"
-                class="text-sm font-medium text-amber-700 hover:text-amber-900 shrink-0 ml-3"
-              >
-                Regenerate
-              </button>
-            </div>
-          }
-
           <!-- AI Summary -->
           <app-ai-summary-card
             [loading]="aiLoading()"
@@ -139,6 +136,19 @@ type ViewState = 'loading' | 'incomplete' | 'error' | 'recommendations' | 'check
             (toggleAllClicked)="toggleAllInTier('optional')"
           />
 
+          <!-- Already Covered Tests -->
+          @if (coveredTests().length > 0) {
+            <app-test-tier-section
+              tier="covered"
+              title="Already Covered"
+              subtitle="Tests with recent normal results — no action needed"
+              [tierNote]="aiTierNotes()?.covered ?? ''"
+              [tests]="coveredTests()"
+              [collapsedByDefault]="true"
+              [readonly]="true"
+            />
+          }
+
           <!-- Summary Bar & Finalize -->
           <div class="card p-5">
             <div class="flex items-center justify-between">
@@ -148,6 +158,9 @@ type ViewState = 'loading' | 'incomplete' | 'error' | 'recommendations' | 'check
                 </p>
                 <p class="text-xs text-gray-500 mt-0.5">
                   Review your selection and finalize when ready
+                  @if (coveredTests().length > 0) {
+                    <span class="text-accent-600"> · {{ coveredTests().length }} already covered</span>
+                  }
                 </p>
               </div>
               <button
@@ -197,6 +210,7 @@ export class ScreeningComponent implements OnInit {
   allTests = signal<ScreeningPlanTest[]>([]);
   profile = signal<FullProfile | null>(null);
   recommendation = signal<TieredRecommendation | null>(null);
+  healthData = signal<ScreeningHealthData | null>(null);
 
   // AI state
   aiLoading = signal(false);
@@ -205,19 +219,20 @@ export class ScreeningComponent implements OnInit {
   aiObservations = signal<string | null>(null);
 
   // UI state
-  isStale = signal(false);
   finalizing = signal(false);
 
   // Computed: filter tests by tier
   essentialTests = computed(() => this.allTests().filter(t => t.tier === 'essential'));
   recommendedTests = computed(() => this.allTests().filter(t => t.tier === 'recommended'));
   optionalTests = computed(() => this.allTests().filter(t => t.tier === 'optional'));
-  selectedCount = computed(() => this.allTests().filter(t => t.is_selected).length);
+  coveredTests = computed(() => this.allTests().filter(t => t.tier === 'covered'));
+  selectedCount = computed(() => this.allTests().filter(t => t.is_selected && t.tier !== 'covered').length);
 
   constructor(
     private profileService: ProfileService,
     private screeningService: ScreeningService,
     private engine: ScreeningEngineService,
+    private screeningDataService: ScreeningDataService,
     private notifications: NotificationService,
     private router: Router,
   ) {}
@@ -233,10 +248,13 @@ export class ScreeningComponent implements OnInit {
   async initialize() {
     try {
       this.viewState.set('loading');
-      this.loadingMessage.set('Loading your health profile...');
+      this.loadingMessage.set('Analyzing your health data...');
 
-      // 1. Load profile
-      const fullProfile = await this.profileService.loadFullProfile();
+      // 1. Gather all health data in parallel (profile + biomarkers + medications + scores + targets + events)
+      const data = await this.screeningDataService.gatherScreeningData();
+      this.healthData.set(data);
+
+      const fullProfile = data.fullProfile;
       this.profile.set(fullProfile);
 
       // 2. Check if profile is complete
@@ -251,7 +269,27 @@ export class ScreeningComponent implements OnInit {
       const existingPlan = await this.screeningService.loadLatestPlan();
 
       if (existingPlan) {
-        // Load tests for existing plan
+        // Check if plan is stale due to new biomarker data or engine/profile changes
+        const planCreatedAt = new Date(existingPlan.created_at ?? 0);
+        const hasNewBiomarkerData = data.recentBiomarkers.some(
+          b => new Date(b.reportDate) > planCreatedAt,
+        );
+        const currentHash = this.engine.computeProfileHash(fullProfile);
+        const isProfileOrEngineStale = existingPlan.profile_snapshot_hash !== currentHash;
+
+        if (hasNewBiomarkerData || isProfileOrEngineStale) {
+          // Auto-regenerate — new health data or engine/profile changes detected
+          this.loadingMessage.set(
+            hasNewBiomarkerData
+              ? 'New health data detected, updating your plan...'
+              : 'Profile changes detected, regenerating plan...',
+          );
+          await this.screeningService.deletePlan(existingPlan.id!);
+          await this.generateNewPlan(data);
+          return;
+        }
+
+        // Plan is fresh — load tests from DB
         const tests = await this.screeningService.loadPlanTests(existingPlan.id!);
         this.plan.set(existingPlan);
         this.allTests.set(tests);
@@ -260,10 +298,6 @@ export class ScreeningComponent implements OnInit {
         this.aiSummary.set(existingPlan.ai_summary ?? null);
         this.aiTierNotes.set(existingPlan.ai_tier_notes ?? null);
         this.aiObservations.set(existingPlan.ai_observations ?? null);
-
-        // Check staleness
-        const currentHash = this.engine.computeProfileHash(fullProfile);
-        this.isStale.set(existingPlan.profile_snapshot_hash !== currentHash);
 
         // Show appropriate view
         if (existingPlan.status === 'finalized' || existingPlan.status === 'completed') {
@@ -279,8 +313,8 @@ export class ScreeningComponent implements OnInit {
       }
 
       // 4. No existing plan — generate fresh
-      this.loadingMessage.set('Analyzing your health profile...');
-      await this.generateNewPlan(fullProfile);
+      this.loadingMessage.set('Building your personalized screening plan...');
+      await this.generateNewPlan(data);
 
     } catch (err: any) {
       console.error('[ScreeningComponent] initialize error:', err);
@@ -298,16 +332,16 @@ export class ScreeningComponent implements OnInit {
   // Plan Generation
   // ============================
 
-  private async generateNewPlan(fullProfile: FullProfile) {
+  private async generateNewPlan(data: ScreeningHealthData) {
     try {
-      // Run rule engine (client-side, instant)
-      const recommendation = this.engine.generateRecommendations(fullProfile);
+      // Run data-driven rule engine (uses biomarkers, medications, health scores, etc.)
+      const recommendation = this.engine.generateRecommendations(data);
       this.recommendation.set(recommendation);
 
       this.loadingMessage.set('Creating your screening plan...');
 
       // Save plan to DB
-      const { plan, tests } = await this.screeningService.createPlan(recommendation, fullProfile);
+      const { plan, tests } = await this.screeningService.createPlan(recommendation, data.fullProfile);
       this.plan.set(plan);
       this.allTests.set(tests);
 
@@ -315,7 +349,7 @@ export class ScreeningComponent implements OnInit {
       this.viewState.set('recommendations');
 
       // Trigger AI summary async (non-blocking)
-      this.triggerAISummary(fullProfile);
+      this.triggerAISummary(data.fullProfile);
 
     } catch (err: any) {
       console.error('[ScreeningComponent] generateNewPlan error:', err);
@@ -339,7 +373,8 @@ export class ScreeningComponent implements OnInit {
       const recommendation = this.recommendation()
         ?? this.engine.generateRecommendations(fullProfile);
 
-      const response = await this.screeningService.generateAISummary(fullProfile, recommendation);
+      const hd = this.healthData();
+      const response = await this.screeningService.generateAISummary(fullProfile, recommendation, hd);
 
       if (response) {
         this.aiSummary.set(response.summary);
@@ -425,11 +460,9 @@ export class ScreeningComponent implements OnInit {
 
   async regeneratePlan() {
     const planId = this.plan()?.id;
-    const fullProfile = this.profile();
-    if (!fullProfile) return;
 
     this.viewState.set('loading');
-    this.loadingMessage.set('Regenerating your screening plan...');
+    this.loadingMessage.set('Re-analyzing your health data...');
 
     try {
       // Delete old plan
@@ -443,14 +476,14 @@ export class ScreeningComponent implements OnInit {
       this.aiSummary.set(null);
       this.aiTierNotes.set(null);
       this.aiObservations.set(null);
-      this.isStale.set(false);
 
-      // Reload profile (may have changed)
-      const freshProfile = await this.profileService.loadFullProfile();
-      this.profile.set(freshProfile);
+      // Reload ALL health data (profile + biomarkers + medications + scores + targets + events)
+      const data = await this.screeningDataService.gatherScreeningData();
+      this.healthData.set(data);
+      this.profile.set(data.fullProfile);
 
       // Generate new
-      await this.generateNewPlan(freshProfile);
+      await this.generateNewPlan(data);
     } catch (err) {
       console.error('[ScreeningComponent] regenerate error:', err);
       this.notifications.error('Failed to regenerate plan');

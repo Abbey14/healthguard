@@ -2,7 +2,9 @@ import {
   Component, signal, computed, ElementRef, ViewChild,
   OnInit, OnDestroy, effect,
 } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
+import { todayIST } from '../../shared/utils/date.utils';
 import { Chart, registerables } from 'chart.js';
 import { BodyCompositionService } from '../../core/services/body-composition.service';
 import { ProfileService } from '../../core/services/profile.service';
@@ -16,10 +18,20 @@ import {
   SOURCE_OPTIONS, BODY_TYPE_OPTIONS, BALANCE_OPTIONS, RATING_OPTIONS,
 } from '../../core/models/body-composition.model';
 import { HealthCameraComponent } from '../../shared/components/health-camera/health-camera.component';
+import { HealthScoreService } from '../../core/services/health-score.service';
+import { HealthProfileService } from '../../core/services/health-profile.service';
 
 Chart.register(...registerables);
 
 type ViewState = 'dashboard' | 'form' | 'scanning' | 'scan_review';
+type UnitSystem = 'metric' | 'imperial';
+
+// Conversion constants
+const KG_TO_LBS = 2.20462;
+const LBS_TO_KG = 1 / KG_TO_LBS;
+const CM_TO_IN = 0.393701;
+const IN_TO_CM = 2.54;
+const UNIT_STORAGE_KEY = 'hg-unit-system';
 
 @Component({
   selector: 'app-body-composition',
@@ -27,13 +39,18 @@ type ViewState = 'dashboard' | 'form' | 'scanning' | 'scan_review';
   imports: [FormsModule, HealthCameraComponent],
   template: `
     <!-- Page Header -->
-    <div class="flex items-center justify-between mb-6">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
       <div>
         <h1 class="text-2xl font-bold text-gray-900">Body Composition</h1>
-        <p class="text-sm text-gray-500 mt-1">Track your body composition metrics and trends</p>
+        <p class="text-xs sm:text-sm text-gray-500 mt-1">Track your body composition metrics and trends</p>
       </div>
       @if (viewState() === 'dashboard' || (!loading() && entries().length === 0)) {
-        <div class="relative">
+        <div class="flex items-center gap-2 w-full sm:w-auto shrink-0">
+          <button (click)="quickWeightMode.set(true)"
+            class="shrink-0 px-3 py-2 bg-green-50 text-green-700 border border-green-200 rounded-lg text-sm font-medium hover:bg-green-100 transition-colors flex items-center gap-1.5">
+            ⚖️ Log Weight
+          </button>
+          <div class="relative">
           <button (click)="showAddMenu.set(!showAddMenu())" class="px-4 py-2 bg-primary-600 text-white rounded-lg text-sm font-medium hover:bg-primary-700 transition-colors flex items-center gap-2">
             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
             Add Entry
@@ -55,8 +72,81 @@ type ViewState = 'dashboard' | 'form' | 'scanning' | 'scan_review';
             </div>
           }
         </div>
+        </div>
       }
     </div>
+
+    <!-- Unit System Toggle -->
+    <div class="flex items-center justify-end mb-4 -mt-2">
+      <div class="inline-flex items-center bg-gray-100 rounded-lg p-0.5 text-xs font-medium">
+        <button (click)="setUnitSystem('metric')"
+          class="px-3 py-1.5 rounded-md transition-all"
+          [class]="unitSystem() === 'metric' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'">
+          Metric <span class="text-[10px] text-gray-400">(kg, cm)</span>
+        </button>
+        <button (click)="setUnitSystem('imperial')"
+          class="px-3 py-1.5 rounded-md transition-all"
+          [class]="unitSystem() === 'imperial' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'">
+          Imperial <span class="text-[10px] text-gray-400">(lbs, ft)</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Quick Weight Log Form -->
+    @if (quickWeightMode()) {
+      <div class="bg-white rounded-xl border border-green-200 p-5 mb-6">
+        <div class="flex items-center justify-between mb-4">
+          <div class="flex items-center gap-2">
+            <span class="text-lg">⚡</span>
+            <h3 class="text-sm font-bold text-gray-900">Quick Weight Log</h3>
+          </div>
+          @if (latestEntry()?.weight_kg) {
+            <div class="flex items-center gap-2 text-xs text-gray-500">
+              <span>Last: <span class="font-semibold text-gray-700">{{ displayWeight(latestEntry()!.weight_kg!) }} {{ weightUnit() }}</span></span>
+              @if (weightChange(); as wc) {
+                <span class="font-medium" [class]="wc.direction === 'down' ? 'text-green-600' : wc.direction === 'up' ? 'text-red-600' : 'text-gray-500'">
+                  {{ wc.direction === 'up' ? '↑' : wc.direction === 'down' ? '↓' : '→' }}{{ displayWeight(Math.abs(wc.value)) }} {{ weightUnit() }}
+                </span>
+              }
+            </div>
+          }
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-4">
+          <div>
+            <label class="block text-[10px] text-gray-500 mb-1 uppercase font-medium">Weight ({{ weightUnit() }})</label>
+            <input type="number" step="0.1" [ngModel]="quickWeight()" (ngModelChange)="quickWeight.set($event)"
+              [placeholder]="unitSystem() === 'imperial' ? 'e.g. 160' : 'e.g. 72.5'"
+              class="w-full px-3 py-2 text-sm border rounded-lg focus:ring-2 focus:ring-green-300 focus:border-green-400" autofocus>
+          </div>
+          <div>
+            <label class="block text-[10px] text-gray-500 mb-1 uppercase font-medium">Date</label>
+            <input type="date" [ngModel]="quickWeightDate()" (ngModelChange)="quickWeightDate.set($event)"
+              class="w-full px-3 py-2 text-sm border rounded-lg focus:ring-2 focus:ring-green-300 focus:border-green-400">
+          </div>
+          <div class="col-span-2 sm:col-span-1">
+            <label class="block text-[10px] text-gray-500 mb-1 uppercase font-medium">Notes (optional)</label>
+            <input type="text" [ngModel]="quickWeightNotes()" (ngModelChange)="quickWeightNotes.set($event)"
+              placeholder="e.g. after workout"
+              class="w-full px-3 py-2 text-sm border rounded-lg focus:ring-2 focus:ring-green-300 focus:border-green-400">
+          </div>
+        </div>
+        <div class="flex gap-3 mt-4">
+          <button (click)="saveQuickWeight()" [disabled]="savingQuickWeight() || !quickWeight()"
+            class="px-5 py-2 bg-green-600 text-white text-sm font-medium rounded-lg hover:bg-green-700 transition-colors disabled:opacity-50 flex items-center gap-1.5">
+            @if (savingQuickWeight()) {
+              <span class="animate-spin inline-block w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full"></span>
+              Saving...
+            } @else {
+              💾 Save
+            }
+          </button>
+          <button (click)="cancelQuickWeight()"
+            class="px-5 py-2 bg-gray-100 text-gray-600 text-sm rounded-lg hover:bg-gray-200 transition-colors">
+            Cancel
+          </button>
+        </div>
+      </div>
+    }
 
     <!-- Smart Scan Camera Panel -->
     @if (showSmartCamera()) {
@@ -204,7 +294,7 @@ type ViewState = 'dashboard' | 'form' | 'scanning' | 'scan_review';
                 <div>
                   <div class="flex justify-between text-xs mb-1">
                     <span class="text-gray-500">Target Weight</span>
-                    <span class="font-medium text-gray-700">{{ latestEntry()!.weight_control!.target_weight }} kg</span>
+                    <span class="font-medium text-gray-700">{{ displayWeight(latestEntry()!.weight_control!.target_weight) }} {{ weightUnit() }}</span>
                   </div>
                 </div>
               }
@@ -212,7 +302,7 @@ type ViewState = 'dashboard' | 'form' | 'scanning' | 'scan_review';
                 <div>
                   <div class="flex justify-between text-xs mb-1">
                     <span class="text-gray-500">Fat to {{ latestEntry()!.weight_control!.fat_change < 0 ? 'Lose' : 'Gain' }}</span>
-                    <span class="font-medium text-red-600">{{ Math.abs(latestEntry()!.weight_control!.fat_change) }} kg</span>
+                    <span class="font-medium text-red-600">{{ displayWeight(Math.abs(latestEntry()!.weight_control!.fat_change)) }} {{ weightUnit() }}</span>
                   </div>
                   <div class="w-full h-2 bg-red-100 rounded-full">
                     <div class="h-full bg-red-500 rounded-full" [style.width.%]="getWeightControlProgress('fat')"></div>
@@ -223,7 +313,7 @@ type ViewState = 'dashboard' | 'form' | 'scanning' | 'scan_review';
                 <div>
                   <div class="flex justify-between text-xs mb-1">
                     <span class="text-gray-500">Muscle to {{ latestEntry()!.weight_control!.muscle_change > 0 ? 'Gain' : 'Lose' }}</span>
-                    <span class="font-medium text-green-600">{{ Math.abs(latestEntry()!.weight_control!.muscle_change) }} kg</span>
+                    <span class="font-medium text-green-600">{{ displayWeight(Math.abs(latestEntry()!.weight_control!.muscle_change)) }} {{ weightUnit() }}</span>
                   </div>
                   <div class="w-full h-2 bg-green-100 rounded-full">
                     <div class="h-full bg-green-500 rounded-full" [style.width.%]="getWeightControlProgress('muscle')"></div>
@@ -330,13 +420,18 @@ type ViewState = 'dashboard' | 'form' | 'scanning' | 'scan_review';
                 </thead>
                 <tbody>
                   @for (entry of entries(); track entry.id) {
-                    <tr class="border-b border-gray-50 hover:bg-gray-50/50">
-                      <td class="px-4 py-2.5 text-gray-700">{{ formatDate(entry.measured_at) }}</td>
-                      <td class="px-4 py-2.5"><span class="px-2 py-0.5 text-[10px] bg-gray-100 text-gray-600 rounded-full">{{ getSourceLabel(entry.source) }}</span></td>
-                      <td class="px-4 py-2.5 text-gray-600">{{ entry.weight_kg ?? '-' }}</td>
+                    <tr [class]="'border-b border-gray-50 hover:bg-gray-50/50' + (isWeightOnlyEntry(entry) ? ' bg-green-50' : '')">
+                      <td class="px-4 py-2.5 text-gray-700">
+                        {{ formatDate(entry.measured_at) }}
+                        @if (isWeightOnlyEntry(entry)) {
+                          <span class="ml-1 text-[10px] text-green-600" title="Quick weight log">⚡</span>
+                        }
+                      </td>
+                      <td class="px-4 py-2.5"><span class="px-2 py-0.5 text-[10px] rounded-full" [class]="isWeightOnlyEntry(entry) ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'">{{ isWeightOnlyEntry(entry) ? 'Quick Log' : getSourceLabel(entry.source) }}</span></td>
+                      <td class="px-4 py-2.5 text-gray-600 font-medium">{{ entry.weight_kg != null ? displayWeight(entry.weight_kg!) : '-' }}</td>
                       <td class="px-4 py-2.5 text-gray-600">{{ entry.bmi ?? '-' }}</td>
                       <td class="px-4 py-2.5 text-gray-600">{{ entry.body_fat_percent != null ? entry.body_fat_percent + '%' : '-' }}</td>
-                      <td class="px-4 py-2.5 text-gray-600">{{ entry.muscle_mass_kg != null ? entry.muscle_mass_kg + ' kg' : '-' }}</td>
+                      <td class="px-4 py-2.5 text-gray-600">{{ entry.muscle_mass_kg != null ? displayWeight(entry.muscle_mass_kg!) + ' ' + weightUnit() : '-' }}</td>
                       <td class="px-4 py-2.5">
                         <button (click)="deleteEntry(entry.id!)" class="text-red-400 hover:text-red-600 text-xs font-medium">Delete</button>
                       </td>
@@ -401,13 +496,26 @@ type ViewState = 'dashboard' | 'form' | 'scanning' | 'scan_review';
             <p class="text-xs font-semibold text-gray-700 uppercase tracking-wide mb-3">Core Metrics</p>
             <div class="grid grid-cols-2 md:grid-cols-3 gap-3">
               <div>
-                <label class="block text-[10px] text-gray-500 mb-1">Weight (kg)</label>
+                <label class="block text-[10px] text-gray-500 mb-1">Weight ({{ weightUnit() }})</label>
                 <input type="number" step="0.1" [(ngModel)]="formWeight" class="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:border-primary-400">
               </div>
-              <div>
-                <label class="block text-[10px] text-gray-500 mb-1">Height (cm)</label>
-                <input type="number" step="0.1" [(ngModel)]="formHeight" class="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:border-primary-400">
-              </div>
+              @if (unitSystem() === 'imperial') {
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label class="block text-[10px] text-gray-500 mb-1">Height (ft)</label>
+                    <input type="number" [(ngModel)]="formHeightFt" class="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:border-primary-400">
+                  </div>
+                  <div>
+                    <label class="block text-[10px] text-gray-500 mb-1">Height (in)</label>
+                    <input type="number" step="0.1" [(ngModel)]="formHeightIn" class="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:border-primary-400">
+                  </div>
+                </div>
+              } @else {
+                <div>
+                  <label class="block text-[10px] text-gray-500 mb-1">Height (cm)</label>
+                  <input type="number" step="0.1" [(ngModel)]="formHeight" class="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:border-primary-400">
+                </div>
+              }
               <div>
                 <label class="block text-[10px] text-gray-500 mb-1">Body Fat (%)</label>
                 <input type="number" step="0.1" [(ngModel)]="formBodyFat" class="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:border-primary-400">
@@ -417,11 +525,11 @@ type ViewState = 'dashboard' | 'form' | 'scanning' | 'scan_review';
                 <input type="number" [(ngModel)]="formVisceralFat" class="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:border-primary-400">
               </div>
               <div>
-                <label class="block text-[10px] text-gray-500 mb-1">Muscle Mass (kg)</label>
+                <label class="block text-[10px] text-gray-500 mb-1">Muscle Mass ({{ weightUnit() }})</label>
                 <input type="number" step="0.01" [(ngModel)]="formMuscleMass" class="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:border-primary-400">
               </div>
               <div>
-                <label class="block text-[10px] text-gray-500 mb-1">Fat-Free Weight (kg)</label>
+                <label class="block text-[10px] text-gray-500 mb-1">Fat-Free Weight ({{ weightUnit() }})</label>
                 <input type="number" step="0.01" [(ngModel)]="formFatFreeWeight" class="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:border-primary-400">
               </div>
               <div>
@@ -465,7 +573,7 @@ type ViewState = 'dashboard' | 'form' | 'scanning' | 'scan_review';
                   <input type="number" step="0.1" [(ngModel)]="formBodyWater" class="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:border-primary-400">
                 </div>
                 <div>
-                  <label class="block text-[10px] text-gray-500 mb-1">Bone Mass (kg)</label>
+                  <label class="block text-[10px] text-gray-500 mb-1">Bone Mass ({{ weightUnit() }})</label>
                   <input type="number" step="0.01" [(ngModel)]="formBoneMass" class="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:border-primary-400">
                 </div>
                 <div>
@@ -574,13 +682,26 @@ type ViewState = 'dashboard' | 'form' | 'scanning' | 'scan_review';
         <div class="bg-white rounded-xl border border-gray-100 p-5 space-y-4">
           <div class="grid grid-cols-2 md:grid-cols-3 gap-3">
             <div>
-              <label class="block text-[10px] text-gray-500 mb-1">Weight (kg)</label>
+              <label class="block text-[10px] text-gray-500 mb-1">Weight ({{ weightUnit() }})</label>
               <input type="number" step="0.1" [(ngModel)]="formWeight" class="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:border-primary-400">
             </div>
-            <div>
-              <label class="block text-[10px] text-gray-500 mb-1">Height (cm)</label>
-              <input type="number" step="0.1" [(ngModel)]="formHeight" class="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:border-primary-400">
-            </div>
+            @if (unitSystem() === 'imperial') {
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-[10px] text-gray-500 mb-1">Height (ft)</label>
+                  <input type="number" [(ngModel)]="formHeightFt" class="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:border-primary-400">
+                </div>
+                <div>
+                  <label class="block text-[10px] text-gray-500 mb-1">Height (in)</label>
+                  <input type="number" step="0.1" [(ngModel)]="formHeightIn" class="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:border-primary-400">
+                </div>
+              </div>
+            } @else {
+              <div>
+                <label class="block text-[10px] text-gray-500 mb-1">Height (cm)</label>
+                <input type="number" step="0.1" [(ngModel)]="formHeight" class="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:border-primary-400">
+              </div>
+            }
             <div>
               <label class="block text-[10px] text-gray-500 mb-1">BMI</label>
               <input type="number" step="0.1" [(ngModel)]="formBMI" class="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:border-primary-400">
@@ -594,7 +715,7 @@ type ViewState = 'dashboard' | 'form' | 'scanning' | 'scan_review';
               <input type="number" [(ngModel)]="formVisceralFat" class="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:border-primary-400">
             </div>
             <div>
-              <label class="block text-[10px] text-gray-500 mb-1">Muscle Mass (kg)</label>
+              <label class="block text-[10px] text-gray-500 mb-1">Muscle Mass ({{ weightUnit() }})</label>
               <input type="number" step="0.01" [(ngModel)]="formMuscleMass" class="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:border-primary-400">
             </div>
             <div>
@@ -602,7 +723,7 @@ type ViewState = 'dashboard' | 'form' | 'scanning' | 'scan_review';
               <input type="number" step="0.1" [(ngModel)]="formBodyWater" class="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:border-primary-400">
             </div>
             <div>
-              <label class="block text-[10px] text-gray-500 mb-1">Bone Mass (kg)</label>
+              <label class="block text-[10px] text-gray-500 mb-1">Bone Mass ({{ weightUnit() }})</label>
               <input type="number" step="0.01" [(ngModel)]="formBoneMass" class="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:border-primary-400">
             </div>
             <div>
@@ -650,7 +771,21 @@ export class BodyCompositionComponent implements OnInit, OnDestroy {
     private bodyCompService: BodyCompositionService,
     private profileService: ProfileService,
     private notifications: NotificationService,
+    private route: ActivatedRoute,
+    private healthScoreService: HealthScoreService,
+    private healthProfileService: HealthProfileService,
   ) {}
+
+  // Unit system
+  unitSystem = signal<UnitSystem>(
+    (typeof localStorage !== 'undefined' && localStorage.getItem(UNIT_STORAGE_KEY) as UnitSystem) || 'metric'
+  );
+
+  /** Returns 'kg' or 'lbs' based on unit system */
+  weightUnit = computed(() => this.unitSystem() === 'imperial' ? 'lbs' : 'kg');
+
+  /** Returns 'cm' or 'ft/in' based on unit system */
+  heightUnit = computed(() => this.unitSystem() === 'imperial' ? 'ft/in' : 'cm');
 
   // State signals
   loading = signal(true);
@@ -659,6 +794,24 @@ export class BodyCompositionComponent implements OnInit, OnDestroy {
   viewState = signal<ViewState>('dashboard');
   showAddMenu = signal(false);
   showSmartCamera = signal(false);
+
+  // Quick weight log signals
+  quickWeightMode = signal(false);
+  quickWeight = signal<number | null>(null);
+  quickWeightDate = signal(todayIST());
+  quickWeightNotes = signal('');
+  savingQuickWeight = signal(false);
+
+  // Weight change tracking
+  weightChange = computed(() => {
+    const ents = this.entries();
+    if (ents.length < 2) return null;
+    const latest = ents[0]?.weight_kg;
+    const previous = ents[1]?.weight_kg;
+    if (!latest || !previous) return null;
+    const change = Math.round((latest - previous) * 10) / 10;
+    return { value: change, direction: change > 0 ? 'up' as const : change < 0 ? 'down' as const : 'stable' as const };
+  });
 
   // Data signals
   entries = signal<BodyComposition[]>([]);
@@ -686,7 +839,7 @@ export class BodyCompositionComponent implements OnInit, OnDestroy {
   selectedTrendMetricValue = 'body_fat_percent';
 
   // Form fields (plain properties for ngModel)
-  formMeasuredAt = new Date().toISOString().split('T')[0];
+  formMeasuredAt = todayIST();
   formSource: BodyCompSource = 'manual';
   formDeviceModel = '';
   formWeight: number | null = null;
@@ -710,6 +863,10 @@ export class BodyCompositionComponent implements OnInit, OnDestroy {
   showFitdaysSection = false;
   editingId: string | null = null;
 
+  // Imperial height fields (ft + in)
+  formHeightFt: number | null = null;
+  formHeightIn: number | null = null;
+
   // Scan
   scanDeviceHint = '';
   scanPhotoUrl = '';
@@ -720,6 +877,11 @@ export class BodyCompositionComponent implements OnInit, OnDestroy {
   // ============================
 
   async ngOnInit() {
+    // Check for quick-weight query param from dashboard
+    const action = this.route.snapshot.queryParamMap.get('action');
+    if (action === 'quick-weight') {
+      this.quickWeightMode.set(true);
+    }
     await this.loadData();
   }
 
@@ -763,6 +925,54 @@ export class BodyCompositionComponent implements OnInit, OnDestroy {
     }
   }
 
+  // ============================
+  // Quick Weight Log
+  // ============================
+
+  async saveQuickWeight(): Promise<void> {
+    const weight = this.quickWeight();
+    if (!weight || weight <= 0) {
+      this.notifications.error('Please enter a valid weight');
+      return;
+    }
+
+    this.savingQuickWeight.set(true);
+    try {
+      // Convert to metric if imperial
+      const weightKg = this.unitSystem() === 'imperial'
+        ? this.round(weight * LBS_TO_KG, 1)
+        : weight;
+
+      await this.bodyCompService.addEntry({
+        weight_kg: weightKg,
+        measured_at: this.quickWeightDate() + 'T00:00:00Z',
+        notes: this.quickWeightNotes() || undefined,
+        source: 'manual' as BodyCompSource,
+      });
+
+      this.quickWeightMode.set(false);
+      this.quickWeight.set(null);
+      this.quickWeightDate.set(todayIST());
+      this.quickWeightNotes.set('');
+      this.notifications.success('Weight logged successfully');
+      await this.loadData();
+      // Fire-and-forget: recompute health scores with new body data
+      const pid = this.healthProfileService.activeProfileId();
+      if (pid) this.healthScoreService.computeScore(pid).catch(() => {});
+    } catch (err) {
+      console.error('[BodyComposition] saveQuickWeight error:', err);
+      this.notifications.error('Failed to save weight');
+    } finally {
+      this.savingQuickWeight.set(false);
+    }
+  }
+
+  cancelQuickWeight(): void {
+    this.quickWeightMode.set(false);
+    this.quickWeight.set(null);
+    this.quickWeightNotes.set('');
+  }
+
   async loadProfile() {
     try {
       const profile = await this.profileService.loadProfile();
@@ -775,7 +985,13 @@ export class BodyCompositionComponent implements OnInit, OnDestroy {
         }
         // Pre-fill height from profile if available
         if (profile.height_cm) {
-          this.formHeight = profile.height_cm;
+          if (this.unitSystem() === 'imperial') {
+            const totalInches = profile.height_cm * CM_TO_IN;
+            this.formHeightFt = Math.floor(totalInches / 12);
+            this.formHeightIn = this.round(totalInches % 12, 1);
+          } else {
+            this.formHeight = profile.height_cm;
+          }
         }
       }
     } catch (err) {
@@ -821,30 +1037,118 @@ export class BodyCompositionComponent implements OnInit, OnDestroy {
   }
 
   // ============================
+  // Unit System
+  // ============================
+
+  setUnitSystem(system: UnitSystem): void {
+    const prevSystem = this.unitSystem();
+    if (prevSystem === system) return;
+
+    // Convert existing form values to new unit system
+    this.convertFormValues(prevSystem, system);
+
+    this.unitSystem.set(system);
+    try { localStorage.setItem(UNIT_STORAGE_KEY, system); } catch {}
+  }
+
+  /** Display a weight value (stored in metric) in the current unit system */
+  displayWeight(kgValue: number): string {
+    if (this.unitSystem() === 'imperial') {
+      return (kgValue * KG_TO_LBS).toFixed(1);
+    }
+    return kgValue.toFixed(1);
+  }
+
+  /** Display height (stored in cm) in the current unit system */
+  displayHeight(cmValue: number): string {
+    if (this.unitSystem() === 'imperial') {
+      const totalInches = cmValue * CM_TO_IN;
+      const ft = Math.floor(totalInches / 12);
+      const inches = Math.round((totalInches % 12) * 10) / 10;
+      return `${ft}'${inches}"`;
+    }
+    return `${cmValue} cm`;
+  }
+
+  /** Convert form field values between metric ↔ imperial when toggle changes */
+  private convertFormValues(from: UnitSystem, to: UnitSystem): void {
+    if (from === 'metric' && to === 'imperial') {
+      // kg → lbs
+      if (this.formWeight != null) this.formWeight = this.round(this.formWeight * KG_TO_LBS, 1);
+      if (this.formMuscleMass != null) this.formMuscleMass = this.round(this.formMuscleMass * KG_TO_LBS, 2);
+      if (this.formFatFreeWeight != null) this.formFatFreeWeight = this.round(this.formFatFreeWeight * KG_TO_LBS, 2);
+      if (this.formBoneMass != null) this.formBoneMass = this.round(this.formBoneMass * KG_TO_LBS, 2);
+      // cm → ft + in
+      if (this.formHeight != null) {
+        const totalInches = this.formHeight * CM_TO_IN;
+        this.formHeightFt = Math.floor(totalInches / 12);
+        this.formHeightIn = this.round(totalInches % 12, 1);
+        this.formHeight = null;
+      }
+    } else if (from === 'imperial' && to === 'metric') {
+      // lbs → kg
+      if (this.formWeight != null) this.formWeight = this.round(this.formWeight * LBS_TO_KG, 1);
+      if (this.formMuscleMass != null) this.formMuscleMass = this.round(this.formMuscleMass * LBS_TO_KG, 2);
+      if (this.formFatFreeWeight != null) this.formFatFreeWeight = this.round(this.formFatFreeWeight * LBS_TO_KG, 2);
+      if (this.formBoneMass != null) this.formBoneMass = this.round(this.formBoneMass * LBS_TO_KG, 2);
+      // ft + in → cm
+      if (this.formHeightFt != null || this.formHeightIn != null) {
+        const totalInches = ((this.formHeightFt || 0) * 12) + (this.formHeightIn || 0);
+        this.formHeight = this.round(totalInches * IN_TO_CM, 1);
+        this.formHeightFt = null;
+        this.formHeightIn = null;
+      }
+    }
+  }
+
+  /** Convert form inputs (in current unit) to metric values for storage */
+  private toMetricWeight(value: number | null): number | null {
+    if (value == null) return null;
+    return this.unitSystem() === 'imperial' ? this.round(value * LBS_TO_KG, 2) : value;
+  }
+
+  /** Convert form height inputs to cm for storage */
+  private toMetricHeight(): number | null {
+    if (this.unitSystem() === 'imperial') {
+      if (this.formHeightFt == null && this.formHeightIn == null) return this.formHeight; // fallback
+      const totalInches = ((this.formHeightFt || 0) * 12) + (this.formHeightIn || 0);
+      if (totalInches === 0) return null;
+      return this.round(totalInches * IN_TO_CM, 1);
+    }
+    return this.formHeight;
+  }
+
+  private round(value: number, decimals: number): number {
+    const factor = Math.pow(10, decimals);
+    return Math.round(value * factor) / factor;
+  }
+
+  // ============================
   // CRUD
   // ============================
 
   async saveEntry() {
     this.saving.set(true);
     try {
+      // Always convert to metric for storage
       const entry: Partial<BodyComposition> = {
         measured_at: new Date(this.formMeasuredAt).toISOString(),
         source: this.formSource,
         device_model: this.formDeviceModel || null,
-        weight_kg: this.formWeight,
-        height_cm: this.formHeight,
+        weight_kg: this.toMetricWeight(this.formWeight),
+        height_cm: this.toMetricHeight(),
         bmi: this.formBMI,
         body_fat_percent: this.formBodyFat,
         visceral_fat_level: this.formVisceralFat,
-        muscle_mass_kg: this.formMuscleMass,
-        fat_free_body_weight: this.formFatFreeWeight,
+        muscle_mass_kg: this.toMetricWeight(this.formMuscleMass),
+        fat_free_body_weight: this.toMetricWeight(this.formFatFreeWeight),
         basal_metabolic_rate: this.formBMR,
         waist_hip_ratio: this.formWaistHipRatio,
         body_type: this.formBodyType || null,
         body_age: this.formBodyAge,
         score: this.formScore,
         body_water_percent: this.formBodyWater,
-        bone_mass_kg: this.formBoneMass,
+        bone_mass_kg: this.toMetricWeight(this.formBoneMass),
         metabolic_age: this.formMetabolicAge,
         protein_percent: this.formProtein,
         subcutaneous_fat_percent: this.formSubcutaneousFat,
@@ -856,6 +1160,9 @@ export class BodyCompositionComponent implements OnInit, OnDestroy {
       this.resetForm();
       this.viewState.set('dashboard');
       await this.loadData();
+      // Fire-and-forget: recompute health scores with new body data
+      const pid = this.healthProfileService.activeProfileId();
+      if (pid) this.healthScoreService.computeScore(pid).catch(() => {});
     } catch (err) {
       console.error('[BodyComposition] saveEntry error:', err);
       this.notifications.error('Failed to save entry');
@@ -907,7 +1214,7 @@ export class BodyCompositionComponent implements OnInit, OnDestroy {
   }
 
   resetForm() {
-    this.formMeasuredAt = new Date().toISOString().split('T')[0];
+    this.formMeasuredAt = todayIST();
     this.formSource = 'manual';
     this.formDeviceModel = '';
     this.formWeight = null;
@@ -929,6 +1236,8 @@ export class BodyCompositionComponent implements OnInit, OnDestroy {
     this.formSubcutaneousFat = null;
     this.formNotes = '';
     this.editingId = null;
+    this.formHeightFt = null;
+    this.formHeightIn = null;
     this.scanPhotoUrl = '';
     this.scanRawData = null;
   }
@@ -979,20 +1288,39 @@ export class BodyCompositionComponent implements OnInit, OnDestroy {
     if (data.measured_at) {
       this.formMeasuredAt = new Date(data.measured_at).toISOString().split('T')[0];
     }
-    this.formWeight = data.weight_kg ?? null;
-    this.formHeight = data.height_cm ?? null;
+
+    const isImperial = this.unitSystem() === 'imperial';
+
+    // Scanned data comes in metric — convert if imperial
+    this.formWeight = data.weight_kg != null
+      ? (isImperial ? this.round(data.weight_kg * KG_TO_LBS, 1) : data.weight_kg) : null;
+
+    if (isImperial && data.height_cm != null) {
+      const totalInches = data.height_cm * CM_TO_IN;
+      this.formHeightFt = Math.floor(totalInches / 12);
+      this.formHeightIn = this.round(totalInches % 12, 1);
+      this.formHeight = null;
+    } else {
+      this.formHeight = data.height_cm ?? null;
+      this.formHeightFt = null;
+      this.formHeightIn = null;
+    }
+
     this.formBMI = data.bmi ?? null;
     this.formBodyFat = data.body_fat_percent ?? null;
     this.formVisceralFat = data.visceral_fat_level ?? null;
-    this.formMuscleMass = data.muscle_mass_kg ?? null;
-    this.formFatFreeWeight = data.fat_free_body_weight ?? null;
+    this.formMuscleMass = data.muscle_mass_kg != null
+      ? (isImperial ? this.round(data.muscle_mass_kg * KG_TO_LBS, 2) : data.muscle_mass_kg) : null;
+    this.formFatFreeWeight = data.fat_free_body_weight != null
+      ? (isImperial ? this.round(data.fat_free_body_weight * KG_TO_LBS, 2) : data.fat_free_body_weight) : null;
     this.formBMR = data.basal_metabolic_rate ?? null;
     this.formWaistHipRatio = data.waist_hip_ratio ?? null;
     this.formBodyType = data.body_type || '';
     this.formBodyAge = data.body_age ?? null;
     this.formScore = data.score ?? null;
     this.formBodyWater = data.body_water_percent ?? null;
-    this.formBoneMass = data.bone_mass_kg ?? null;
+    this.formBoneMass = data.bone_mass_kg != null
+      ? (isImperial ? this.round(data.bone_mass_kg * KG_TO_LBS, 2) : data.bone_mass_kg) : null;
     this.formMetabolicAge = data.metabolic_age ?? null;
     this.formProtein = data.protein_percent ?? null;
     this.formSubcutaneousFat = data.subcutaneous_fat_percent ?? null;
@@ -1001,24 +1329,25 @@ export class BodyCompositionComponent implements OnInit, OnDestroy {
   async confirmScanData() {
     this.saving.set(true);
     try {
+      // Always convert to metric for storage
       const entry: Partial<BodyComposition> = {
         measured_at: new Date(this.formMeasuredAt).toISOString(),
         source: this.formSource,
         device_model: this.formDeviceModel || null,
-        weight_kg: this.formWeight,
-        height_cm: this.formHeight,
+        weight_kg: this.toMetricWeight(this.formWeight),
+        height_cm: this.toMetricHeight(),
         bmi: this.formBMI,
         body_fat_percent: this.formBodyFat,
         visceral_fat_level: this.formVisceralFat,
-        muscle_mass_kg: this.formMuscleMass,
-        fat_free_body_weight: this.formFatFreeWeight,
+        muscle_mass_kg: this.toMetricWeight(this.formMuscleMass),
+        fat_free_body_weight: this.toMetricWeight(this.formFatFreeWeight),
         basal_metabolic_rate: this.formBMR,
         waist_hip_ratio: this.formWaistHipRatio,
         body_type: this.formBodyType || null,
         body_age: this.formBodyAge,
         score: this.formScore,
         body_water_percent: this.formBodyWater,
-        bone_mass_kg: this.formBoneMass,
+        bone_mass_kg: this.toMetricWeight(this.formBoneMass),
         metabolic_age: this.formMetabolicAge,
         protein_percent: this.formProtein,
         subcutaneous_fat_percent: this.formSubcutaneousFat,
@@ -1229,6 +1558,14 @@ export class BodyCompositionComponent implements OnInit, OnDestroy {
 
   getSourceLabel(source: string): string {
     return SOURCE_LABELS[source as BodyCompSource] || source;
+  }
+
+  isWeightOnlyEntry(entry: BodyComposition): boolean {
+    return entry.weight_kg != null
+      && entry.body_fat_percent == null
+      && entry.muscle_mass_kg == null
+      && entry.bmi == null
+      && entry.visceral_fat_level == null;
   }
 
   formatDate(dateStr: string): string {

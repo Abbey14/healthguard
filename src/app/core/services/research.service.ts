@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import { SupabaseService } from './supabase.service';
+import { HealthProfileService } from './health-profile.service';
 import { DiagnosticService } from './diagnostic.service';
 import { TreatmentService } from './treatment.service';
 import { MedicationsService } from './medications.service';
@@ -140,12 +141,17 @@ export type SearchType = 'general' | 'supplement' | 'condition' | 'interaction' 
 export class ResearchService {
   constructor(
     private supabase: SupabaseService,
+    private healthProfileService: HealthProfileService,
     private diagnosticService: DiagnosticService,
     private treatmentService: TreatmentService,
     private medicationsService: MedicationsService,
     private bodyCompositionService: BodyCompositionService,
     private profileService: ProfileService,
   ) {}
+
+  private getProfileId(): string {
+    return this.healthProfileService.activeProfileId() || '';
+  }
 
   private async getUserId(): Promise<string> {
     const { data } = await this.supabase.getSession();
@@ -312,10 +318,14 @@ export class ResearchService {
   }
 
   private async checkCache(userId: string, normalizedQuery: string): Promise<ResearchResult | null> {
+    const profileId = this.getProfileId();
+    if (!profileId) return null;
+
     const { data, error } = await this.supabase
       .from('research_queries')
       .select('*')
       .eq('user_id', userId)
+      .eq('profile_id', profileId)
       .eq('query_normalized', normalizedQuery)
       .gt('expires_at', new Date().toISOString())
       .order('created_at', { ascending: false })
@@ -345,11 +355,15 @@ export class ResearchService {
     result: ResearchResult,
     normalizedQuery: string,
   ): Promise<string | null> {
+    const profileId = this.getProfileId();
+    if (!profileId) return null;
+
     try {
       const { data, error } = await this.supabase
         .from('research_queries')
         .insert({
           user_id: userId,
+          profile_id: profileId,
           query: result.query,
           query_normalized: normalizedQuery,
           search_type: result.searchType,
@@ -381,6 +395,9 @@ export class ResearchService {
   // ============================
 
   async getResearchHistory(limit: number = 20): Promise<ResearchHistoryItem[]> {
+    const profileId = this.getProfileId();
+    if (!profileId) return [];
+
     const userId = await this.getUserId();
     if (!userId) return [];
 
@@ -388,6 +405,7 @@ export class ResearchService {
       .from('research_queries')
       .select('id, query, search_type, papers_found, ai_synthesis, created_at')
       .eq('user_id', userId)
+      .eq('profile_id', profileId)
       .order('created_at', { ascending: false })
       .limit(limit);
 
@@ -407,10 +425,18 @@ export class ResearchService {
   }
 
   async getResearchById(id: string): Promise<ResearchResult | null> {
+    const profileId = this.getProfileId();
+    if (!profileId) return null;
+
+    const userId = await this.getUserId();
+    if (!userId) return null;
+
     const { data, error } = await this.supabase
       .from('research_queries')
       .select('*')
       .eq('id', id)
+      .eq('user_id', userId)
+      .eq('profile_id', profileId)
       .single();
 
     if (error || !data) return null;
@@ -432,6 +458,9 @@ export class ResearchService {
   }
 
   async deleteResearch(id: string): Promise<void> {
+    const profileId = this.getProfileId();
+    if (!profileId) return;
+
     const userId = await this.getUserId();
     if (!userId) return;
 
@@ -439,7 +468,8 @@ export class ResearchService {
       .from('research_queries')
       .delete()
       .eq('id', id)
-      .eq('user_id', userId);
+      .eq('user_id', userId)
+      .eq('profile_id', profileId);
 
     if (error) {
       console.error('[ResearchService] deleteResearch error:', error.message);

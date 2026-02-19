@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import { SupabaseService } from './supabase.service';
+import { HealthProfileService } from './health-profile.service';
 import {
   BiomarkerHistoryRow,
   BiomarkerDataPoint,
@@ -10,6 +11,7 @@ import {
   LongitudinalSummary,
   TrendDirection,
   TargetStatus,
+  NonLabResult,
   HIGHER_IS_BETTER,
   LOWER_IS_BETTER,
   BIOMARKER_CATEGORY_LABELS,
@@ -22,11 +24,18 @@ import {
 
 @Injectable({ providedIn: 'root' })
 export class LongitudinalService {
-  constructor(private supabase: SupabaseService) {}
+  constructor(
+    private supabase: SupabaseService,
+    private healthProfileService: HealthProfileService,
+  ) {}
 
   private async getUserId(): Promise<string> {
     const { data } = await this.supabase.getSession();
     return data.session?.user?.id ?? '';
+  }
+
+  private getProfileId(): string {
+    return this.healthProfileService.activeProfileId() || '';
   }
 
   // ============================
@@ -37,6 +46,9 @@ export class LongitudinalService {
    * Fetch all biomarker history rows for the user, ordered by date DESC.
    */
   async getBiomarkerHistory(limit = 1000): Promise<BiomarkerHistoryRow[]> {
+    const profileId = this.getProfileId();
+    if (!profileId) return [];
+
     const userId = await this.getUserId();
     if (!userId) return [];
 
@@ -44,6 +56,7 @@ export class LongitudinalService {
       .from('biomarker_history')
       .select('*')
       .eq('user_id', userId)
+      .eq('profile_id', profileId)
       .order('report_date', { ascending: false })
       .limit(limit);
 
@@ -58,6 +71,9 @@ export class LongitudinalService {
    * Fetch history for a specific biomarker, ordered by date ASC (for charting).
    */
   async getBiomarkerTimeSeries(biomarkerName: string): Promise<BiomarkerHistoryRow[]> {
+    const profileId = this.getProfileId();
+    if (!profileId) return [];
+
     const userId = await this.getUserId();
     if (!userId) return [];
 
@@ -65,6 +81,7 @@ export class LongitudinalService {
       .from('biomarker_history')
       .select('*')
       .eq('user_id', userId)
+      .eq('profile_id', profileId)
       .eq('biomarker_name', biomarkerName)
       .order('report_date', { ascending: true });
 
@@ -79,13 +96,17 @@ export class LongitudinalService {
    * Get distinct biomarker names available for the user.
    */
   async getAvailableBiomarkers(): Promise<{ name: string; code: string | null; category: string | null; count: number }[]> {
+    const profileId = this.getProfileId();
+    if (!profileId) return [];
+
     const userId = await this.getUserId();
     if (!userId) return [];
 
     const { data, error } = await this.supabase
       .from('biomarker_history')
       .select('biomarker_name, biomarker_code, category')
-      .eq('user_id', userId);
+      .eq('user_id', userId)
+      .eq('profile_id', profileId);
 
     if (error) {
       console.error('[LongitudinalService] getAvailableBiomarkers error:', error.message);
@@ -124,17 +145,128 @@ export class LongitudinalService {
    * Get the number of distinct reports that contributed biomarker data.
    */
   async getReportCount(): Promise<number> {
+    const profileId = this.getProfileId();
+    if (!profileId) return 0;
+
     const userId = await this.getUserId();
     if (!userId) return 0;
 
     const { data, error } = await this.supabase
       .from('biomarker_history')
       .select('report_id')
-      .eq('user_id', userId);
+      .eq('user_id', userId)
+      .eq('profile_id', profileId);
 
     if (error) return 0;
     const uniqueReports = new Set((data ?? []).map(r => r.report_id));
     return uniqueReports.size;
+  }
+
+  /**
+   * Fetch non-lab results (Imaging, Procedures, etc.) — qualitative findings
+   * from medical_record_results where value_text is present but numeric value is null.
+   * These include Fibroscan, Endoscopy, CT-Scan, Ultrasound, etc.
+   */
+  async getNonLabResults(): Promise<NonLabResult[]> {
+    const profileId = this.getProfileId();
+    if (!profileId) return [];
+
+    const userId = await this.getUserId();
+    if (!userId) return [];
+
+    const { data, error } = await this.supabase
+      .from('medical_record_results')
+      .select(`
+        id,
+        test_name_standardized,
+        test_name_original,
+        value,
+        value_text,
+        unit,
+        status_flag,
+        report_date,
+        medical_records!inner(id, report_type, report_date)
+      `)
+      .eq('user_id', userId)
+      .eq('profile_id', profileId)
+      .not('value_text', 'is', null)
+      .is('value', null)
+      .order('report_date', { ascending: false });
+
+    if (error) {
+      console.error('[LongitudinalService] getNonLabResults error:', error.message);
+      return [];
+    }
+
+    const rawResults = (data ?? []).map((r: any) => {
+      const record = r.medical_records;
+      const testName = r.test_name_standardized || r.test_name_original || 'Unknown Test';
+
+      // Categorize by test name patterns
+      let category = 'Other';
+      const lower = testName.toLowerCase();
+
+      // Imaging & Procedures
+      if (lower.includes('fibroscan') || lower.includes('elastography')) category = 'Fibroscan';
+      else if (lower.includes('endoscopy') || lower.includes('gastroscopy') || lower.includes('colonoscopy')) category = 'Endoscopy';
+      else if (lower.includes('ct') || lower.includes('computed tomography')) category = 'CT Scan';
+      else if (lower.includes('ultrasound') || lower.includes('usg') || lower.includes('sonography')) category = 'Ultrasound';
+      else if (lower.includes('mri') || lower.includes('magnetic resonance')) category = 'MRI';
+      else if (lower.includes('x-ray') || lower.includes('xray') || lower.includes('radiograph')) category = 'X-Ray';
+      else if (lower.includes('ecg') || lower.includes('ekg') || lower.includes('electrocardiogram')) category = 'ECG';
+      else if (lower.includes('echo') || lower.includes('echocardiogram')) category = 'Echocardiogram';
+      // Qualitative lab tests
+      else if (lower.includes('urine') || lower.includes('urinary')) category = 'Urine Analysis';
+      else if (lower.includes('gfr') || lower.includes('glomerular')) category = 'Kidney Function';
+      else if (lower.includes('blood group') || lower.includes('rh factor') || lower.includes('abo')) category = 'Blood Typing';
+      else if (lower.includes('colour') || lower.includes('color') || lower.includes('transparency') || lower.includes('appearance') || lower.includes('clarity')) category = 'Urine Analysis';
+      else if (lower.includes('pus cell') || lower.includes('epithelial') || lower.includes('cast') || lower.includes('crystal') || lower.includes('bacteria') || lower.includes('mucus') || lower.includes('yeast')) category = 'Urine Analysis';
+
+      return {
+        id: r.id,
+        test_name: testName,
+        value_text: r.value_text,
+        value: r.value,
+        unit: r.unit,
+        status_flag: r.status_flag,
+        report_date: r.report_date || record?.report_date || '',
+        report_name: record?.report_type ?? null,
+        category,
+      } as NonLabResult;
+    });
+
+    // Group by test_name: combine same-name tests across reports into
+    // a single entry showing the latest result with history count.
+    // This prevents "GFR Category" appearing 4 separate times.
+    const groupedByTest = new Map<string, NonLabResult[]>();
+    for (const r of rawResults) {
+      const key = r.test_name.toLowerCase().trim();
+      const list = groupedByTest.get(key) ?? [];
+      list.push(r);
+      groupedByTest.set(key, list);
+    }
+
+    const consolidated: NonLabResult[] = [];
+    for (const [, entries] of groupedByTest) {
+      // Sort by date descending (most recent first)
+      entries.sort((a, b) => (b.report_date || '').localeCompare(a.report_date || ''));
+      const latest = entries[0];
+
+      if (entries.length > 1) {
+        // Combine: show latest value with history
+        const history = entries
+          .map(e => `${e.value_text} (${e.report_date ? new Date(e.report_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : 'N/A'})`)
+          .join('  →  ');
+        consolidated.push({
+          ...latest,
+          value_text: history,
+        });
+      } else {
+        consolidated.push(latest);
+      }
+    }
+
+    return consolidated;
   }
 
   // ============================
@@ -173,6 +305,9 @@ export class LongitudinalService {
         report_id: r.report_id,
         report_name: r.report_name,
         lab_name: r.lab_name,
+        original_value: r.original_value ?? null,
+        original_unit: r.original_unit ?? null,
+        was_converted: r.was_converted ?? false,
       }));
 
       const latest = sorted[sorted.length - 1];
@@ -261,6 +396,9 @@ export class LongitudinalService {
    * Load active treatment targets.
    */
   async getTargets(status?: TargetStatus): Promise<TreatmentTarget[]> {
+    const profileId = this.getProfileId();
+    if (!profileId) return [];
+
     const userId = await this.getUserId();
     if (!userId) return [];
 
@@ -268,6 +406,7 @@ export class LongitudinalService {
       .from('treatment_targets')
       .select('*')
       .eq('user_id', userId)
+      .eq('profile_id', profileId)
       .order('created_at', { ascending: false });
 
     if (status) {
@@ -288,6 +427,9 @@ export class LongitudinalService {
    * and insert them into the treatment_targets table.
    */
   async extractTargetsFromPlan(planId: string, finalizedPlan: FinalPlan): Promise<number> {
+    const profileId = this.getProfileId();
+    if (!profileId) return 0;
+
     const userId = await this.getUserId();
     if (!userId) return 0;
 
@@ -320,6 +462,7 @@ export class LongitudinalService {
 
       rows.push({
         user_id: userId,
+        profile_id: profileId,
         treatment_plan_id: planId,
         biomarker_name: finding.finding,
         biomarker_code: null,
@@ -358,6 +501,9 @@ export class LongitudinalService {
    * Called after new biomarker data is backfilled.
    */
   async updateTargetProgress(): Promise<void> {
+    const profileId = this.getProfileId();
+    if (!profileId) return;
+
     const userId = await this.getUserId();
     if (!userId) return;
 
@@ -370,6 +516,7 @@ export class LongitudinalService {
         .from('biomarker_history')
         .select('value, report_date, unit')
         .eq('user_id', userId)
+        .eq('profile_id', profileId)
         .eq('biomarker_name', target.biomarker_name)
         .order('report_date', { ascending: false })
         .limit(1)
@@ -397,7 +544,8 @@ export class LongitudinalService {
         .from('treatment_targets')
         .update(updates)
         .eq('id', target.id)
-        .eq('user_id', userId);
+        .eq('user_id', userId)
+        .eq('profile_id', profileId);
     }
   }
 
@@ -528,6 +676,9 @@ export class LongitudinalService {
    * Fetch the most recent cached AI longitudinal analysis.
    */
   async getCachedAnalysis(): Promise<LongitudinalAnalysisRow | null> {
+    const profileId = this.getProfileId();
+    if (!profileId) return null;
+
     const userId = await this.getUserId();
     if (!userId) return null;
 
@@ -535,6 +686,7 @@ export class LongitudinalService {
       .from('longitudinal_analysis')
       .select('*')
       .eq('user_id', userId)
+      .eq('profile_id', profileId)
       .gt('expires_at', new Date().toISOString())
       .order('created_at', { ascending: false })
       .limit(1)
@@ -560,6 +712,9 @@ export class LongitudinalService {
     ai_cost_usd: number;
     generation_time_seconds: number;
   }): Promise<void> {
+    const profileId = this.getProfileId();
+    if (!profileId) return;
+
     const userId = await this.getUserId();
     if (!userId) return;
 
@@ -567,6 +722,7 @@ export class LongitudinalService {
       .from('longitudinal_analysis')
       .insert({
         user_id: userId,
+        profile_id: profileId,
         ...analysis,
       });
 
@@ -650,6 +806,74 @@ export class LongitudinalService {
   }
 
   // ============================
+  // 6b. Non-Lab Results Context (for Doctor Chat)
+  // ============================
+
+  /**
+   * Build context string for non-lab results (Endoscopy, CT Scan, Fibroscan,
+   * Ultrasound, etc.) to include in the Doctor chat context.
+   * These are qualitative findings that don't have numeric values.
+   */
+  async buildNonLabContext(): Promise<string | null> {
+    try {
+      const results = await this.getNonLabResults();
+      if (results.length === 0) return null;
+
+      // Group by category
+      const byCategory = new Map<string, NonLabResult[]>();
+      for (const r of results) {
+        const list = byCategory.get(r.category) ?? [];
+        list.push(r);
+        byCategory.set(r.category, list);
+      }
+
+      const sections: string[] = ['IMAGING & PROCEDURE RESULTS:'];
+
+      // Order: Fibroscan, Endoscopy, CT Scan, Ultrasound, MRI, X-Ray, ECG, Echocardiogram, then Others
+      const categoryOrder = ['Fibroscan', 'Endoscopy', 'CT Scan', 'Ultrasound', 'MRI', 'X-Ray', 'ECG', 'Echocardiogram', 'Urine Analysis', 'Kidney Function', 'Blood Typing', 'Other'];
+
+      for (const cat of categoryOrder) {
+        const group = byCategory.get(cat);
+        if (!group || group.length === 0) continue;
+
+        sections.push(`\n  [${cat}]`);
+        for (const r of group) {
+          let line = `  - ${r.test_name}: ${r.value_text}`;
+          if (r.unit) line += ` ${r.unit}`;
+          if (r.status_flag && r.status_flag !== 'normal' && r.status_flag !== 'good') {
+            line += ` [${r.status_flag.toUpperCase()}]`;
+          }
+          if (r.report_date) {
+            const dateStr = new Date(r.report_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+            line += ` (${dateStr})`;
+          }
+          sections.push(line);
+        }
+      }
+
+      // Check for any categories not in the order list
+      for (const [cat, group] of byCategory) {
+        if (!categoryOrder.includes(cat)) {
+          sections.push(`\n  [${cat}]`);
+          for (const r of group) {
+            let line = `  - ${r.test_name}: ${r.value_text}`;
+            if (r.report_date) {
+              const dateStr = new Date(r.report_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+              line += ` (${dateStr})`;
+            }
+            sections.push(line);
+          }
+        }
+      }
+
+      return sections.join('\n');
+    } catch (err) {
+      console.error('[LongitudinalService] buildNonLabContext error:', err);
+      return null;
+    }
+  }
+
+  // ============================
   // 7. Utility Helpers
   // ============================
 
@@ -703,6 +927,9 @@ export class LongitudinalService {
    * otherwise invokes the analyze-trends edge function.
    */
   async analyzeTrends(): Promise<{ analysis: any; cached: boolean }> {
+    const profileId = this.getProfileId();
+    if (!profileId) throw new Error('No active profile');
+
     // Check cache first
     const cached = await this.getCachedAnalysis();
     if (cached) {
@@ -722,6 +949,7 @@ export class LongitudinalService {
     const { data, error } = await this.supabase.functions().invoke('analyze-trends', {
       body: {
         user_id: userId,
+        profile_id: profileId,
         timelines: summary.timelines,
         targets: summary.targets,
       },
@@ -744,12 +972,15 @@ export class LongitudinalService {
    * Returns the result from the edge function.
    */
   async runFullBackfill(): Promise<{ success: boolean; count?: number; error?: string }> {
+    const profileId = this.getProfileId();
+    if (!profileId) return { success: false, error: 'No active profile' };
+
     const userId = await this.getUserId();
     if (!userId) return { success: false, error: 'Not authenticated' };
 
     try {
       const { data, error } = await this.supabase.functions().invoke('backfill-biomarkers', {
-        body: { user_id: userId },
+        body: { user_id: userId, profile_id: profileId },
       });
 
       if (error) {
@@ -780,11 +1011,14 @@ export class LongitudinalService {
    * Fire-and-forget pattern — does not block the caller.
    */
   async triggerBackfill(reportId?: string): Promise<void> {
+    const profileId = this.getProfileId();
+    if (!profileId) return;
+
     const userId = await this.getUserId();
     if (!userId) return;
 
     this.supabase.functions().invoke('backfill-biomarkers', {
-      body: { user_id: userId, report_id: reportId },
+      body: { user_id: userId, report_id: reportId, profile_id: profileId },
     }).then(({ data, error }) => {
       if (error) {
         console.warn('[LongitudinalService] Backfill error:', error);

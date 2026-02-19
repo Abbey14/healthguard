@@ -15,6 +15,8 @@ import {
   IMAGE_TYPE_LABELS, IMAGE_TYPE_ICONS, ROUTING_TARGET_LABELS,
 } from '../../../core/services/health-camera.service';
 import { NotificationService } from '../../../core/services/notification.service';
+import { MedicationsService } from '../../../core/services/medications.service';
+import { MedicationCategory } from '../../../core/models/medication.model';
 
 type CameraState = 'capture' | 'processing' | 'results' | 'editing' | 'saving' | 'saved' | 'error';
 
@@ -190,11 +192,31 @@ const BODY_COMP_EDIT_FIELDS: EditField[] = [
               </div>
             }
 
-            <!-- Medications advisory -->
+            <!-- Medicine Confirmation Dialog -->
             @if (classification()!.routing_suggestion === 'medications_tracker') {
-              <div class="p-3 bg-blue-50 border border-blue-200 rounded-xl">
-                <p class="text-xs font-semibold text-blue-800 mb-1">💊 Medicine Detected</p>
-                <p class="text-[11px] text-blue-700">Use the Medications scanner for detailed identification and adding to your tracker.</p>
+              <div class="p-4 bg-blue-50 border border-blue-200 rounded-xl space-y-3">
+                <p class="text-xs font-semibold text-blue-800 flex items-center gap-1.5">💊 Medicine Identified</p>
+                <!-- Medicine details card -->
+                <div class="bg-white rounded-lg p-3 border border-blue-100 space-y-1.5">
+                  @if (classification()!.extracted_data['brand_name']) {
+                    <p class="text-sm font-semibold text-gray-800">{{ classification()!.extracted_data['brand_name'] }}</p>
+                  }
+                  @if (classification()!.extracted_data['generic_name']) {
+                    <p class="text-xs text-gray-500">{{ classification()!.extracted_data['generic_name'] }}</p>
+                  }
+                  <div class="flex flex-wrap gap-1.5">
+                    @if (classification()!.extracted_data['strength']) {
+                      <span class="text-[10px] px-1.5 py-0.5 bg-blue-100 text-blue-700 rounded-full">{{ classification()!.extracted_data['strength'] }}</span>
+                    }
+                    @if (classification()!.extracted_data['dosage_form']) {
+                      <span class="text-[10px] px-1.5 py-0.5 bg-gray-100 text-gray-600 rounded-full">{{ classification()!.extracted_data['dosage_form'] }}</span>
+                    }
+                    @if (classification()!.extracted_data['manufacturer']) {
+                      <span class="text-[10px] px-1.5 py-0.5 bg-gray-100 text-gray-500 rounded-full">{{ classification()!.extracted_data['manufacturer'] }}</span>
+                    }
+                  </div>
+                </div>
+                <p class="text-[11px] text-blue-600">What would you like to do?</p>
               </div>
             }
 
@@ -208,11 +230,11 @@ const BODY_COMP_EDIT_FIELDS: EditField[] = [
                   📋 Save Preview
                 </button>
               } @else if (classification()!.routing_suggestion === 'medications_tracker') {
-                <button (click)="navigateTo('/medications')" class="flex-1 px-4 py-2.5 bg-primary-600 text-white rounded-lg text-sm font-medium hover:bg-primary-700 transition-colors">
-                  💊 Go to Medications
+                <button (click)="addToMedications()" class="flex-1 px-4 py-2.5 bg-primary-600 text-white rounded-lg text-sm font-medium hover:bg-primary-700 transition-colors">
+                  💊 Add to Medications
                 </button>
                 <button (click)="confirmSave()" class="px-4 py-2.5 border border-gray-200 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-50 transition-colors">
-                  📋 Save Preview
+                  📝 Just Log
                 </button>
               } @else {
                 <button (click)="confirmSave()" class="flex-1 px-4 py-2.5 bg-primary-600 text-white rounded-lg text-sm font-medium hover:bg-primary-700 transition-colors">
@@ -502,6 +524,7 @@ export class HealthCameraComponent {
   constructor(
     private healthCameraService: HealthCameraService,
     private notification: NotificationService,
+    private medicationsService: MedicationsService,
     private router: Router,
   ) {}
 
@@ -524,7 +547,13 @@ export class HealthCameraComponent {
       const result = await this.healthCameraService.classifyImage(dataUrl, this.contextHint);
       this.classification.set(result);
       this.editData.set({ ...result.extracted_data });
-      this.state.set('results');
+
+      // Auto-enter edit mode for wearable/body_comp so user can review values before saving
+      if (result.image_type === 'wearable_screenshot' || result.image_type === 'exercise_screenshot' || result.image_type === 'body_composition') {
+        this.state.set('editing');
+      } else {
+        this.state.set('results');
+      }
     } catch (err) {
       console.error('[HealthCamera] classification error:', err);
       this.errorMessage.set((err as Error).message || 'Failed to classify image');
@@ -615,6 +644,60 @@ export class HealthCameraComponent {
       }
     } catch (err) {
       this.errorMessage.set((err as Error).message || 'Save failed');
+      this.state.set('error');
+    }
+  }
+
+  async addToMedications(): Promise<void> {
+    const cls = this.classification();
+    if (!cls) return;
+
+    this.state.set('saving');
+    try {
+      const data = cls.extracted_data;
+      const brandName = (data['brand_name'] as string) || 'Unknown Medicine';
+      const genericName = (data['generic_name'] as string) || null;
+      const strength = (data['strength'] as string) || null;
+      const dosageForm = (data['dosage_form'] as string) || null;
+      const category = ((data['category'] as string) || 'other') as MedicationCategory;
+      const isSupplement = ['supplement', 'vitamin', 'herbal'].includes((data['product_type'] as string) || '');
+
+      await this.medicationsService.addMedication({
+        medication_name: brandName,
+        generic_name: genericName,
+        medication_type: isSupplement ? 'supplement' : 'medication',
+        category,
+        dosage: strength || (dosageForm ? dosageForm : null),
+        source: 'photo_scan',
+        notes: [
+          dosageForm ? `Form: ${dosageForm}` : '',
+          data['manufacturer'] ? `By: ${data['manufacturer']}` : '',
+          data['common_usage'] ? `Usage: ${data['common_usage']}` : '',
+        ].filter(Boolean).join('. ') || null,
+      });
+
+      // Also cross-post to diary if in diary context
+      const diaryText = `📸 Medicine captured — ${brandName}${strength ? ' ' + strength : ''}. Added to Medications tracker.`;
+      if (this.contextHint === 'diary') {
+        this.healthCameraService.saveDiaryNote(diaryText).catch(() => {});
+      }
+
+      this.routingResult.set({
+        success: true,
+        target: 'medications_tracker',
+        summary: `${brandName} added to your medications`,
+        diaryText,
+      });
+
+      this.state.set('saved');
+      this.saved.emit({
+        classification: cls,
+        routing: this.routingResult()!,
+        imageDataUrl: this.capturedImage() || undefined,
+      });
+      this.notification.show(`${brandName} added to medications!`, 'success');
+    } catch (err) {
+      this.errorMessage.set((err as Error).message || 'Failed to add medication');
       this.state.set('error');
     }
   }

@@ -5,7 +5,7 @@ import { extractJSON } from "../_shared/json-parser.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const MODEL = "anthropic/claude-sonnet-4";
+const MODEL = "google/gemini-3-flash-preview";
 
 // ========== CORS ==========
 const CORS_HEADERS = {
@@ -85,7 +85,7 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
-    const { treatment_plan_id } = await req.json();
+    const { treatment_plan_id, profile_id } = await req.json();
 
     if (!treatment_plan_id) {
       return corsError("treatment_plan_id is required");
@@ -111,7 +111,20 @@ Deno.serve(async (req: Request) => {
     }
 
     const userId = plan.user_id;
-    console.log(`[generate-checklist] Generating checklist for plan ${treatment_plan_id}, user ${userId}`);
+
+    // Profile fallback: get default profile if not provided
+    let effectiveProfileId = profile_id;
+    if (!effectiveProfileId && userId) {
+      const { data: defaultProfile } = await supabase
+        .from('health_profiles')
+        .select('id')
+        .eq('auth_user_id', userId)
+        .eq('is_default', true)
+        .maybeSingle();
+      effectiveProfileId = defaultProfile?.id || '';
+    }
+
+    console.log(`[generate-checklist] Generating checklist for plan ${treatment_plan_id}, user ${userId}, profile ${effectiveProfileId}`);
 
     // 2. Call AI to extract checklist items
     const result = await callOpenRouter({
@@ -142,6 +155,7 @@ Deno.serve(async (req: Request) => {
       .from("checklist_items")
       .delete()
       .eq("user_id", userId)
+      .eq("profile_id", effectiveProfileId)
       .eq("treatment_plan_id", treatment_plan_id);
 
     // 4. Insert new checklist_items
@@ -150,6 +164,7 @@ Deno.serve(async (req: Request) => {
 
     const rows = items.map((item: any, idx: number) => ({
       user_id: userId,
+      profile_id: effectiveProfileId,
       treatment_plan_id: treatment_plan_id,
       title: (item.title ?? "Untitled").substring(0, 100),
       description: item.description ?? null,

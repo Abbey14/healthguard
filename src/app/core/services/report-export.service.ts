@@ -6,6 +6,7 @@
 import { Injectable } from '@angular/core';
 import { SupabaseService } from './supabase.service';
 import { ProfileService } from './profile.service';
+import { HealthProfileService } from './health-profile.service';
 import { DiagnosticService } from './diagnostic.service';
 import { TreatmentService } from './treatment.service';
 import { LongitudinalService } from './longitudinal.service';
@@ -18,6 +19,8 @@ import { TreatmentPlan, FinalPlan, FinalFindingTreated } from '../models/treatme
 import { LongitudinalSummary, BiomarkerTimeline, TreatmentTarget } from '../models/longitudinal.model';
 import { WearableData } from '../models/wearable.model';
 import { ChecklistAdherence } from '../models/checklist.model';
+import { MedicationAdherenceService } from './medication-adherence.service';
+import { MedicationAdherenceStats, MedicationIncident } from '../models/medication-adherence.model';
 
 // ============================
 // Report Interface
@@ -31,6 +34,7 @@ export interface HealthReport {
   treatment: TreatmentSection | null;
   longitudinal: LongitudinalSection | null;
   adherence: AdherenceSection | null;
+  medication_adherence: MedAdherenceSection | null;
   wearable: WearableSection | null;
   body_composition: BodyCompSection | null;
   diary: DiarySection | null;
@@ -131,6 +135,24 @@ export interface AdherenceSection {
   weekly_averages: { week: string; pct: number }[];
 }
 
+export interface MedAdherenceSection {
+  per_medication: {
+    name: string;
+    adherence_pct: number;
+    taken: number;
+    missed: number;
+    skipped: number;
+    streak: number;
+    active_incidents: number;
+  }[];
+  active_incidents: {
+    medication_name: string;
+    type: string;
+    severity: string;
+    description: string;
+  }[];
+}
+
 export interface WearableSection {
   days_logged: number;
   averages: {
@@ -179,13 +201,24 @@ export class ReportExportService {
   constructor(
     private supabase: SupabaseService,
     private profileService: ProfileService,
+    private healthProfileService: HealthProfileService,
     private diagnosticService: DiagnosticService,
     private treatmentService: TreatmentService,
     private longitudinalService: LongitudinalService,
     private checklistService: ChecklistService,
     private wearableService: WearableService,
     private diaryService: DiaryService,
+    private medAdherenceService: MedicationAdherenceService,
   ) {}
+
+  private getProfileId(): string {
+    return this.healthProfileService.activeProfileId() || '';
+  }
+
+  private async getUserId(): Promise<string> {
+    const { data } = await this.supabase.getSession();
+    return data.session?.user?.id ?? '';
+  }
 
   /**
    * Aggregate all health data into a structured report object.
@@ -197,6 +230,7 @@ export class ReportExportService {
       treatmentPlan,
       longitudinalSummary,
       adherenceHistory,
+      medAdherenceData,
       wearableEntries,
       bodyCompScans,
       diaryStats,
@@ -207,6 +241,7 @@ export class ReportExportService {
       this.treatmentService.getLatestCompletedPlan().catch(() => null),
       this.longitudinalService.buildSummary().catch(() => null),
       this.checklistService.getAdherenceHistory(30).catch(() => []),
+      this.getMedAdherenceData(),
       this.getRecentWearableData(),
       this.getRecentBodyComp(),
       this.getDiaryStats(),
@@ -215,16 +250,25 @@ export class ReportExportService {
 
     const profile = fullProfile.profile;
 
+    // Use active health profile info (multi-profile aware), fall back to user_profiles
+    const activeHp = this.healthProfileService.activeProfile();
+    const patientName = activeHp?.name || profile?.full_name || 'Patient';
+    const patientAge = activeHp?.age ?? (profile?.date_of_birth ? this.calculateAge(profile.date_of_birth) : undefined);
+    const patientGender = activeHp?.gender || profile?.sex;
+    const patientBloodType = activeHp?.blood_type || profile?.blood_type;
+    const patientHeightCm = activeHp?.height_cm ?? profile?.height_cm;
+    const patientWeightKg = activeHp?.weight_kg ?? profile?.weight_kg;
+
     return {
       generated_at: new Date().toISOString(),
 
       patient: {
-        name: profile?.full_name || 'Patient',
-        age: profile?.date_of_birth ? this.calculateAge(profile.date_of_birth) : undefined,
-        gender: profile?.sex,
-        blood_type: profile?.blood_type,
-        height_cm: profile?.height_cm,
-        weight_kg: profile?.weight_kg,
+        name: patientName,
+        age: patientAge ?? undefined,
+        gender: patientGender ?? undefined,
+        blood_type: patientBloodType ?? undefined,
+        height_cm: patientHeightCm ?? undefined,
+        weight_kg: patientWeightKg ?? undefined,
         bmi: profile?.bmi,
       },
 
@@ -242,6 +286,7 @@ export class ReportExportService {
       treatment: this.buildTreatmentSection(treatmentPlan),
       longitudinal: this.buildLongitudinalSection(longitudinalSummary),
       adherence: this.buildAdherenceSection(adherenceHistory),
+      medication_adherence: medAdherenceData,
       wearable: this.buildWearableSection(wearableEntries),
       body_composition: this.buildBodyCompSection(bodyCompScans),
       diary: diaryStats,
@@ -427,6 +472,37 @@ export class ReportExportService {
     };
   }
 
+  private async getMedAdherenceData(): Promise<MedAdherenceSection | null> {
+    try {
+      const [stats, incidents] = await Promise.all([
+        this.medAdherenceService.getAllAdherenceStats([], 30).catch(() => []),
+        this.medAdherenceService.getIncidents(undefined, true).catch(() => []),
+      ]);
+
+      if (!stats.length && !incidents.length) return null;
+
+      return {
+        per_medication: stats.map(s => ({
+          name: s.medication_name,
+          adherence_pct: s.adherence_pct,
+          taken: s.taken_count,
+          missed: s.missed_count,
+          skipped: s.skipped_count,
+          streak: s.current_streak,
+          active_incidents: s.active_incidents,
+        })),
+        active_incidents: incidents.map(i => ({
+          medication_name: i.medication?.medication_name || 'Unknown',
+          type: i.incident_type,
+          severity: i.severity,
+          description: i.description,
+        })),
+      };
+    } catch {
+      return null;
+    }
+  }
+
   private buildWearableSection(entries: WearableData[]): WearableSection | null {
     if (!entries.length) return null;
 
@@ -466,10 +542,16 @@ export class ReportExportService {
   // ==========================================
 
   private async getRecentWearableData(): Promise<WearableData[]> {
+    const profileId = this.getProfileId();
+    if (!profileId) return [];
+
     try {
+      const userId = await this.getUserId();
       const { data } = await this.supabase
         .from('wearable_data')
         .select('*')
+        .eq('user_id', userId)
+        .eq('profile_id', profileId)
         .order('date', { ascending: false })
         .limit(14);
       return data || [];
@@ -477,10 +559,16 @@ export class ReportExportService {
   }
 
   private async getRecentBodyComp(): Promise<any[]> {
+    const profileId = this.getProfileId();
+    if (!profileId) return [];
+
     try {
+      const userId = await this.getUserId();
       const { data } = await this.supabase
         .from('body_composition')
         .select('*')
+        .eq('user_id', userId)
+        .eq('profile_id', profileId)
         .order('measured_at', { ascending: false })
         .limit(5);
       return data || [];
@@ -488,10 +576,16 @@ export class ReportExportService {
   }
 
   private async getDiaryStats(): Promise<DiarySection | null> {
+    const profileId = this.getProfileId();
+    if (!profileId) return null;
+
     try {
+      const userId = await this.getUserId();
       const { count } = await this.supabase
         .from('lifestyle_diary')
-        .select('id', { count: 'exact', head: true });
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', userId)
+        .eq('profile_id', profileId);
       return {
         total_entries: count || 0,
         recent_days: 0, // approximate
@@ -502,10 +596,16 @@ export class ReportExportService {
   }
 
   private async getReportsList(): Promise<any[]> {
+    const profileId = this.getProfileId();
+    if (!profileId) return [];
+
     try {
+      const userId = await this.getUserId();
       const { data } = await this.supabase
         .from('medical_records')
         .select('id, original_file_name, report_date, lab_name, report_type, created_at')
+        .eq('user_id', userId)
+        .eq('profile_id', profileId)
         .order('report_date', { ascending: false });
       return data || [];
     } catch { return []; }

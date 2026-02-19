@@ -66,6 +66,7 @@ export interface PatientContext {
   wearableContext?: string;   // Formatted wearable data text from build-patient-context.ts
   lifestyleContext?: string;  // Formatted lifestyle diary patterns from build-patient-context.ts
   adherenceContext?: string;  // Formatted treatment adherence data from build-patient-context.ts
+  biomarkerTrendContext?: string;  // Formatted biomarker trends from biomarker_history via build-patient-context.ts
 }
 
 // --- Helper: Compute age from DOB ---
@@ -141,6 +142,12 @@ function buildPatientSummary(ctx: PatientContext): string {
   if (ctx.adherenceContext) {
     lines.push("");
     lines.push(ctx.adherenceContext);
+  }
+
+  // Biomarker trend data (from build-patient-context.ts / biomarker_history)
+  if (ctx.biomarkerTrendContext) {
+    lines.push("");
+    lines.push(ctx.biomarkerTrendContext);
   }
 
   return lines.join("\n");

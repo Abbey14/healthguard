@@ -10,7 +10,7 @@ import { extractJSON } from "../_shared/json-parser.ts";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
-const MODEL = "anthropic/claude-sonnet-4";
+const MODEL = "anthropic/claude-sonnet-4.6";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -115,13 +115,25 @@ Deno.serve(async (req: Request) => {
 
   try {
     const body = await req.json();
-    const { user_id, timelines, targets, patient_context } = body;
+    const { user_id, timelines, targets, patient_context, profile_id } = body;
 
     if (!user_id) {
       return new Response(
         JSON.stringify({ success: false, error: "user_id required" }),
         { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 200 },
       );
+    }
+
+    // Resolve profile_id: use provided value or fall back to default profile
+    let effectiveProfileId = profile_id;
+    if (!effectiveProfileId && user_id) {
+      const { data: defaultProfile } = await supabaseAdmin
+        .from('health_profiles')
+        .select('id')
+        .eq('auth_user_id', user_id)
+        .eq('is_default', true)
+        .maybeSingle();
+      effectiveProfileId = defaultProfile?.id || '';
     }
 
     if (!timelines || timelines.length === 0) {
@@ -213,6 +225,7 @@ Deno.serve(async (req: Request) => {
       .from("longitudinal_analysis")
       .insert({
         user_id,
+        profile_id: effectiveProfileId,
         report_ids: Array.from(reportIds),
         report_count: reportIds.size,
         date_range_start: dateStart,

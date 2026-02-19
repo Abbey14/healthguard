@@ -9,7 +9,7 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 const OPENROUTER_API_KEY = Deno.env.get("OPENROUTER_API_KEY");
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const AUDIT_MODEL = "anthropic/claude-opus-4";
+const AUDIT_MODEL = "anthropic/claude-opus-4.6";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -19,6 +19,7 @@ const corsHeaders = {
 
 interface AuditRequest {
   user_id: string;
+  profile_id?: string;
   record_id?: string; // Optional: audit specific record, or ALL if omitted
 }
 
@@ -150,6 +151,28 @@ Deno.serve(async (req: Request) => {
     return new Response("ok", { headers: corsHeaders });
   }
 
+  // Auth gate — reject unauthenticated requests
+  const authHeader = req.headers.get('Authorization');
+  if (!authHeader) {
+    return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+      status: 401,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+    });
+  }
+  const supabaseClient = createClient(
+    Deno.env.get('SUPABASE_URL')!,
+    Deno.env.get('SUPABASE_ANON_KEY')!
+  );
+  const { data: { user }, error: authError } = await supabaseClient.auth.getUser(
+    authHeader.replace('Bearer ', '')
+  );
+  if (authError || !user) {
+    return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+      status: 401,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+    });
+  }
+
   const supabaseAdmin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 
   try {
@@ -165,10 +188,22 @@ Deno.serve(async (req: Request) => {
     }
 
     const body: AuditRequest = await req.json();
-    const { user_id, record_id } = body;
+    const { user_id, profile_id, record_id } = body;
+
+    // Resolve effective profile ID (fallback to default profile)
+    let effectiveProfileId = profile_id || '';
+    if (!effectiveProfileId && user_id) {
+      const { data: defaultProfile } = await supabaseAdmin
+        .from('health_profiles')
+        .select('id')
+        .eq('auth_user_id', user_id)
+        .eq('is_default', true)
+        .maybeSingle();
+      effectiveProfileId = defaultProfile?.id || '';
+    }
 
     console.log(
-      `[audit-test-statuses] Starting comprehensive audit for user ${user_id}${record_id ? `, record ${record_id}` : " (all records)"}`,
+      `[audit-test-statuses] Starting comprehensive audit for user ${user_id}, profile ${effectiveProfileId}${record_id ? `, record ${record_id}` : " (all records)"}`,
     );
 
     // 1. Load ALL test results for user (or specific record)
@@ -177,7 +212,8 @@ Deno.serve(async (req: Request) => {
       .select(
         "id, medical_record_id, test_name_standardized, test_name_original, value, value_text, unit, reference_range_low, reference_range_high, reference_range_text, status_flag, ai_validated, ai_validation_notes",
       )
-      .eq("user_id", user_id);
+      .eq("user_id", user_id)
+      .eq("profile_id", effectiveProfileId);
 
     if (record_id) {
       query = query.eq("medical_record_id", record_id);
@@ -211,6 +247,7 @@ Deno.serve(async (req: Request) => {
       .from("user_profiles")
       .select("sex, date_of_birth")
       .eq("user_id", user_id)
+      .eq("profile_id", effectiveProfileId)
       .maybeSingle();
 
     userSex = profileData?.sex ?? null;
@@ -296,7 +333,7 @@ Deno.serve(async (req: Request) => {
         const usage = responseData.usage;
         if (usage) {
           const costMap: Record<string, { input: number; output: number }> = {
-            "anthropic/claude-opus-4": { input: 15 / 1e6, output: 75 / 1e6 },
+            "anthropic/claude-opus-4.6": { input: 5 / 1e6, output: 25 / 1e6 },
           };
           const rates = costMap[AUDIT_MODEL] ?? {
             input: 10 / 1e6,
@@ -418,7 +455,8 @@ Deno.serve(async (req: Request) => {
       const { error: updateError } = await supabaseAdmin
         .from("medical_record_results")
         .update(updateObj)
-        .eq("id", correction.result_id);
+        .eq("id", correction.result_id)
+        .eq("profile_id", effectiveProfileId);
 
       if (updateError) {
         console.error(
@@ -452,7 +490,8 @@ Deno.serve(async (req: Request) => {
         await supabaseAdmin
           .from("medical_record_results")
           .update({ ai_validated: true })
-          .in("id", batch);
+          .in("id", batch)
+          .eq("profile_id", effectiveProfileId);
       }
     }
 

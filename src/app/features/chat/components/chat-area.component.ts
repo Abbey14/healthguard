@@ -188,8 +188,17 @@ import { TypingIndicatorComponent } from './typing-indicator.component';
                 </button>
               }
             </div>
-            <!-- Voice & Camera quick start -->
+            <!-- Voice, Camera & Attach quick start -->
             <div class="flex items-center gap-3 mt-4">
+              <button
+                (click)="openFileAttachment()"
+                class="flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-gray-500 hover:text-primary-600 hover:bg-primary-50 rounded-xl transition-colors"
+              >
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M18.375 12.739l-7.693 7.693a4.5 4.5 0 01-6.364-6.364l10.94-10.94A3 3 0 1119.5 7.372L8.552 18.32m.009-.01l-.01.01m5.699-9.941l-7.81 7.81a1.5 1.5 0 002.112 2.13" />
+                </svg>
+                Attach file
+              </button>
               <button
                 (click)="openCamera()"
                 class="flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-gray-500 hover:text-primary-600 hover:bg-primary-50 rounded-xl transition-colors"
@@ -263,9 +272,54 @@ import { TypingIndicatorComponent } from './typing-indicator.component';
         </div>
       }
 
+      <!-- File attachment preview -->
+      @if (fileAttachmentPreview()) {
+        <div class="border-t border-gray-100 bg-gray-50 px-4 py-2 shrink-0">
+          <div class="flex items-center gap-3 max-w-3xl mx-auto">
+            <div class="relative">
+              <img [src]="fileAttachmentPreview()" class="w-14 h-14 rounded-lg object-cover border border-gray-200 shadow-sm" />
+              <button
+                (click)="clearFileAttachment()"
+                class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-gray-700 text-white flex items-center justify-center hover:bg-red-500 transition-colors shadow"
+              >
+                <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+            <div class="flex-1 min-w-0">
+              <p class="text-xs text-gray-600 font-medium truncate">{{ fileAttachmentName() }}</p>
+              <!-- Category selector for attached file -->
+              <div class="flex items-center gap-1.5 mt-1">
+                @for (cat of imageCategories; track cat.value) {
+                  <button
+                    (click)="selectedImageCategory.set(cat.value)"
+                    class="px-2 py-0.5 rounded-full text-[10px] font-semibold transition-all"
+                    [class]="selectedImageCategory() === cat.value ? 'bg-primary-100 text-primary-700 ring-1 ring-primary-300' : 'bg-gray-100 text-gray-500 hover:bg-gray-200'"
+                  >
+                    {{ cat.emoji }} {{ cat.label }}
+                  </button>
+                }
+              </div>
+            </div>
+          </div>
+        </div>
+      }
+
       <!-- Input bar -->
       <div class="border-t border-gray-100 bg-white px-4 py-3 shrink-0">
         <div class="flex items-end gap-2 max-w-3xl mx-auto">
+          <!-- Attachment button (file from device) -->
+          <button
+            (click)="openFileAttachment()"
+            class="shrink-0 w-9 h-9 rounded-xl flex items-center justify-center text-gray-400 hover:text-primary-600 hover:bg-primary-50 transition-all"
+            title="Attach file from device"
+          >
+            <svg class="w-[18px] h-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M18.375 12.739l-7.693 7.693a4.5 4.5 0 01-6.364-6.364l10.94-10.94A3 3 0 1119.5 7.372L8.552 18.32m.009-.01l-.01.01m5.699-9.941l-7.81 7.81a1.5 1.5 0 002.112 2.13" />
+            </svg>
+          </button>
+
           <!-- Camera button -->
           <button
             (click)="openCamera()"
@@ -293,8 +347,8 @@ import { TypingIndicatorComponent } from './typing-indicator.component';
           </div>
 
           <!-- Mic / Send toggle -->
-          @if (inputText.trim()) {
-            <!-- Send button (shown when there's text) -->
+          @if (inputText.trim() || fileAttachmentPreview()) {
+            <!-- Send button (shown when there's text or a file attached) -->
             <button
               (click)="send()"
               [disabled]="loading()"
@@ -356,6 +410,11 @@ export class ChatAreaComponent implements AfterViewChecked, OnDestroy {
   selectedImageCategory = signal<ImageCategory>('skin_condition');
   liveTranscript = signal('');
 
+  // File attachment signals
+  fileAttachmentPreview = signal<string | null>(null);
+  fileAttachmentName = signal<string>('');
+  private fileAttachmentDataUrl: string | null = null;
+
   imageCategories: { value: ImageCategory; label: string; emoji: string }[] = [
     { value: 'skin_condition', emoji: '🔍', label: 'Skin' },
     { value: 'medical_report', emoji: '📋', label: 'Report' },
@@ -396,7 +455,27 @@ export class ChatAreaComponent implements AfterViewChecked, OnDestroy {
 
   send() {
     const text = this.inputText.trim();
-    if (!text) return;
+    const hasAttachment = !!this.fileAttachmentDataUrl;
+
+    if (!text && !hasAttachment) return;
+
+    // If there's a file attachment, send as image message
+    if (hasAttachment && this.fileAttachmentDataUrl) {
+      this.imageMessageSent.emit({
+        imageDataUrl: this.fileAttachmentDataUrl,
+        category: this.selectedImageCategory(),
+        caption: text,
+      });
+      this.clearFileAttachment();
+      this.inputText = '';
+      this.shouldScroll = true;
+      if (this.messageInput?.nativeElement) {
+        this.messageInput.nativeElement.style.height = 'auto';
+      }
+      return;
+    }
+
+    // Regular text message
     this.messageSent.emit(text);
     this.inputText = '';
     this.shouldScroll = true;
@@ -618,6 +697,47 @@ export class ChatAreaComponent implements AfterViewChecked, OnDestroy {
     this.stopCameraStream();
     this.cameraMode.set('off');
     this.capturedImageDataUrl.set(null);
+  }
+
+  // ============================
+  // File Attachment (from device gallery/files)
+  // ============================
+
+  openFileAttachment() {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*,.pdf';
+    input.onchange = (event: Event) => {
+      const file = (event.target as HTMLInputElement).files?.[0];
+      if (!file) return;
+
+      // Auto-detect category based on file name/type
+      const nameLower = file.name.toLowerCase();
+      if (nameLower.includes('report') || nameLower.includes('lab') || nameLower.includes('test') || file.type === 'application/pdf') {
+        this.selectedImageCategory.set('medical_report');
+      } else if (nameLower.includes('medicine') || nameLower.includes('med') || nameLower.includes('tablet') || nameLower.includes('prescription')) {
+        this.selectedImageCategory.set('medicine');
+      } else {
+        this.selectedImageCategory.set('skin_condition');
+      }
+
+      this.fileAttachmentName.set(file.name);
+
+      const reader = new FileReader();
+      reader.onload = () => {
+        const dataUrl = reader.result as string;
+        this.fileAttachmentDataUrl = dataUrl;
+        this.fileAttachmentPreview.set(dataUrl);
+      };
+      reader.readAsDataURL(file);
+    };
+    input.click();
+  }
+
+  clearFileAttachment() {
+    this.fileAttachmentDataUrl = null;
+    this.fileAttachmentPreview.set(null);
+    this.fileAttachmentName.set('');
   }
 
   private stopCameraStream() {

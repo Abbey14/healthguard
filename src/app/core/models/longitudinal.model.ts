@@ -31,6 +31,9 @@ export interface BiomarkerHistoryRow {
   ref_min: number | null;
   ref_max: number | null;
   status: BiomarkerStatus;
+  original_value: number | null;
+  original_unit: string | null;
+  was_converted: boolean;
   created_at: string;
 }
 
@@ -46,6 +49,9 @@ export interface BiomarkerDataPoint {
   report_id: string;
   report_name: string | null;
   lab_name: string | null;
+  original_value: number | null;
+  original_unit: string | null;
+  was_converted: boolean;
 }
 
 // --- Biomarker Timeline (grouped per biomarker) ---
@@ -72,6 +78,20 @@ export interface BiomarkerTimeline {
   // Reference range from latest report
   ref_min: number | null;
   ref_max: number | null;
+}
+
+// --- Non-Lab Results (Imaging, Procedures, etc.) ---
+
+export interface NonLabResult {
+  id: string;
+  test_name: string;
+  value_text: string;
+  value: number | null;
+  unit: string | null;
+  status_flag: string | null;
+  report_date: string;
+  report_name: string | null;
+  category: string;
 }
 
 // --- Treatment Targets (DB row) ---
@@ -186,23 +206,32 @@ export interface LongitudinalSummary {
 export const HIGHER_IS_BETTER: string[] = [
   'HDL Cholesterol',
   'eGFR',
-  'Vitamin D',
+  'Vitamin D', 'Vitamin D (25-OH)',
   'Vitamin B12',
   'Folate',
-  'Iron',
+  'Iron', 'Serum Iron',
   'Ferritin',
   'Hemoglobin',
   'RBC Count',
   'Platelet Count',
-  'PCV (Hematocrit)',
+  'PCV (Hematocrit)', 'Hematocrit',
   'Albumin',
-  'Calcium',
+  'Calcium', 'Serum Calcium',
   'Magnesium',
   'Transferrin Saturation',
   'Free T3',
   'Free T4',
   'Total Protein',
   'A/G Ratio',
+  'Apolipoprotein A1',
+  'Omega-3 Index',
+  'HOMA-%S',
+  'GlycoMark',
+  'Vitamin A', 'Vitamin B1', 'Vitamin B6', 'Vitamin E',
+  'Free/Total PSA Ratio',
+  'Reticulocyte Count',
+  'Absolute Lymphocyte Count',
+  'Absolute Neutrophil Count',
 ];
 
 /**
@@ -213,33 +242,46 @@ export const LOWER_IS_BETTER: string[] = [
   'Total Cholesterol',
   'Non-HDL Cholesterol',
   'Triglycerides',
-  'VLDL',
-  'TC/HDL Ratio',
+  'VLDL', 'VLDL Cholesterol',
+  'TC/HDL Ratio', 'Total Cholesterol/HDL Ratio',
   'LDL/HDL Ratio',
+  'Apolipoprotein B',
+  'Apo B/Apo A1 Ratio',
   'Fasting Glucose',
   'HbA1c',
   'Fasting Insulin',
   'HOMA-IR',
-  'PP Glucose',
+  'HOMA-%B',
+  'PP Glucose', 'Post-Prandial Glucose',
   'Random Glucose',
-  'Average Blood Glucose',
-  'SGOT (AST)',
-  'SGPT (ALT)',
+  'Average Blood Glucose', 'Estimated Average Glucose',
+  'SGOT (AST)', 'AST', 'ALT', 'SGPT (ALT)',
   'Alkaline Phosphatase',
   'GGT',
   'Total Bilirubin',
   'Direct Bilirubin',
-  'Creatinine',
-  'Blood Urea',
+  'Indirect Bilirubin',
+  'Creatinine', 'Serum Creatinine',
+  'Blood Urea', 'Blood Urea Nitrogen',
   'BUN',
   'Uric Acid',
-  'CRP',
+  'CRP', 'hsCRP',
   'hs-CRP',
   'ESR',
+  'Homocysteine',
+  'Lipoprotein(a)',
   'TSH',
+  'Anti-TPO', 'Anti-Thyroglobulin',
   'Cortisol',
   'Prolactin',
-  'PSA',
+  'PSA', 'Free PSA',
+  'CA 72.4', 'CA 19.9', 'CEA', 'AFP',
+  'Amylase', 'Lipase',
+  'LDH', 'CPK',
+  'Urine Microalbumin', 'ACR',
+  'Pus Cells (Urine)', 'RBC (Urine)',
+  'Bacteria (Urine)',
+  'PTH',
 ];
 
 // --- Category labels for biomarker categories ---
@@ -252,8 +294,11 @@ export const BIOMARKER_CATEGORY_LABELS: Record<string, string> = {
   kidney: 'Kidney Function',
   vitamin: 'Vitamins & Minerals',
   blood_count: 'Complete Blood Count',
+  cardiac: 'Cardiac Markers',
   inflammation: 'Inflammatory Markers',
   hormone: 'Hormones',
+  urine: 'Urine Analysis',
+  other: 'Tumor Markers & Other',
 };
 
 export const BIOMARKER_CATEGORY_ICONS: Record<string, string> = {
@@ -264,8 +309,11 @@ export const BIOMARKER_CATEGORY_ICONS: Record<string, string> = {
   kidney: '🫘',
   vitamin: '💊',
   blood_count: '🔬',
+  cardiac: '❤️',
   inflammation: '🔥',
   hormone: '⚡',
+  urine: '🧪',
+  other: '🔎',
 };
 
 export const BIOMARKER_CATEGORY_ORDER: string[] = [
@@ -276,8 +324,11 @@ export const BIOMARKER_CATEGORY_ORDER: string[] = [
   'kidney',
   'vitamin',
   'blood_count',
+  'cardiac',
   'inflammation',
   'hormone',
+  'urine',
+  'other',
 ];
 
 // --- Trend direction helpers ---

@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import { SupabaseService } from './supabase.service';
+import { HealthProfileService } from './health-profile.service';
 import {
   DiagnosticReport,
   DiagnosticReportD2,
@@ -19,11 +20,18 @@ import {
 @Injectable({ providedIn: 'root' })
 export class DiagnosticService {
 
-  constructor(private supabase: SupabaseService) {}
+  constructor(
+    private supabase: SupabaseService,
+    private healthProfileService: HealthProfileService,
+  ) {}
 
   private async getUserId(): Promise<string> {
     const { data } = await this.supabase.getSession();
     return data.session?.user?.id ?? '';
+  }
+
+  private getProfileId(): string {
+    return this.healthProfileService.activeProfileId() || '';
   }
 
   // ============================
@@ -35,6 +43,9 @@ export class DiagnosticService {
    * ordered by most recent first.
    */
   async loadDiagnosticReports(): Promise<DiagnosticReport[]> {
+    const profileId = this.getProfileId();
+    if (!profileId) return [];
+
     const userId = await this.getUserId();
     if (!userId) return [];
 
@@ -42,6 +53,7 @@ export class DiagnosticService {
       .from('diagnostic_reports')
       .select('*, medical_records(original_file_name, report_date, lab_name, report_type)')
       .eq('user_id', userId)
+      .eq('profile_id', profileId)
       .order('created_at', { ascending: false });
 
     if (error) {
@@ -56,10 +68,18 @@ export class DiagnosticService {
    * Load a single diagnostic report by ID.
    */
   async getDiagnosticReport(reportId: string): Promise<DiagnosticReport | null> {
+    const profileId = this.getProfileId();
+    if (!profileId) return null;
+
+    const userId = await this.getUserId();
+    if (!userId) return null;
+
     const { data, error } = await this.supabase
       .from('diagnostic_reports')
       .select('*, medical_records(original_file_name, report_date, lab_name, report_type)')
       .eq('id', reportId)
+      .eq('user_id', userId)
+      .eq('profile_id', profileId)
       .single();
 
     if (error) {
@@ -74,10 +94,18 @@ export class DiagnosticService {
    * Load diagnostic report for a specific medical record.
    */
   async getDiagnosticReportForRecord(medicalRecordId: string): Promise<DiagnosticReport | null> {
+    const profileId = this.getProfileId();
+    if (!profileId) return null;
+
+    const userId = await this.getUserId();
+    if (!userId) return null;
+
     const { data, error } = await this.supabase
       .from('diagnostic_reports')
       .select('*, medical_records(original_file_name, report_date, lab_name, report_type)')
       .eq('medical_record_id', medicalRecordId)
+      .eq('user_id', userId)
+      .eq('profile_id', profileId)
       .maybeSingle();
 
     if (error) {
@@ -93,6 +121,9 @@ export class DiagnosticService {
    * Normally auto-triggered after report processing, but this allows re-running.
    */
   async triggerDiagnosticTriage(medicalRecordId: string): Promise<{ success: boolean; error?: string }> {
+    const profileId = this.getProfileId();
+    if (!profileId) return { success: false, error: 'No active profile' };
+
     const userId = await this.getUserId();
     if (!userId) return { success: false, error: 'Not authenticated' };
 
@@ -103,6 +134,7 @@ export class DiagnosticService {
           body: {
             medical_record_id: medicalRecordId,
             user_id: userId,
+            profile_id: profileId,
           },
         });
 
@@ -127,6 +159,9 @@ export class DiagnosticService {
    * Get the latest diagnostic report (for dashboard widget).
    */
   async getLatestDiagnosticReport(): Promise<DiagnosticReport | null> {
+    const profileId = this.getProfileId();
+    if (!profileId) return null;
+
     const userId = await this.getUserId();
     if (!userId) return null;
 
@@ -134,6 +169,7 @@ export class DiagnosticService {
       .from('diagnostic_reports')
       .select('*, medical_records(original_file_name, report_date, lab_name, report_type)')
       .eq('user_id', userId)
+      .eq('profile_id', profileId)
       .eq('status', 'completed')
       .order('created_at', { ascending: false })
       .limit(1)
@@ -203,6 +239,9 @@ export class DiagnosticService {
    * Returns records that are eligible for triage.
    */
   async getRecordsWithoutDiagnosis(): Promise<{ id: string; original_file_name: string; report_date: string | null; report_type: string | null; result_count: number }[]> {
+    const profileId = this.getProfileId();
+    if (!profileId) return [];
+
     const userId = await this.getUserId();
     if (!userId) return [];
 
@@ -211,6 +250,7 @@ export class DiagnosticService {
       .from('medical_records')
       .select('id, original_file_name, report_date, report_type, processing_status')
       .eq('user_id', userId)
+      .eq('profile_id', profileId)
       .eq('processing_status', 'completed')
       .order('created_at', { ascending: false });
 
@@ -220,7 +260,8 @@ export class DiagnosticService {
     const { data: diagReports } = await this.supabase
       .from('diagnostic_reports')
       .select('medical_record_id')
-      .eq('user_id', userId);
+      .eq('user_id', userId)
+      .eq('profile_id', profileId);
 
     const diagRecordIds = new Set((diagReports ?? []).map(d => d.medical_record_id));
 
@@ -233,7 +274,9 @@ export class DiagnosticService {
       const { count } = await this.supabase
         .from('medical_record_results')
         .select('id', { count: 'exact', head: true })
-        .eq('medical_record_id', rec.id);
+        .eq('medical_record_id', rec.id)
+        .eq('user_id', userId)
+        .eq('profile_id', profileId);
 
       if (count && count > 0) {
         eligible.push({
@@ -254,6 +297,9 @@ export class DiagnosticService {
    * Used to distinguish between "no records uploaded" and "records exist but no triage yet".
    */
   async hasAnyProcessedRecords(): Promise<boolean> {
+    const profileId = this.getProfileId();
+    if (!profileId) return false;
+
     const userId = await this.getUserId();
     if (!userId) return false;
 
@@ -261,6 +307,7 @@ export class DiagnosticService {
       .from('medical_records')
       .select('id', { count: 'exact', head: true })
       .eq('user_id', userId)
+      .eq('profile_id', profileId)
       .eq('processing_status', 'completed');
 
     return (count ?? 0) > 0;
@@ -457,6 +504,9 @@ export class DiagnosticService {
    * Must be called before specialist batches.
    */
   async initD2Analysis(reportId: string): Promise<{ success: boolean; error?: string }> {
+    const profileId = this.getProfileId();
+    if (!profileId) return { success: false, error: 'No active profile' };
+
     const userId = await this.getUserId();
     if (!userId) return { success: false, error: 'Not authenticated' };
 
@@ -502,7 +552,9 @@ export class DiagnosticService {
           d2_error_message: null,
           d2_completed_at: null,
         })
-        .eq('id', reportId);
+        .eq('id', reportId)
+        .eq('user_id', userId)
+        .eq('profile_id', profileId);
 
       if (error) {
         console.error('[DiagnosticService] initD2Analysis error:', error.message);
@@ -525,6 +577,9 @@ export class DiagnosticService {
     specialists: string[],
     medicalRecordId: string,
   ): Promise<{ success: boolean; results?: any[]; error?: string }> {
+    const profileId = this.getProfileId();
+    if (!profileId) return { success: false, error: 'No active profile' };
+
     const userId = await this.getUserId();
     if (!userId) return { success: false, error: 'Not authenticated' };
 
@@ -537,6 +592,7 @@ export class DiagnosticService {
             specialists,
             user_id: userId,
             medical_record_id: medicalRecordId,
+            profile_id: profileId,
           },
         });
 
@@ -560,6 +616,9 @@ export class DiagnosticService {
     reportId: string,
     medicalRecordId: string,
   ): Promise<{ success: boolean; skipped?: boolean; error?: string }> {
+    const profileId = this.getProfileId();
+    if (!profileId) return { success: false, error: 'No active profile' };
+
     const userId = await this.getUserId();
     if (!userId) return { success: false, error: 'Not authenticated' };
 
@@ -571,6 +630,7 @@ export class DiagnosticService {
             report_id: reportId,
             user_id: userId,
             medical_record_id: medicalRecordId,
+            profile_id: profileId,
           },
         });
 
@@ -595,6 +655,9 @@ export class DiagnosticService {
     reportId: string,
     medicalRecordId: string,
   ): Promise<{ success: boolean; d2_status?: string; error?: string }> {
+    const profileId = this.getProfileId();
+    if (!profileId) return { success: false, error: 'No active profile' };
+
     const userId = await this.getUserId();
     if (!userId) return { success: false, error: 'Not authenticated' };
 
@@ -606,6 +669,7 @@ export class DiagnosticService {
             report_id: reportId,
             user_id: userId,
             medical_record_id: medicalRecordId,
+            profile_id: profileId,
           },
         });
 
@@ -623,10 +687,91 @@ export class DiagnosticService {
   }
 
   /**
+   * Determine the resume phase for a failed D2 analysis.
+   * Returns which step to resume from based on existing progress,
+   * or null if a full re-run is needed.
+   */
+  async getD2ResumePhase(reportId: string): Promise<{
+    phase: 'specialists' | 'pharmacologist' | 'cmo' | null;
+    completedSpecialists: string[];
+    hasPharmacologist: boolean;
+    hasCMO: boolean;
+    specialistCount: number;
+  }> {
+    const profileId = this.getProfileId();
+    if (!profileId) return { phase: null, completedSpecialists: [], hasPharmacologist: false, hasCMO: false, specialistCount: 0 };
+
+    const { data: report } = await this.supabase
+      .from('diagnostic_reports')
+      .select('d2_status, d2_progress, d2_specialist_findings, d2_pharmacologist_review, d2_cmo_summary')
+      .eq('id', reportId)
+      .eq('profile_id', profileId)
+      .maybeSingle();
+
+    if (!report) return { phase: null, completedSpecialists: [], hasPharmacologist: false, hasCMO: false, specialistCount: 0 };
+
+    const findings = report.d2_specialist_findings ?? [];
+    const hasPharm = report.d2_pharmacologist_review != null;
+    const hasCMO = report.d2_cmo_summary != null;
+    const specialistCount = Array.isArray(findings) ? findings.length : 0;
+
+    // Figure out which specialists completed
+    const completedSpecialists = Array.isArray(findings)
+      ? findings.map((f: any) => f.specialist_type).filter(Boolean)
+      : [];
+
+    // If we have specialists but no CMO → resume from pharmacologist or CMO
+    if (specialistCount >= 1) {
+      if (hasPharm) {
+        // Both specialists and pharmacologist done, only CMO missing
+        return { phase: 'cmo', completedSpecialists, hasPharmacologist: true, hasCMO, specialistCount };
+      }
+      // Specialists done, pharmacologist missing
+      return { phase: 'pharmacologist', completedSpecialists, hasPharmacologist: false, hasCMO, specialistCount };
+    }
+
+    // No specialists → need full re-run
+    return { phase: null, completedSpecialists: [], hasPharmacologist: false, hasCMO: false, specialistCount: 0 };
+  }
+
+  /**
+   * Prepare a failed report for resume by setting status back to 'processing'
+   * without wiping existing specialist findings.
+   */
+  async prepareForResume(reportId: string): Promise<{ success: boolean; error?: string }> {
+    const profileId = this.getProfileId();
+    if (!profileId) return { success: false, error: 'No active profile' };
+
+    const userId = await this.getUserId();
+    if (!userId) return { success: false, error: 'Not authenticated' };
+
+    try {
+      const { error } = await this.supabase
+        .from('diagnostic_reports')
+        .update({
+          d2_status: 'processing',
+          d2_error_message: null,
+          d2_completed_at: null,
+        })
+        .eq('id', reportId)
+        .eq('user_id', userId)
+        .eq('profile_id', profileId);
+
+      if (error) return { success: false, error: error.message };
+      return { success: true };
+    } catch (err) {
+      return { success: false, error: err instanceof Error ? err.message : String(err) };
+    }
+  }
+
+  /**
    * Legacy: Trigger D2 specialist analysis via the single run-full-diagnosis edge function.
    * Kept for backward compatibility but the chained approach is preferred.
    */
   async triggerSpecialistAnalysis(medicalRecordId: string): Promise<{ success: boolean; error?: string }> {
+    const profileId = this.getProfileId();
+    if (!profileId) return { success: false, error: 'No active profile' };
+
     // Refresh session first to avoid 401 errors on long-running edge functions
     const { data: sessionData, error: refreshError } = await this.supabase.client.auth.refreshSession();
     if (refreshError) {
@@ -643,6 +788,7 @@ export class DiagnosticService {
           body: {
             medical_record_id: medicalRecordId,
             user_id: userId,
+            profile_id: profileId,
           },
         });
 
@@ -663,10 +809,18 @@ export class DiagnosticService {
    * Load a diagnostic report with all D2 fields.
    */
   async loadD2Report(reportId: string): Promise<DiagnosticReportD2 | null> {
+    const profileId = this.getProfileId();
+    if (!profileId) return null;
+
+    const userId = await this.getUserId();
+    if (!userId) return null;
+
     const { data, error } = await this.supabase
       .from('diagnostic_reports')
       .select('*, medical_records(original_file_name, report_date, lab_name, report_type)')
       .eq('id', reportId)
+      .eq('user_id', userId)
+      .eq('profile_id', profileId)
       .single();
 
     if (error) {
@@ -685,10 +839,18 @@ export class DiagnosticService {
     d2_status: string | null;
     d2_progress: D2Progress | null;
   }> {
+    const profileId = this.getProfileId();
+    if (!profileId) return { d2_status: null, d2_progress: null };
+
+    const userId = await this.getUserId();
+    if (!userId) return { d2_status: null, d2_progress: null };
+
     const { data, error } = await this.supabase
       .from('diagnostic_reports')
       .select('d2_status, d2_progress')
       .eq('id', reportId)
+      .eq('user_id', userId)
+      .eq('profile_id', profileId)
       .single();
 
     if (error) {
@@ -714,6 +876,9 @@ export class DiagnosticService {
    * Submit user feedback for a diagnostic report.
    */
   async submitFeedback(feedback: DiagnosticFeedback): Promise<{ success: boolean; error?: string }> {
+    const profileId = this.getProfileId();
+    if (!profileId) return { success: false, error: 'No active profile' };
+
     const userId = await this.getUserId();
     if (!userId) return { success: false, error: 'Not authenticated' };
 
@@ -721,6 +886,7 @@ export class DiagnosticService {
       .from('diagnostic_feedback')
       .insert({
         user_id: userId,
+        profile_id: profileId,
         diagnostic_report_id: feedback.diagnostic_report_id,
         rating: feedback.rating,
         helpful: feedback.helpful,
@@ -740,6 +906,9 @@ export class DiagnosticService {
    * Load all diagnostic reports with D2 fields for the current user.
    */
   async loadDiagnosticReportsD2(): Promise<DiagnosticReportD2[]> {
+    const profileId = this.getProfileId();
+    if (!profileId) return [];
+
     const userId = await this.getUserId();
     if (!userId) return [];
 
@@ -747,6 +916,7 @@ export class DiagnosticService {
       .from('diagnostic_reports')
       .select('*, medical_records(original_file_name, report_date, lab_name, report_type)')
       .eq('user_id', userId)
+      .eq('profile_id', profileId)
       .order('created_at', { ascending: false });
 
     if (error) {
@@ -766,6 +936,8 @@ export class DiagnosticService {
    * Groups by specialist_type for the consensus panel display.
    */
   async loadVotingAuditLog(reportId: string): Promise<VotingAuditEntry[]> {
+    if (!reportId) return [];
+
     const { data, error } = await this.supabase
       .from('voting_audit_log')
       .select('*')
@@ -877,6 +1049,9 @@ export class DiagnosticService {
     corrections?: { test_name: string; from: string; to: string; reasoning: string }[];
     error?: string;
   }> {
+    const profileId = this.getProfileId();
+    if (!profileId) return { success: false, error: 'No active profile' };
+
     const userId = await this.getUserId();
     if (!userId) return { success: false, error: 'Not authenticated' };
 
@@ -884,7 +1059,7 @@ export class DiagnosticService {
       const { data, error } = await this.supabase
         .functions()
         .invoke('audit-test-statuses', {
-          body: { user_id: userId },
+          body: { user_id: userId, profile_id: profileId },
         });
 
       if (error) {

@@ -11,7 +11,7 @@ import { extractJSON } from "../_shared/json-parser.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const AI_MODEL = "anthropic/claude-opus-4";
+const AI_MODEL = "anthropic/claude-opus-4.6";
 
 // ============================================
 // Types

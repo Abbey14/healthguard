@@ -1,11 +1,17 @@
 import { Injectable } from '@angular/core';
 import { SupabaseService } from './supabase.service';
+import { HealthProfileService } from './health-profile.service';
 import { TreatmentPlan, TreatmentItemStatus, ReviewItemStatus, FinalPlan } from '../models/treatment.model';
+import { todayIST } from '../../shared/utils/date.utils';
 
 @Injectable({ providedIn: 'root' })
 export class TreatmentService {
 
-  constructor(private supabase: SupabaseService) {}
+  constructor(private supabase: SupabaseService, private healthProfileService: HealthProfileService) {}
+
+  private getProfileId(): string {
+    return this.healthProfileService.activeProfileId() || '';
+  }
 
   private async getUserId(): Promise<string> {
     const { data } = await this.supabase.getSession();
@@ -20,6 +26,9 @@ export class TreatmentService {
    * Load all treatment plans for the current user.
    */
   async loadTreatmentPlans(): Promise<TreatmentPlan[]> {
+    const profileId = this.getProfileId();
+    if (!profileId) return [];
+
     const userId = await this.getUserId();
     if (!userId) return [];
 
@@ -27,6 +36,7 @@ export class TreatmentService {
       .from('treatment_plans')
       .select('*')
       .eq('user_id', userId)
+      .eq('profile_id', profileId)
       .order('created_at', { ascending: false });
 
     if (error) {
@@ -41,6 +51,9 @@ export class TreatmentService {
    * Load treatment plan for a specific diagnostic report.
    */
   async getTreatmentPlanForReport(reportId: string): Promise<TreatmentPlan | null> {
+    const profileId = this.getProfileId();
+    if (!profileId) return null;
+
     const userId = await this.getUserId();
     if (!userId) return null;
 
@@ -48,6 +61,7 @@ export class TreatmentService {
       .from('treatment_plans')
       .select('*')
       .eq('user_id', userId)
+      .eq('profile_id', profileId)
       .eq('report_id', reportId)
       .order('created_at', { ascending: false })
       .limit(1)
@@ -65,10 +79,18 @@ export class TreatmentService {
    * Load a single treatment plan by ID.
    */
   async getTreatmentPlan(planId: string): Promise<TreatmentPlan | null> {
+    const profileId = this.getProfileId();
+    if (!profileId) return null;
+
+    const userId = await this.getUserId();
+    if (!userId) return null;
+
     const { data, error } = await this.supabase
       .from('treatment_plans')
       .select('*')
       .eq('id', planId)
+      .eq('user_id', userId)
+      .eq('profile_id', profileId)
       .single();
 
     if (error) {
@@ -87,6 +109,9 @@ export class TreatmentService {
    * Create a new treatment plan record.
    */
   async createTreatmentPlan(reportId: string): Promise<{ success: boolean; plan_id?: string; error?: string }> {
+    const profileId = this.getProfileId();
+    if (!profileId) return { success: false, error: 'No active profile' };
+
     const userId = await this.getUserId();
     if (!userId) return { success: false, error: 'Not authenticated' };
 
@@ -95,6 +120,7 @@ export class TreatmentService {
         .from('treatment_plans')
         .insert({
           user_id: userId,
+          profile_id: profileId,
           report_id: reportId,
           status: 'pending',
           tier_assessments: [],
@@ -127,11 +153,14 @@ export class TreatmentService {
    * Step 1: Run tier assessment.
    */
   async runTierAssessment(planId: string, reportId: string): Promise<{ success: boolean; error?: string }> {
+    const profileId = this.getProfileId();
+    if (!profileId) return { success: false, error: 'No active profile' };
+
     try {
       const { data, error } = await this.supabase
         .functions()
         .invoke('run-tier-assessment', {
-          body: { treatment_plan_id: planId, report_id: reportId },
+          body: { treatment_plan_id: planId, report_id: reportId, profile_id: profileId },
         });
 
       if (error) {
@@ -151,11 +180,14 @@ export class TreatmentService {
    * Step 2: Run specialist recommendations.
    */
   async runSpecialist(planId: string): Promise<{ success: boolean; error?: string }> {
+    const profileId = this.getProfileId();
+    if (!profileId) return { success: false, error: 'No active profile' };
+
     try {
       const { data, error } = await this.supabase
         .functions()
         .invoke('run-treatment-specialist', {
-          body: { treatment_plan_id: planId },
+          body: { treatment_plan_id: planId, profile_id: profileId },
         });
 
       if (error) {
@@ -175,11 +207,14 @@ export class TreatmentService {
    * Step 3: Run pharmacologist review.
    */
   async runPharmacologist(planId: string): Promise<{ success: boolean; error?: string }> {
+    const profileId = this.getProfileId();
+    if (!profileId) return { success: false, error: 'No active profile' };
+
     try {
       const { data, error } = await this.supabase
         .functions()
         .invoke('run-treatment-pharmacologist', {
-          body: { treatment_plan_id: planId },
+          body: { treatment_plan_id: planId, profile_id: profileId },
         });
 
       if (error) {
@@ -199,11 +234,14 @@ export class TreatmentService {
    * Step 4: Run final synthesis.
    */
   async runSynthesis(planId: string): Promise<{ success: boolean; error?: string }> {
+    const profileId = this.getProfileId();
+    if (!profileId) return { success: false, error: 'No active profile' };
+
     try {
       const { data, error } = await this.supabase
         .functions()
         .invoke('run-treatment-synthesis', {
-          body: { treatment_plan_id: planId },
+          body: { treatment_plan_id: planId, profile_id: profileId },
         });
 
       if (error) {
@@ -283,6 +321,9 @@ export class TreatmentService {
    * Uses a lightweight select to avoid pulling full plan data.
    */
   async getLatestCompletedPlan(): Promise<TreatmentPlan | null> {
+    const profileId = this.getProfileId();
+    if (!profileId) return null;
+
     const userId = await this.getUserId();
     if (!userId) return null;
 
@@ -290,6 +331,7 @@ export class TreatmentService {
       .from('treatment_plans')
       .select('id, status, final_plan, report_id, created_at, total_findings_treated, total_cost, generation_time_seconds, tier_assessments, tier_distribution, specialist_recommendations, pharmacologist_review, user_id, updated_at, progress, review_status, finalized_plan, reviewed_at')
       .eq('user_id', userId)
+      .eq('profile_id', profileId)
       .eq('status', 'completed')
       .order('created_at', { ascending: false })
       .limit(1)
@@ -304,9 +346,30 @@ export class TreatmentService {
   }
 
   /**
+   * Archive a completed plan (mark as superseded). Used before regeneration.
+   */
+  async archivePlan(planId: string): Promise<void> {
+    const profileId = this.getProfileId();
+    if (!profileId) return;
+
+    const { error } = await this.supabase
+      .from('treatment_plans')
+      .update({ status: 'superseded' })
+      .eq('id', planId)
+      .eq('profile_id', profileId);
+
+    if (error) {
+      console.error('[TreatmentService] archivePlan error:', error.message);
+    }
+  }
+
+  /**
    * Load all plans (lightweight) for the history dropdown.
    */
   async loadPlanHistory(): Promise<{ id: string; created_at: string; status: string; total_findings_treated: number; report_id: string }[]> {
+    const profileId = this.getProfileId();
+    if (!profileId) return [];
+
     const userId = await this.getUserId();
     if (!userId) return [];
 
@@ -314,6 +377,7 @@ export class TreatmentService {
       .from('treatment_plans')
       .select('id, created_at, status, total_findings_treated, report_id')
       .eq('user_id', userId)
+      .eq('profile_id', profileId)
       .in('status', ['completed', 'failed'])
       .order('created_at', { ascending: false });
 
@@ -341,6 +405,9 @@ export class TreatmentService {
     duration: string;
     finding: string;
   }): Promise<{ success: boolean; error?: string; reason?: string }> {
+    const profileId = this.getProfileId();
+    if (!profileId) return { success: false, error: 'No active profile' };
+
     const userId = await this.getUserId();
     if (!userId) return { success: false, error: 'Not authenticated' };
 
@@ -350,6 +417,7 @@ export class TreatmentService {
         .from('medications_tracker')
         .select('id')
         .eq('user_id', userId)
+        .eq('profile_id', profileId)
         .ilike('medication_name', supp.name || supp.generic)
         .eq('status', 'current')
         .limit(1);
@@ -377,6 +445,7 @@ export class TreatmentService {
         .from('medications_tracker')
         .insert({
           user_id: userId,
+          profile_id: profileId,
           medication_name: supp.name || supp.generic,
           generic_name: supp.generic || null,
           dosage: supp.dosage || null,
@@ -385,7 +454,7 @@ export class TreatmentService {
           category: 'other',
           status: 'current',
           timing_instructions: supp.timing || null,
-          start_date: new Date().toISOString().split('T')[0],
+          start_date: todayIST(),
           reason_purpose: `Treatment plan: ${supp.finding}`,
           notes: supp.duration ? `Duration: ${supp.duration}` : null,
           source: 'manual',
@@ -416,6 +485,9 @@ export class TreatmentService {
    * Creates treatment_item_status rows for every item in the plan's findings_treated.
    */
   async initializeReviewItems(planId: string): Promise<{ success: boolean; count?: number; error?: string }> {
+    const profileId = this.getProfileId();
+    if (!profileId) return { success: false, error: 'No active profile' };
+
     const userId = await this.getUserId();
     if (!userId) return { success: false, error: 'Not authenticated' };
 
@@ -435,6 +507,7 @@ export class TreatmentService {
             original_recommendation: action,
             status: 'pending',
             user_id: userId,
+            profile_id: profileId,
           });
         });
         // Supplement items
@@ -447,6 +520,7 @@ export class TreatmentService {
             original_recommendation: supp,
             status: 'pending',
             user_id: userId,
+            profile_id: profileId,
           });
         });
         // Medication items
@@ -459,6 +533,7 @@ export class TreatmentService {
             original_recommendation: med,
             status: 'pending',
             user_id: userId,
+            profile_id: profileId,
           });
         });
       }
@@ -478,7 +553,9 @@ export class TreatmentService {
       await this.supabase
         .from('treatment_plans')
         .update({ review_status: 'in_progress', updated_at: new Date().toISOString() })
-        .eq('id', planId);
+        .eq('id', planId)
+        .eq('user_id', userId)
+        .eq('profile_id', profileId);
 
       return { success: true, count: items.length };
     } catch (err) {
@@ -492,10 +569,18 @@ export class TreatmentService {
    * Load all review items for a treatment plan.
    */
   async loadReviewItems(planId: string): Promise<TreatmentItemStatus[]> {
+    const profileId = this.getProfileId();
+    if (!profileId) return [];
+
+    const userId = await this.getUserId();
+    if (!userId) return [];
+
     const { data, error } = await this.supabase
       .from('treatment_item_status')
       .select('*')
       .eq('treatment_plan_id', planId)
+      .eq('user_id', userId)
+      .eq('profile_id', profileId)
       .order('created_at', { ascending: true });
 
     if (error) {
@@ -515,6 +600,12 @@ export class TreatmentService {
     declineReason?: string,
     escalation?: { escalated_to_tier: number; escalation_item: any; escalation_status: string },
   ): Promise<{ success: boolean; error?: string }> {
+    const profileId = this.getProfileId();
+    if (!profileId) return { success: false, error: 'No active profile' };
+
+    const userId = await this.getUserId();
+    if (!userId) return { success: false, error: 'Not authenticated' };
+
     const updateData: any = {
       status,
       selected_alternative: selectedAlternative ?? null,
@@ -531,7 +622,9 @@ export class TreatmentService {
     const { error } = await this.supabase
       .from('treatment_item_status')
       .update(updateData)
-      .eq('id', itemId);
+      .eq('id', itemId)
+      .eq('user_id', userId)
+      .eq('profile_id', profileId);
 
     if (error) {
       console.error('[TreatmentService] updateItemStatus error:', error.message);
@@ -544,6 +637,9 @@ export class TreatmentService {
    * Bulk-accept all pending items (Skip — Accept All).
    */
   async acceptAllPending(planId: string): Promise<{ success: boolean; error?: string }> {
+    const profileId = this.getProfileId();
+    if (!profileId) return { success: false, error: 'No active profile' };
+
     const userId = await this.getUserId();
     if (!userId) return { success: false, error: 'Not authenticated' };
 
@@ -555,6 +651,7 @@ export class TreatmentService {
       })
       .eq('treatment_plan_id', planId)
       .eq('user_id', userId)
+      .eq('profile_id', profileId)
       .eq('status', 'pending');
 
     if (error) {
@@ -574,6 +671,9 @@ export class TreatmentService {
     itemType: 'supplement' | 'medication',
     declineReason?: string,
   ): Promise<{ success: boolean; alternatives?: any[]; error?: string }> {
+    const profileId = this.getProfileId();
+    if (!profileId) return { success: false, error: 'No active profile' };
+
     try {
       const { data, error } = await this.supabase
         .functions()
@@ -584,6 +684,7 @@ export class TreatmentService {
             original_item: originalItem,
             item_type: itemType,
             decline_reason: declineReason ?? null,
+            profile_id: profileId,
           },
         });
 
@@ -608,6 +709,9 @@ export class TreatmentService {
    * Builds finalized_plan from accepted/alternative items, auto-adds supplements to tracker.
    */
   async finalizePlan(planId: string): Promise<{ success: boolean; error?: string }> {
+    const profileId = this.getProfileId();
+    if (!profileId) return { success: false, error: 'No active profile' };
+
     const userId = await this.getUserId();
     if (!userId) return { success: false, error: 'Not authenticated' };
 
@@ -666,7 +770,9 @@ export class TreatmentService {
           reviewed_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
         })
-        .eq('id', planId);
+        .eq('id', planId)
+        .eq('user_id', userId)
+        .eq('profile_id', profileId);
 
       // Auto-add accepted supplements to medications_tracker
       const acceptedSupplements = reviewItems.filter(

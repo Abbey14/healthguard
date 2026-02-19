@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import { SupabaseService } from './supabase.service';
+import { HealthProfileService } from './health-profile.service';
 import { HealthEvent, ProfileAutoUpdate } from '../models/health-event.model';
 
 export interface HealthEventFilters {
@@ -12,7 +13,11 @@ export interface HealthEventFilters {
 
 @Injectable({ providedIn: 'root' })
 export class HealthEventsService {
-  constructor(private supabase: SupabaseService) {}
+  constructor(private supabase: SupabaseService, private healthProfileService: HealthProfileService) {}
+
+  private getProfileId(): string {
+    return this.healthProfileService.activeProfileId() || '';
+  }
 
   private async getUserId(): Promise<string> {
     const { data } = await this.supabase.getSession();
@@ -20,10 +25,54 @@ export class HealthEventsService {
   }
 
   // ============================
+  // Create Health Event (auto-triggered)
+  // ============================
+
+  async createEvent(event: {
+    event_type: string;
+    title: string;
+    description?: string;
+    category?: string;
+    severity?: string;
+    related_id?: string;
+    event_date?: string;
+    structured_data?: Record<string, any>;
+  }): Promise<void> {
+    const profileId = this.getProfileId();
+    if (!profileId) return;
+
+    const userId = await this.getUserId();
+    if (!userId) return;
+
+    const { error } = await this.supabase
+      .from('health_events')
+      .insert({
+        user_id: userId,
+        profile_id: profileId,
+        event_type: event.event_type,
+        title: event.title,
+        description: event.description || null,
+        category: event.category || 'general',
+        status: 'active',
+        user_verified: true,
+        event_date: event.event_date || new Date().toISOString().split('T')[0],
+        structured_data: event.structured_data || {},
+        confidence: 1.0,
+      });
+
+    if (error) {
+      console.warn('[HealthEventsService] createEvent error:', error.message);
+    }
+  }
+
+  // ============================
   // Health Events CRUD
   // ============================
 
   async loadActiveEvents(): Promise<HealthEvent[]> {
+    const profileId = this.getProfileId();
+    if (!profileId) return [];
+
     const userId = await this.getUserId();
     if (!userId) return [];
 
@@ -31,6 +80,7 @@ export class HealthEventsService {
       .from('health_events')
       .select('*')
       .eq('user_id', userId)
+      .eq('profile_id', profileId)
       .eq('status', 'active')
       .order('event_date', { ascending: false, nullsFirst: false });
 
@@ -42,13 +92,17 @@ export class HealthEventsService {
   }
 
   async loadAllEvents(filters?: HealthEventFilters): Promise<HealthEvent[]> {
+    const profileId = this.getProfileId();
+    if (!profileId) return [];
+
     const userId = await this.getUserId();
     if (!userId) return [];
 
     let query = this.supabase
       .from('health_events')
       .select('*')
-      .eq('user_id', userId);
+      .eq('user_id', userId)
+      .eq('profile_id', profileId);
 
     if (filters?.eventType && filters.eventType !== 'all') {
       query = query.eq('event_type', filters.eventType);
@@ -76,6 +130,9 @@ export class HealthEventsService {
   }
 
   async updateEvent(id: string, updates: Partial<HealthEvent>): Promise<void> {
+    const profileId = this.getProfileId();
+    if (!profileId) return;
+
     const userId = await this.getUserId();
     if (!userId) return;
 
@@ -92,7 +149,8 @@ export class HealthEventsService {
         user_verified: updates.user_verified,
       })
       .eq('id', id)
-      .eq('user_id', userId);
+      .eq('user_id', userId)
+      .eq('profile_id', profileId);
 
     if (error) {
       console.error('[HealthEventsService] updateEvent error:', error.message);
@@ -101,6 +159,9 @@ export class HealthEventsService {
   }
 
   async deleteEvent(id: string): Promise<void> {
+    const profileId = this.getProfileId();
+    if (!profileId) return;
+
     const userId = await this.getUserId();
     if (!userId) return;
 
@@ -108,7 +169,8 @@ export class HealthEventsService {
       .from('health_events')
       .delete()
       .eq('id', id)
-      .eq('user_id', userId);
+      .eq('user_id', userId)
+      .eq('profile_id', profileId);
 
     if (error) {
       console.error('[HealthEventsService] deleteEvent error:', error.message);
@@ -117,6 +179,9 @@ export class HealthEventsService {
   }
 
   async markResolved(id: string): Promise<void> {
+    const profileId = this.getProfileId();
+    if (!profileId) return;
+
     const userId = await this.getUserId();
     if (!userId) return;
 
@@ -124,7 +189,8 @@ export class HealthEventsService {
       .from('health_events')
       .update({ status: 'resolved' })
       .eq('id', id)
-      .eq('user_id', userId);
+      .eq('user_id', userId)
+      .eq('profile_id', profileId);
 
     if (error) {
       console.error('[HealthEventsService] markResolved error:', error.message);
@@ -133,6 +199,9 @@ export class HealthEventsService {
   }
 
   async markVerified(id: string): Promise<void> {
+    const profileId = this.getProfileId();
+    if (!profileId) return;
+
     const userId = await this.getUserId();
     if (!userId) return;
 
@@ -140,7 +209,8 @@ export class HealthEventsService {
       .from('health_events')
       .update({ user_verified: true })
       .eq('id', id)
-      .eq('user_id', userId);
+      .eq('user_id', userId)
+      .eq('profile_id', profileId);
 
     if (error) {
       console.error('[HealthEventsService] markVerified error:', error.message);
@@ -160,6 +230,9 @@ export class HealthEventsService {
     status: string;
     event_date: string;
   }>> {
+    const profileId = this.getProfileId();
+    if (!profileId) return [];
+
     const userId = await this.getUserId();
     if (!userId) return [];
 
@@ -167,6 +240,7 @@ export class HealthEventsService {
       .from('health_events')
       .select('id, event_type, title, description, status, event_date')
       .eq('user_id', userId)
+      .eq('profile_id', profileId)
       .order('created_at', { ascending: false })
       .limit(limit);
 
@@ -231,6 +305,9 @@ export class HealthEventsService {
   // ============================
 
   async loadUnreviewedProfileUpdates(): Promise<ProfileAutoUpdate[]> {
+    const profileId = this.getProfileId();
+    if (!profileId) return [];
+
     const userId = await this.getUserId();
     if (!userId) return [];
 
@@ -238,6 +315,7 @@ export class HealthEventsService {
       .from('profile_auto_updates')
       .select('*')
       .eq('user_id', userId)
+      .eq('profile_id', profileId)
       .eq('user_reviewed', false)
       .order('created_at', { ascending: false });
 
@@ -249,6 +327,9 @@ export class HealthEventsService {
   }
 
   async markProfileUpdateReviewed(id: string): Promise<void> {
+    const profileId = this.getProfileId();
+    if (!profileId) return;
+
     const userId = await this.getUserId();
     if (!userId) return;
 
@@ -256,7 +337,8 @@ export class HealthEventsService {
       .from('profile_auto_updates')
       .update({ user_reviewed: true })
       .eq('id', id)
-      .eq('user_id', userId);
+      .eq('user_id', userId)
+      .eq('profile_id', profileId);
 
     if (error) {
       console.error('[HealthEventsService] markProfileUpdateReviewed error:', error.message);
@@ -264,6 +346,9 @@ export class HealthEventsService {
   }
 
   async deleteProfileUpdate(id: string): Promise<void> {
+    const profileId = this.getProfileId();
+    if (!profileId) return;
+
     const userId = await this.getUserId();
     if (!userId) return;
 
@@ -272,7 +357,8 @@ export class HealthEventsService {
       .from('profile_auto_updates')
       .delete()
       .eq('id', id)
-      .eq('user_id', userId);
+      .eq('user_id', userId)
+      .eq('profile_id', profileId);
 
     if (error) {
       console.error('[HealthEventsService] deleteProfileUpdate error:', error.message);

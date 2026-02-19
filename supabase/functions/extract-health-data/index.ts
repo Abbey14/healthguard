@@ -1,7 +1,7 @@
 // supabase/functions/extract-health-data/index.ts
 // Deno Edge Function — AI Health Data Extraction from conversations
 // Silently extracts structured health facts from doctor-user exchanges
-// Uses GPT-4.1-mini via OpenRouter for fast, cheap JSON extraction
+// Uses Gemini 3 Flash via OpenRouter for fast, cheap JSON extraction
 // Deploy: supabase functions deploy extract-health-data --no-verify-jwt
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
@@ -10,7 +10,7 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 const OPENROUTER_API_KEY = Deno.env.get("OPENROUTER_API_KEY");
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const EXTRACTION_MODEL = "openai/gpt-4.1-mini";
+const EXTRACTION_MODEL = "google/gemini-3-flash-preview";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -27,6 +27,7 @@ interface ExtractionRequest {
   conversation_id: string;
   user_message_id: string;
   user_id: string;
+  profile_id?: string;
   profile_context: string;
   recent_health_events: RecentEvent[];
 }
@@ -214,6 +215,7 @@ async function addToProfileTable(
   profileData: Record<string, unknown>,
   conversationId: string,
   summary: string,
+  profileId: string,
 ): Promise<{ success: boolean; recordId?: string; error?: string }> {
   try {
     // Map AI target_table names to actual database table names
@@ -240,6 +242,7 @@ async function addToProfileTable(
       // Remap field names from AI output to actual DB columns
       const medData: Record<string, unknown> = {
         user_id: userId,
+        profile_id: profileId,
         medication_name: profileData.medication_name ?? profileData.medicine_name ?? "Unknown",
         generic_name: profileData.generic_name ?? null,
         medication_type: profileData.medication_type ?? "medication",
@@ -262,6 +265,7 @@ async function addToProfileTable(
         .from("medications_tracker")
         .select("id, medication_name")
         .eq("user_id", userId)
+        .eq("profile_id", profileId)
         .eq("status", "current")
         .ilike("medication_name", `%${String(medData.medication_name).replace(/\s+\d+\s*mg/i, "").trim()}%`)
         .limit(1);
@@ -281,6 +285,7 @@ async function addToProfileTable(
 
       await supabaseAdmin.from("profile_auto_updates").insert({
         user_id: userId,
+        profile_id: profileId,
         target_table: "medications_tracker",
         target_record_id: data?.id,
         summary: summary || `Added medication: ${medData.medication_name}`,
@@ -306,6 +311,7 @@ async function addToProfileTable(
         .from("family_history")
         .select("id, conditions")
         .eq("user_id", userId)
+        .eq("profile_id", profileId)
         .ilike("relation", relation)
         .limit(1);
 
@@ -337,12 +343,14 @@ async function addToProfileTable(
         const { error } = await supabaseAdmin
           .from("family_history")
           .update({ conditions: updatedConditions })
-          .eq("id", member.id);
+          .eq("id", member.id)
+          .eq("profile_id", profileId);
 
         if (error) return { success: false, error: error.message };
 
         await supabaseAdmin.from("profile_auto_updates").insert({
           user_id: userId,
+          profile_id: profileId,
           target_table: "family_history",
           target_record_id: member.id,
           summary: summary || `Added ${conditionName} to ${relation}'s health history`,
@@ -354,6 +362,7 @@ async function addToProfileTable(
         // Create new family member with condition
         const insertData = {
           user_id: userId,
+          profile_id: profileId,
           relation: relation,
           is_alive: profileData.is_alive ?? true,
           conditions: [{ condition_name: conditionName, age_of_onset: profileData.age_of_onset ?? null }],
@@ -369,6 +378,7 @@ async function addToProfileTable(
 
         await supabaseAdmin.from("profile_auto_updates").insert({
           user_id: userId,
+          profile_id: profileId,
           target_table: "family_history",
           target_record_id: data?.id,
           summary: summary || `Added family member: ${relation} with ${conditionName}`,
@@ -385,12 +395,13 @@ async function addToProfileTable(
     if (actualTable === "lifestyle") {
       const { error } = await supabaseAdmin
         .from("lifestyle")
-        .upsert({ user_id: userId, ...profileData }, { onConflict: "user_id" });
+        .upsert({ user_id: userId, profile_id: profileId, ...profileData }, { onConflict: "user_id" });
 
       if (error) return { success: false, error: error.message };
 
       await supabaseAdmin.from("profile_auto_updates").insert({
         user_id: userId,
+        profile_id: profileId,
         target_table: "lifestyle",
         summary: summary || `Updated lifestyle: ${Object.keys(profileData).join(", ")}`,
         source_conversation_id: conversationId,
@@ -402,7 +413,7 @@ async function addToProfileTable(
     // ==============================================
     // Standard insert for: medical_conditions, allergies, surgical_history
     // ==============================================
-    const insertData = { user_id: userId, ...profileData };
+    const insertData = { user_id: userId, profile_id: profileId, ...profileData };
     const { data, error } = await supabaseAdmin
       .from(actualTable)
       .insert(insertData)
@@ -413,6 +424,7 @@ async function addToProfileTable(
 
     await supabaseAdmin.from("profile_auto_updates").insert({
       user_id: userId,
+      profile_id: profileId,
       target_table: targetTable,
       target_record_id: data?.id,
       summary: summary || `Added to ${targetTable}`,
@@ -452,6 +464,7 @@ Deno.serve(async (req: Request) => {
       conversation_id,
       user_message_id,
       user_id,
+      profile_id,
       profile_context,
       recent_health_events,
     } = body;
@@ -466,6 +479,18 @@ Deno.serve(async (req: Request) => {
         JSON.stringify({ success: true, extracted: 0, message: "Trivial message skipped" }),
         { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 200 },
       );
+    }
+
+    // Resolve effective profile ID (fallback to default profile)
+    let effectiveProfileId = profile_id || '';
+    if (!effectiveProfileId && user_id) {
+      const { data: defaultProfile } = await supabaseAdmin
+        .from('health_profiles')
+        .select('id')
+        .eq('auth_user_id', user_id)
+        .eq('is_default', true)
+        .maybeSingle();
+      effectiveProfileId = defaultProfile?.id || '';
     }
 
     // Build extraction prompt
@@ -569,6 +594,7 @@ Deno.serve(async (req: Request) => {
 
             const { error } = await supabaseAdmin.from("health_events").insert({
               user_id: user_id,
+              profile_id: effectiveProfileId,
               event_type: extraction.event_type,
               category: extraction.category ?? "general",
               title: extraction.title,
@@ -605,6 +631,7 @@ Deno.serve(async (req: Request) => {
               .select("id")
               .eq("id", extraction.existing_event_id)
               .eq("user_id", user_id)
+              .eq("profile_id", effectiveProfileId)
               .maybeSingle();
 
             if (!existingEvent) {
@@ -630,7 +657,8 @@ Deno.serve(async (req: Request) => {
               .from("health_events")
               .update(safeUpdates)
               .eq("id", extraction.existing_event_id)
-              .eq("user_id", user_id);
+              .eq("user_id", user_id)
+              .eq("profile_id", effectiveProfileId);
 
             if (error) {
               console.error(`[extract-health-data] Failed to update event ${extraction.existing_event_id}:`, error.message);
@@ -656,6 +684,7 @@ Deno.serve(async (req: Request) => {
               extraction.profile_data,
               conversation_id,
               extraction.summary ?? `Added to ${extraction.target_table}`,
+              effectiveProfileId,
             );
 
             if (result.success) {

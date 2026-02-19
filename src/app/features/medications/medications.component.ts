@@ -1,8 +1,13 @@
 import { Component, OnInit, signal, computed } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { MedicationsService } from '../../core/services/medications.service';
 import { MedicinesDatabaseService } from '../../core/services/medicines-database.service';
+import { MedicationAdherenceService } from '../../core/services/medication-adherence.service';
+import { MedicationReviewService, MedicationReviewData, MedicationWarningBadge, RISK_LEVEL_CONFIG, SEVERITY_CONFIG, SCHEDULE_SLOT_CONFIG } from '../../core/services/medication-review.service';
 import { NotificationService } from '../../core/services/notification.service';
+import { ProfileService } from '../../core/services/profile.service';
+import { todayIST, formatDateIST } from '../../shared/utils/date.utils';
 import {
   MedicationRecord,
   InteractionCheckResult,
@@ -28,8 +33,28 @@ import {
   formatLabEffects,
 } from '../../core/models/medicine.model';
 import { MedicationTip, getMedicationIcon } from '../../core/models/medication-tip.model';
+import {
+  MedicationAdherence,
+  MedicationIncident,
+  MedicationAdherenceStats,
+  DailyAdherenceSummary,
+  AdherenceInsight,
+  AdherenceStatus,
+  SkipReason,
+  IncidentType,
+  IncidentSeverity,
+  IncidentAction,
+  DailySlot,
+  ADHERENCE_STATUS_CONFIG,
+  SKIP_REASON_LABELS,
+  INCIDENT_TYPE_LABELS,
+  INCIDENT_SEVERITY_LABELS,
+  INCIDENT_SEVERITY_COLORS,
+  INCIDENT_ACTION_LABELS,
+  COMMON_SIDE_EFFECTS,
+} from '../../core/models/medication-adherence.model';
 
-type TabId = 'current' | 'history' | 'interactions' | 'schedule';
+type TabId = 'current' | 'history' | 'interactions' | 'schedule' | 'adherence' | 'side_effects' | 'ai_review';
 type AddMethod = 'search' | 'photo' | 'manual';
 
 interface TimelineSlot {
@@ -44,24 +69,23 @@ interface TimelineSlot {
 @Component({
   selector: 'app-medications',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, RouterLink],
   template: `
     <div class="max-w-5xl mx-auto animate-fade-in">
       <!-- Page Header -->
-      <div class="flex items-center justify-between mb-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
         <div>
           <h1 class="text-xl font-bold text-gray-900">Medications & Supplements</h1>
-          <p class="text-sm text-gray-500 mt-0.5">Track your medications, check interactions, and manage your daily schedule</p>
+          <p class="text-xs sm:text-sm text-gray-500 mt-0.5">Track your medications, check interactions, and manage your daily schedule</p>
         </div>
-        <button
-          (click)="openAddMethod()"
-          class="btn-primary"
+        <a routerLink="/medicine-database"
+          class="btn-primary w-full sm:w-auto shrink-0"
         >
           <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/>
           </svg>
-          Add Medication
-        </button>
+          Search Medicine Database
+        </a>
       </div>
 
       <!-- Interaction Alert Banner -->
@@ -93,6 +117,67 @@ interface TimelineSlot {
         </div>
       }
 
+      <!-- AI Pharmacist Review Banner -->
+      @if (currentMedications().length >= 1) {
+        <div class="card p-4 mb-5 animate-slide-in" [class]="reviewService.hasReview() ? (getReviewRiskConfig().bgColor + ' border') : 'bg-gradient-to-r from-primary-50 to-blue-50 border-primary-200'">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-start gap-3">
+              <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" [class]="reviewService.hasReview() ? 'bg-white/80' : 'bg-primary-100'">
+                @if (reviewService.reviewing()) {
+                  <svg class="animate-spin h-5 w-5 text-primary-600" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" fill="none"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                  </svg>
+                } @else if (reviewService.hasReview()) {
+                  <span class="text-lg">{{ getReviewRiskConfig().icon }}</span>
+                } @else {
+                  <svg class="w-5 h-5 text-primary-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9.75 3.104v5.714a2.25 2.25 0 01-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 014.5 0m0 0v5.714c0 .597.237 1.17.659 1.591L19.8 15.3M14.25 3.104c.251.023.501.05.75.082M19.8 15.3l-1.57.393A9.065 9.065 0 0112 15a9.065 9.065 0 00-6.23.693L5 14.5m14.8.8l1.402 1.402c1.232 1.232.65 3.318-1.067 3.611A48.309 48.309 0 0112 21c-2.773 0-5.491-.235-8.135-.687-1.718-.293-2.3-2.379-1.067-3.61L5 14.5"/></svg>
+                }
+              </div>
+              <div>
+                @if (reviewService.reviewing()) {
+                  <h3 class="text-sm font-semibold text-primary-800">AI Pharmacist Analyzing Your Medications...</h3>
+                  <p class="text-xs text-primary-600 mt-0.5">Checking interactions, timing, nutrients, and more. This may take a minute.</p>
+                } @else if (reviewService.hasReview()) {
+                  <h3 class="text-sm font-semibold" [class]="getReviewRiskConfig().color">
+                    {{ getReviewRiskConfig().label }} — {{ reviewService.reviewData()?.summary?.substring(0, 100) }}{{ (reviewService.reviewData()?.summary?.length ?? 0) > 100 ? '...' : '' }}
+                  </h3>
+                  <p class="text-xs text-gray-500 mt-0.5">
+                    {{ reviewService.criticalAlertCount() > 0 ? reviewService.criticalAlertCount() + ' alerts • ' : '' }}{{ reviewService.interactionCount() }} interactions found • Reviewed {{ reviewService.getReviewAge() }}
+                    @if (reviewService.needsReview()) {
+                      <span class="text-warning-600 font-medium ml-1">• Medications changed since last review</span>
+                    }
+                  </p>
+                } @else {
+                  <h3 class="text-sm font-semibold text-primary-800">AI Pharmacist Review</h3>
+                  <p class="text-xs text-primary-600 mt-0.5">Get a comprehensive analysis of drug interactions, timing optimization, nutrient depletions, and more.</p>
+                }
+              </div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              @if (reviewService.hasReview()) {
+                <button (click)="activeTab.set('ai_review')" class="btn-secondary text-xs !py-2">View Results</button>
+                <button (click)="runAIReview()" [disabled]="reviewService.reviewing()" class="btn-ghost text-xs !py-2">
+                  <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182"/></svg>
+                  Refresh
+                </button>
+              } @else {
+                <button (click)="runAIReview()" [disabled]="reviewService.reviewing()" class="btn-primary text-xs !py-2">
+                  @if (reviewService.reviewing()) {
+                    Analyzing...
+                  } @else {
+                    Run AI Review
+                  }
+                </button>
+              }
+            </div>
+          </div>
+          @if (reviewService.reviewError()) {
+            <p class="text-xs text-danger-600 mt-2">{{ reviewService.reviewError() }}</p>
+          }
+        </div>
+      }
+
       <!-- Tabs -->
       <div class="card overflow-hidden">
         <div class="tab-bar">
@@ -108,6 +193,9 @@ interface TimelineSlot {
               }
               @if (tab.id === 'interactions' && (severeInteractions().length > 0 || duplicateSalts().length > 0)) {
                 <span class="badge badge-red text-[10px] ml-1">{{ severeInteractions().length + duplicateSalts().length }}</span>
+              }
+              @if (tab.id === 'ai_review' && reviewService.criticalAlertCount() > 0) {
+                <span class="badge badge-red text-[10px] ml-1">{{ reviewService.criticalAlertCount() }}</span>
               }
             </button>
           }
@@ -136,11 +224,11 @@ interface TimelineSlot {
                       </svg>
                     </div>
                     <h3 class="text-base font-semibold text-gray-900 mb-1.5">No current medications</h3>
-                    <p class="text-sm text-gray-500 mb-5">Add your first medication or supplement to start tracking.</p>
-                    <button (click)="openAddMethod()" class="btn-primary">
-                      <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
-                      Add Medication
-                    </button>
+                    <p class="text-sm text-gray-500 mb-5">Search and add medicines from the Medicine Database to start tracking.</p>
+                    <a routerLink="/medicine-database" class="btn-primary inline-flex">
+                      <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/></svg>
+                      Search Medicine Database
+                    </a>
                   </div>
                 } @else {
                   <div class="space-y-3">
@@ -156,6 +244,11 @@ interface TimelineSlot {
                                 <h3 class="text-sm font-semibold text-gray-900">{{ med.medication_name }}</h3>
                                 @if (med.medicine && med.medicine.drug_class) {
                                   <span class="badge badge-purple text-[10px]">{{ med.medicine.drug_class }}</span>
+                                }
+                                @if (getReviewWarning(med.medication_name); as warning) {
+                                  <span [class]="'badge text-[10px] ' + getWarningSeverityBadge(warning.severity)" [title]="warning.top_warning">
+                                    {{ warning.warning_count }} {{ warning.warning_count === 1 ? 'alert' : 'alerts' }}
+                                  </span>
                                 }
                               </div>
 
@@ -552,10 +645,710 @@ interface TimelineSlot {
                   </div>
                 }
               }
+
+              <!-- ============================
+                   ADHERENCE TAB — Daily Tracker + Calendar
+                   ============================ -->
+              @case ('adherence') {
+                @if (currentMedications().length === 0) {
+                  <div class="text-center py-14">
+                    <div class="w-14 h-14 mx-auto mb-3 bg-gray-100 rounded-2xl flex items-center justify-center">
+                      <svg class="w-7 h-7 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    </div>
+                    <p class="text-sm text-gray-500">No current medications to track adherence for.</p>
+                  </div>
+                } @else {
+
+                  <!-- Today's Tracker -->
+                  <div class="mb-8">
+                    <div class="flex items-center justify-between mb-4">
+                      <div>
+                        <h2 class="text-base font-bold text-gray-900">Today's Medications</h2>
+                        <p class="text-xs text-gray-400 mt-0.5">{{ adherenceDate() === todayStr() ? 'Today' : formatDate(adherenceDate()) }} &middot; {{ dueTodayMeds().length }} medication{{ dueTodayMeds().length !== 1 ? 's' : '' }} due</p>
+                      </div>
+                      <div class="flex items-center gap-2">
+                        <button (click)="prevAdherenceDay()" class="btn-ghost p-1.5">
+                          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+                        </button>
+                        <button (click)="adherenceDate.set(todayStr())" class="btn-ghost text-xs" [disabled]="adherenceDate() === todayStr()">Today</button>
+                        <button (click)="nextAdherenceDay()" class="btn-ghost p-1.5" [disabled]="adherenceDate() === todayStr()">
+                          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+                        </button>
+                      </div>
+                    </div>
+
+                    @if (adherenceLoading()) {
+                      <div class="flex items-center justify-center py-8">
+                        <svg class="animate-spin h-6 w-6 text-primary-600" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" fill="none"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
+                      </div>
+                    } @else {
+                      <div class="space-y-2">
+                        @for (med of dueTodayMeds(); track med.id) {
+                          @let status = getAdherenceStatus(med.id!);
+                          <div [class]="'rounded-xl border p-4 transition-all ' + (status === 'taken' ? 'bg-green-50/50 border-green-200' : status === 'missed' ? 'bg-red-50/50 border-red-200' : status === 'skipped' ? 'bg-amber-50/50 border-amber-200' : 'bg-white border-gray-200')">
+                            <div class="flex items-center gap-3">
+                              <div class="text-lg shrink-0">{{ getMedIcon(med) }}</div>
+                              <div class="flex-1 min-w-0">
+                                <div class="flex items-center gap-2">
+                                  <span class="text-sm font-semibold text-gray-900">{{ med.medication_name }}</span>
+                                  @if (med.dosage) {
+                                    <span class="text-xs text-gray-500">{{ med.dosage }}</span>
+                                  }
+                                </div>
+                                @if (med.timing_instructions) {
+                                  <p class="text-xs text-gray-400 mt-0.5">{{ med.timing_instructions }}</p>
+                                }
+                                <!-- Streak badge -->
+                                @let stats = getMedStats(med.id!);
+                                @if (stats && stats.current_streak >= 3) {
+                                  <span class="inline-flex items-center gap-1 text-[10px] mt-1 px-1.5 py-0.5 rounded-full bg-orange-100 text-orange-700 font-medium">
+                                    &#x1F525; {{ stats.current_streak }} day streak
+                                  </span>
+                                }
+                              </div>
+                              <div class="flex items-center gap-1.5 shrink-0">
+                                <button
+                                  (click)="markAdherence(med.id!, 'taken')"
+                                  [class]="'p-2 rounded-lg transition-all ' + (status === 'taken' ? 'bg-green-500 text-white shadow-sm' : 'bg-gray-100 text-gray-400 hover:bg-green-100 hover:text-green-600')"
+                                  title="Taken"
+                                >
+                                  <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                                </button>
+                                <button
+                                  (click)="markAdherence(med.id!, 'missed')"
+                                  [class]="'p-2 rounded-lg transition-all ' + (status === 'missed' ? 'bg-red-500 text-white shadow-sm' : 'bg-gray-100 text-gray-400 hover:bg-red-100 hover:text-red-600')"
+                                  title="Missed"
+                                >
+                                  <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                                </button>
+                                <button
+                                  (click)="showSkipPicker(med)"
+                                  [class]="'p-2 rounded-lg transition-all ' + (status === 'skipped' ? 'bg-amber-500 text-white shadow-sm' : 'bg-gray-100 text-gray-400 hover:bg-amber-100 hover:text-amber-600')"
+                                  title="Skip"
+                                >
+                                  <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13 5l7 7-7 7M5 5l7 7-7 7"/></svg>
+                                </button>
+                                <button
+                                  (click)="openIncidentForm(med)"
+                                  class="p-2 rounded-lg bg-gray-100 text-gray-400 hover:bg-purple-100 hover:text-purple-600 transition-all"
+                                  title="Report Side Effect"
+                                >
+                                  <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z"/></svg>
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        }
+                      </div>
+
+                      <!-- Daily Summary -->
+                      @if (dayAdherenceEntries().length > 0) {
+                        <div class="mt-4 flex items-center gap-3 bg-gray-50 rounded-xl p-3">
+                          <div class="w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold shrink-0"
+                            [class]="takenCount() === dueTodayMeds().length ? 'bg-green-100 text-green-700' : takenCount() >= dueTodayMeds().length * 0.5 ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-700'"
+                          >
+                            {{ getAdherencePct() }}%
+                          </div>
+                          <div>
+                            <p class="text-sm font-medium text-gray-900">{{ takenCount() }}/{{ dueTodayMeds().length }} taken today</p>
+                            <p class="text-xs text-gray-500">{{ missedCount() }} missed &middot; {{ skippedCount() }} skipped</p>
+                          </div>
+                        </div>
+                      }
+                    }
+                  </div>
+
+                  <!-- Weekly Overview -->
+                  @if (weeklyAdherenceStats().length > 0) {
+                    <div class="mb-8">
+                      <h3 class="text-sm font-semibold text-gray-900 mb-3">Weekly Overview</h3>
+                      <div class="grid grid-cols-7 gap-1.5">
+                        @for (day of weeklyAdherenceStats(); track day.date) {
+                          <div class="text-center">
+                            <p class="text-[10px] text-gray-400 mb-1">{{ getDayLabel(day.date) }}</p>
+                            <div
+                              [class]="'w-full aspect-square rounded-lg flex items-center justify-center text-xs font-bold cursor-pointer transition-all ' +
+                                (day.adherence_pct >= 80 ? 'bg-green-100 text-green-700' :
+                                 day.adherence_pct >= 50 ? 'bg-amber-100 text-amber-700' :
+                                 day.adherence_pct > 0 ? 'bg-red-100 text-red-700' :
+                                 'bg-gray-100 text-gray-400')"
+                              (click)="adherenceDate.set(day.date); loadAdherenceForDate()"
+                            >
+                              {{ day.adherence_pct > 0 ? day.adherence_pct + '%' : '-' }}
+                            </div>
+                          </div>
+                        }
+                      </div>
+                    </div>
+                  }
+
+                  <!-- Per-Medication Stats -->
+                  @if (allMedStats().length > 0) {
+                    <div class="mb-6">
+                      <h3 class="text-sm font-semibold text-gray-900 mb-3">Per-Medication Adherence (30 days)</h3>
+                      <div class="space-y-2">
+                        @for (stats of allMedStats(); track stats.medication_id) {
+                          <div class="flex items-center gap-3 p-3 rounded-xl border border-gray-200">
+                            <div class="flex-1 min-w-0">
+                              <div class="flex items-center gap-2">
+                                <span class="text-sm font-medium text-gray-900">{{ stats.medication_name }}</span>
+                                @if (stats.active_incidents > 0) {
+                                  <span class="badge badge-red text-[10px]">{{ stats.active_incidents }} issue{{ stats.active_incidents > 1 ? 's' : '' }}</span>
+                                }
+                              </div>
+                              <div class="w-full bg-gray-200 rounded-full h-2 mt-1.5">
+                                <div
+                                  class="h-2 rounded-full transition-all duration-500"
+                                  [class]="stats.adherence_pct >= 80 ? 'bg-green-500' : stats.adherence_pct >= 50 ? 'bg-amber-500' : 'bg-red-500'"
+                                  [style.width.%]="stats.adherence_pct"
+                                ></div>
+                              </div>
+                              <div class="flex items-center gap-3 mt-1 text-[10px] text-gray-400">
+                                <span>{{ stats.taken_count }} taken</span>
+                                <span>{{ stats.missed_count }} missed</span>
+                                @if (stats.current_streak > 0) {
+                                  <span class="text-orange-600 font-medium">&#x1F525; {{ stats.current_streak }}d streak</span>
+                                }
+                              </div>
+                            </div>
+                            <div class="text-right shrink-0">
+                              <span class="text-lg font-bold" [class]="stats.adherence_pct >= 80 ? 'text-green-600' : stats.adherence_pct >= 50 ? 'text-amber-600' : 'text-red-600'">
+                                {{ stats.adherence_pct }}%
+                              </span>
+                            </div>
+                          </div>
+                        }
+                      </div>
+                    </div>
+                  }
+
+                  <!-- Insights -->
+                  @if (adherenceInsights().length > 0) {
+                    <div>
+                      <h3 class="text-sm font-semibold text-gray-900 mb-3">Insights</h3>
+                      <div class="space-y-2">
+                        @for (insight of adherenceInsights(); track $index) {
+                          <div [class]="'flex items-start gap-3 rounded-xl border p-3 ' + (insight.type === 'warning' ? 'bg-red-50 border-red-200' : insight.type === 'celebration' ? 'bg-green-50 border-green-200' : insight.type === 'pattern' ? 'bg-purple-50 border-purple-200' : 'bg-blue-50 border-blue-200')">
+                            <span class="text-lg">{{ insight.icon }}</span>
+                            <div>
+                              <h4 class="text-sm font-semibold text-gray-900">{{ insight.title }}</h4>
+                              <p class="text-xs text-gray-600 mt-0.5">{{ insight.message }}</p>
+                            </div>
+                          </div>
+                        }
+                      </div>
+                    </div>
+                  }
+                }
+              }
+
+              <!-- ============================
+                   SIDE EFFECTS TAB
+                   ============================ -->
+              @case ('side_effects') {
+                <!-- Report New Incident Button -->
+                <div class="flex items-center justify-between mb-5">
+                  <div>
+                    <h2 class="text-base font-bold text-gray-900">Side Effects & Incidents</h2>
+                    <p class="text-xs text-gray-400 mt-0.5">Track adverse reactions and medication issues</p>
+                  </div>
+                  <button (click)="openIncidentForm()" class="btn-primary text-xs">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                    Report Issue
+                  </button>
+                </div>
+
+                <!-- Unresolved Incidents -->
+                @if (unresolvedIncidents().length > 0) {
+                  <div class="mb-6">
+                    <h3 class="text-sm font-semibold text-red-700 mb-3 flex items-center gap-2">
+                      <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z"/></svg>
+                      Active Issues ({{ unresolvedIncidents().length }})
+                    </h3>
+                    <div class="space-y-2">
+                      @for (inc of unresolvedIncidents(); track inc.id) {
+                        <div [class]="'rounded-xl border p-4 ' + getIncidentSeverityColor(inc.severity)">
+                          <div class="flex items-start justify-between gap-3">
+                            <div class="flex-1">
+                              <div class="flex items-center gap-2 flex-wrap mb-1">
+                                <span class="text-sm font-semibold">{{ inc.medication?.medication_name || 'Unknown' }}</span>
+                                <span class="badge bg-white/60 text-[10px] font-bold uppercase">{{ inc.severity }}</span>
+                                <span class="badge bg-white/40 text-[10px]">{{ getIncidentTypeLabel(inc.incident_type) }}</span>
+                              </div>
+                              <p class="text-sm opacity-90">{{ inc.description }}</p>
+                              @if (inc.symptoms.length > 0) {
+                                <div class="flex flex-wrap gap-1 mt-2">
+                                  @for (s of inc.symptoms; track s) {
+                                    <span class="text-[10px] px-1.5 py-0.5 rounded-md bg-white/60 font-medium">{{ s }}</span>
+                                  }
+                                </div>
+                              }
+                              <div class="flex items-center gap-3 mt-2 text-[10px] opacity-70">
+                                <span>{{ formatDate(inc.occurred_at) }}</span>
+                                @if (inc.action_taken) {
+                                  <span>Action: {{ getActionLabel(inc.action_taken) }}</span>
+                                }
+                              </div>
+                            </div>
+                            <button (click)="resolveIncident(inc.id)" class="btn-ghost text-xs !text-green-700 hover:!bg-green-100 shrink-0">
+                              Resolve
+                            </button>
+                          </div>
+                        </div>
+                      }
+                    </div>
+                  </div>
+                }
+
+                <!-- Resolved Incidents -->
+                @if (resolvedIncidents().length > 0) {
+                  <div>
+                    <h3 class="text-sm font-semibold text-gray-600 mb-3">Resolved ({{ resolvedIncidents().length }})</h3>
+                    <div class="space-y-2">
+                      @for (inc of resolvedIncidents(); track inc.id) {
+                        <div class="rounded-xl border border-gray-200 bg-gray-50 p-4 opacity-70">
+                          <div class="flex items-center gap-2 flex-wrap mb-1">
+                            <span class="text-sm font-medium text-gray-700">{{ inc.medication?.medication_name || 'Unknown' }}</span>
+                            <span class="badge badge-gray text-[10px]">{{ inc.severity }}</span>
+                            <span class="badge badge-gray text-[10px]">{{ getIncidentTypeLabel(inc.incident_type) }}</span>
+                            <span class="badge badge-green text-[10px]">Resolved</span>
+                          </div>
+                          <p class="text-sm text-gray-500">{{ inc.description }}</p>
+                          <p class="text-[10px] text-gray-400 mt-1">{{ formatDate(inc.occurred_at) }}</p>
+                        </div>
+                      }
+                    </div>
+                  </div>
+                }
+
+                <!-- Empty State -->
+                @if (allIncidents().length === 0) {
+                  <div class="text-center py-14">
+                    <div class="w-16 h-16 mx-auto mb-4 bg-accent-50 rounded-2xl flex items-center justify-center">
+                      <svg class="w-8 h-8 text-accent-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    </div>
+                    <h3 class="text-base font-semibold text-gray-900 mb-1.5">No Issues Reported</h3>
+                    <p class="text-sm text-gray-500">If you experience side effects, report them here for tracking.</p>
+                  </div>
+                }
+              }
+
+              <!-- ============================
+                   AI REVIEW TAB
+                   ============================ -->
+              @case ('ai_review') {
+                @if (!reviewService.hasReview() && !reviewService.reviewing()) {
+                  <div class="text-center py-14">
+                    <div class="w-16 h-16 mx-auto mb-4 bg-primary-50 rounded-2xl flex items-center justify-center">
+                      <svg class="w-8 h-8 text-primary-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9.75 3.104v5.714a2.25 2.25 0 01-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 014.5 0m0 0v5.714c0 .597.237 1.17.659 1.591L19.8 15.3M14.25 3.104c.251.023.501.05.75.082M19.8 15.3l-1.57.393A9.065 9.065 0 0112 15a9.065 9.065 0 00-6.23.693L5 14.5m14.8.8l1.402 1.402c1.232 1.232.65 3.318-1.067 3.611A48.309 48.309 0 0112 21c-2.773 0-5.491-.235-8.135-.687-1.718-.293-2.3-2.379-1.067-3.61L5 14.5"/></svg>
+                    </div>
+                    <h3 class="text-base font-semibold text-gray-900 mb-1.5">AI Pharmacist Review</h3>
+                    <p class="text-sm text-gray-500 mb-5 max-w-md mx-auto">Get a comprehensive analysis of your entire medication regimen — interactions, timing, nutrient depletions, and personalized recommendations.</p>
+                    <button (click)="runAIReview()" [disabled]="reviewService.reviewing()" class="btn-primary">
+                      <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9.75 3.104v5.714a2.25 2.25 0 01-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 014.5 0m0 0v5.714c0 .597.237 1.17.659 1.591L19.8 15.3M14.25 3.104c.251.023.501.05.75.082"/></svg>
+                      Run Analysis
+                    </button>
+                  </div>
+                } @else if (reviewService.reviewing()) {
+                  <div class="flex items-center justify-center py-16">
+                    <div class="text-center">
+                      <svg class="animate-spin h-10 w-10 text-primary-600 mx-auto mb-4" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" fill="none"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                      </svg>
+                      <h3 class="text-sm font-semibold text-gray-900">Analyzing {{ currentMedications().length }} medications...</h3>
+                      <p class="text-xs text-gray-500 mt-1">Checking interactions, nutrient depletions, timing conflicts, and more.</p>
+                    </div>
+                  </div>
+                } @else if (reviewService.reviewData()) {
+                  <div class="space-y-6">
+                    <!-- Summary + Risk Badge -->
+                    <div class="flex items-start gap-3 p-4 rounded-xl border" [class]="getReviewRiskConfig().bgColor">
+                      <span class="text-2xl">{{ getReviewRiskConfig().icon }}</span>
+                      <div class="flex-1">
+                        <div class="flex items-center gap-2">
+                          <h3 class="text-sm font-bold" [class]="getReviewRiskConfig().color">{{ getReviewRiskConfig().label }}</h3>
+                          <span class="text-xs text-gray-400">{{ reviewService.getReviewAge() }}</span>
+                        </div>
+                        <p class="text-sm text-gray-700 mt-1">{{ reviewService.reviewData()!.summary }}</p>
+                      </div>
+                      <div class="flex gap-2 shrink-0">
+                        <button (click)="openDoctorReport()" class="btn-ghost text-xs" title="Share with doctor">
+                          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                          Doctor Report
+                        </button>
+                        <button (click)="runAIReview()" [disabled]="reviewService.reviewing()" class="btn-ghost text-xs">
+                          <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182"/></svg>
+                          Refresh
+                        </button>
+                      </div>
+                    </div>
+
+                    <!-- Critical Alerts -->
+                    @if (reviewService.reviewData()!.critical_alerts.length > 0) {
+                      <div>
+                        <h3 class="text-sm font-bold text-danger-800 mb-3 flex items-center gap-1.5">
+                          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z"/></svg>
+                          Critical Alerts ({{ reviewService.reviewData()!.critical_alerts.length }})
+                        </h3>
+                        <div class="space-y-2">
+                          @for (alert of reviewService.reviewData()!.critical_alerts; track alert.title) {
+                            <div class="p-3 rounded-xl border border-danger-200 bg-danger-50">
+                              <div class="flex items-start gap-2">
+                                <span class="text-danger-600 font-bold text-sm shrink-0">{{ alert.severity === 'critical' ? '🚨' : '⚠' }}</span>
+                                <div>
+                                  <h4 class="text-sm font-semibold text-danger-800">{{ alert.title }}</h4>
+                                  <p class="text-xs text-danger-700 mt-1">{{ alert.description }}</p>
+                                  <p class="text-xs text-danger-600 mt-1.5 font-medium">Medications: {{ alert.medications.join(', ') }}</p>
+                                  <p class="text-xs text-danger-800 mt-1 font-semibold bg-danger-100 inline-block px-2 py-0.5 rounded">Action: {{ alert.action_needed }}</p>
+                                </div>
+                              </div>
+                            </div>
+                          }
+                        </div>
+                      </div>
+                    }
+
+                    <!-- Drug Interactions -->
+                    @if (reviewService.reviewData()!.interactions.length > 0) {
+                      <div>
+                        <h3 class="text-sm font-bold text-gray-900 mb-3 flex items-center gap-1.5">
+                          <svg class="w-4 h-4 text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z"/></svg>
+                          Drug Interactions ({{ reviewService.reviewData()!.interactions.length }})
+                        </h3>
+                        <div class="space-y-2">
+                          @for (interaction of reviewService.reviewData()!.interactions; track interaction.drug1 + interaction.drug2) {
+                            <div class="p-3 rounded-xl border" [class]="getInteractionBorderClass(interaction.severity)">
+                              <div class="flex items-start justify-between gap-2">
+                                <div>
+                                  <div class="flex items-center gap-2 flex-wrap">
+                                    <span class="text-sm font-semibold text-gray-900">{{ interaction.drug1 }}</span>
+                                    <span class="text-xs text-gray-400">+</span>
+                                    <span class="text-sm font-semibold text-gray-900">{{ interaction.drug2 }}</span>
+                                    <span [class]="'badge text-[10px] ' + getInteractionSeverityBadge(interaction.severity)">{{ interaction.severity }}</span>
+                                    <span class="badge badge-gray text-[10px]">{{ interaction.type }}</span>
+                                  </div>
+                                  @if (reviewExpandedInteraction() === (interaction.drug1 + interaction.drug2)) {
+                                    <div class="mt-2 space-y-1.5">
+                                      <p class="text-xs text-gray-600"><strong>Mechanism:</strong> {{ interaction.mechanism }}</p>
+                                      <p class="text-xs text-gray-600"><strong>Clinical Effect:</strong> {{ interaction.clinical_effect }}</p>
+                                      <p class="text-xs text-gray-700 font-medium"><strong>Recommendation:</strong> {{ interaction.recommendation }}</p>
+                                      <span class="badge badge-gray text-[10px]">Evidence: {{ interaction.evidence }}</span>
+                                    </div>
+                                  }
+                                </div>
+                                <button (click)="toggleInteractionDetail(interaction.drug1 + interaction.drug2)" class="btn-ghost text-xs !p-1 shrink-0">
+                                  <svg class="w-4 h-4" [class.rotate-180]="reviewExpandedInteraction() === (interaction.drug1 + interaction.drug2)" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                                </button>
+                              </div>
+                            </div>
+                          }
+                        </div>
+                      </div>
+                    }
+
+                    <!-- Optimal Schedule -->
+                    @if (reviewService.reviewData()!.timing_optimization) {
+                      <div>
+                        <h3 class="text-sm font-bold text-gray-900 mb-3 flex items-center gap-1.5">
+                          <svg class="w-4 h-4 text-primary-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                          Optimal Daily Schedule
+                        </h3>
+                        @if (reviewService.reviewData()!.timing_optimization.current_issues?.length) {
+                          <div class="mb-3 p-3 bg-warning-50 border border-warning-200 rounded-xl">
+                            <p class="text-xs font-semibold text-warning-700 mb-1">Current Issues:</p>
+                            @for (issue of reviewService.reviewData()!.timing_optimization.current_issues; track issue) {
+                              <p class="text-xs text-warning-600">• {{ issue }}</p>
+                            }
+                          </div>
+                        }
+                        <div class="space-y-2">
+                          @for (slot of getScheduleSlots(); track slot.key) {
+                            @if (slot.entries.length > 0) {
+                              <div class="p-3 rounded-xl border border-gray-100 bg-gray-50/50">
+                                <div class="flex items-center gap-2 mb-2">
+                                  <span class="text-base">{{ slot.emoji }}</span>
+                                  <span class="text-xs font-bold text-gray-900">{{ slot.label }}</span>
+                                  <span class="text-[10px] text-gray-400">{{ slot.time }}</span>
+                                </div>
+                                @for (entry of slot.entries; track entry.name) {
+                                  <div class="ml-7 mb-1.5 last:mb-0">
+                                    <p class="text-sm font-medium text-gray-800">{{ entry.name }}</p>
+                                    <p class="text-xs text-gray-500">{{ entry.instruction }}</p>
+                                    <p class="text-[10px] text-gray-400 italic">{{ entry.reason }}</p>
+                                  </div>
+                                }
+                              </div>
+                            }
+                          }
+                        </div>
+                        @if (reviewService.reviewData()!.timing_optimization.spacing_rules?.length) {
+                          <div class="mt-3 p-3 bg-blue-50 border border-blue-200 rounded-xl">
+                            <p class="text-xs font-semibold text-blue-700 mb-1">Spacing Rules:</p>
+                            @for (rule of reviewService.reviewData()!.timing_optimization.spacing_rules; track rule.reason) {
+                              <p class="text-xs text-blue-600">• {{ rule.medications.join(' & ') }}: {{ rule.gap_hours }}h gap — {{ rule.reason }}</p>
+                            }
+                          </div>
+                        }
+                      </div>
+                    }
+
+                    <!-- Nutrient Analysis -->
+                    @if (reviewService.reviewData()!.nutrient_analysis && ((reviewService.reviewData()!.nutrient_analysis.depletions?.length ?? 0) > 0 || (reviewService.reviewData()!.nutrient_analysis.excesses?.length ?? 0) > 0 || (reviewService.reviewData()!.nutrient_analysis.absorption_conflicts?.length ?? 0) > 0)) {
+                      <div>
+                        <h3 class="text-sm font-bold text-gray-900 mb-3 flex items-center gap-1.5">
+                          <svg class="w-4 h-4 text-accent-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z"/></svg>
+                          Nutrient Analysis
+                        </h3>
+                        @if ((reviewService.reviewData()!.nutrient_analysis.depletions?.length ?? 0) > 0) {
+                          <h4 class="text-xs font-semibold text-gray-500 uppercase mb-2">Depletions</h4>
+                          <div class="space-y-2 mb-4">
+                            @for (dep of reviewService.reviewData()!.nutrient_analysis.depletions; track dep.nutrient) {
+                              <div class="p-3 rounded-xl border border-amber-100 bg-amber-50/50">
+                                <p class="text-sm font-medium text-gray-800">{{ dep.nutrient }}</p>
+                                <p class="text-xs text-gray-500">Depleted by: {{ dep.caused_by.join(', ') }}</p>
+                                <p class="text-xs text-gray-500">Symptoms: {{ dep.symptoms }}</p>
+                                <p class="text-xs text-accent-700 font-medium mt-1">Suggestion: {{ dep.supplement_suggestion }}</p>
+                              </div>
+                            }
+                          </div>
+                        }
+                        @if ((reviewService.reviewData()!.nutrient_analysis.excesses?.length ?? 0) > 0) {
+                          <h4 class="text-xs font-semibold text-gray-500 uppercase mb-2">Excesses</h4>
+                          <div class="space-y-2 mb-4">
+                            @for (exc of reviewService.reviewData()!.nutrient_analysis.excesses; track exc.nutrient) {
+                              <div class="p-3 rounded-xl border border-warning-100 bg-warning-50/50">
+                                <p class="text-sm font-medium text-gray-800">{{ exc.nutrient }} — {{ exc.total_daily }}</p>
+                                <p class="text-xs text-gray-500">Sources: {{ exc.sources.join(', ') }} | Safe limit: {{ exc.safe_limit }}</p>
+                                <p class="text-xs text-warning-700 font-medium mt-1">{{ exc.recommendation }}</p>
+                              </div>
+                            }
+                          </div>
+                        }
+                        @if ((reviewService.reviewData()!.nutrient_analysis.absorption_conflicts?.length ?? 0) > 0) {
+                          <h4 class="text-xs font-semibold text-gray-500 uppercase mb-2">Absorption Conflicts</h4>
+                          <div class="space-y-2">
+                            @for (conflict of reviewService.reviewData()!.nutrient_analysis.absorption_conflicts; track conflict.nutrient) {
+                              <div class="p-3 rounded-xl border border-blue-100 bg-blue-50/50">
+                                <p class="text-sm font-medium text-gray-800">{{ conflict.nutrient }}</p>
+                                <p class="text-xs text-gray-500">Blocked by: {{ conflict.blocker }}</p>
+                                <p class="text-xs text-blue-700 font-medium mt-1">Solution: {{ conflict.solution }}</p>
+                              </div>
+                            }
+                          </div>
+                        }
+                      </div>
+                    }
+
+                    <!-- Condition Contradictions -->
+                    @if (reviewService.reviewData()!.condition_contradictions.length > 0) {
+                      <div>
+                        <h3 class="text-sm font-bold text-gray-900 mb-3">Condition Contradictions</h3>
+                        <div class="space-y-2">
+                          @for (c of reviewService.reviewData()!.condition_contradictions; track c.medication + c.condition) {
+                            <div class="p-3 rounded-xl border border-danger-100 bg-danger-50/50">
+                              <p class="text-sm font-medium text-gray-800">{{ c.medication }} vs {{ c.condition }}</p>
+                              <p class="text-xs text-gray-600 mt-0.5">{{ c.risk }}</p>
+                              <p class="text-xs text-danger-700 font-medium mt-1">{{ c.recommendation }}</p>
+                            </div>
+                          }
+                        </div>
+                      </div>
+                    }
+
+                    <!-- Lifestyle Warnings -->
+                    @if (reviewService.reviewData()!.lifestyle_warnings.length > 0) {
+                      <div>
+                        <h3 class="text-sm font-bold text-gray-900 mb-3">Lifestyle Warnings</h3>
+                        <div class="space-y-2">
+                          @for (w of reviewService.reviewData()!.lifestyle_warnings; track w.medication + w.category) {
+                            <div class="p-3 rounded-xl border border-gray-100">
+                              <div class="flex items-center gap-2 mb-1">
+                                <span class="text-sm">{{ getLifestyleEmoji(w.category) }}</span>
+                                <span class="text-sm font-medium text-gray-800">{{ w.medication }}</span>
+                                <span class="badge badge-gray text-[10px]">{{ w.category }}</span>
+                              </div>
+                              <p class="text-xs text-gray-600">{{ w.warning }}</p>
+                              <p class="text-xs text-primary-700 font-medium mt-1">{{ w.recommendation }}</p>
+                            </div>
+                          }
+                        </div>
+                      </div>
+                    }
+
+                    <!-- Duration Alerts -->
+                    @if (reviewService.reviewData()!.duration_alerts.length > 0) {
+                      <div>
+                        <h3 class="text-sm font-bold text-gray-900 mb-3">Duration Alerts</h3>
+                        <div class="space-y-2">
+                          @for (d of reviewService.reviewData()!.duration_alerts; track d.medication) {
+                            <div class="p-3 rounded-xl border border-amber-100 bg-amber-50/50">
+                              <p class="text-sm font-medium text-gray-800">{{ d.medication }} — {{ d.duration_months }} months</p>
+                              <p class="text-xs text-gray-600 mt-0.5">{{ d.concern }}</p>
+                              <p class="text-xs text-amber-700 font-medium mt-1">{{ d.recommendation }}</p>
+                            </div>
+                          }
+                        </div>
+                      </div>
+                    }
+
+                    <!-- Missing Companions -->
+                    @if (reviewService.reviewData()!.missing_companions.length > 0) {
+                      <div>
+                        <h3 class="text-sm font-bold text-gray-900 mb-3">Suggested Additions</h3>
+                        <div class="space-y-2">
+                          @for (m of reviewService.reviewData()!.missing_companions; track m.current_medication + m.suggested_addition) {
+                            <div class="p-3 rounded-xl border border-accent-100 bg-accent-50/50">
+                              <p class="text-sm font-medium text-gray-800">Add: {{ m.suggested_addition }}</p>
+                              <p class="text-xs text-gray-500">Because you take: {{ m.current_medication }}</p>
+                              <p class="text-xs text-accent-700 font-medium mt-1">{{ m.reason }}</p>
+                            </div>
+                          }
+                        </div>
+                      </div>
+                    }
+
+                    <!-- Good Practices -->
+                    @if (reviewService.reviewData()!.good_practices.length > 0) {
+                      <div>
+                        <h3 class="text-sm font-bold text-accent-700 mb-3 flex items-center gap-1.5">
+                          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                          Good Practices
+                        </h3>
+                        <div class="space-y-1.5">
+                          @for (practice of reviewService.reviewData()!.good_practices; track practice) {
+                            <p class="text-xs text-accent-700 flex items-start gap-1.5">
+                              <span class="shrink-0 mt-0.5">✓</span>
+                              <span>{{ practice }}</span>
+                            </p>
+                          }
+                        </div>
+                      </div>
+                    }
+                  </div>
+                }
+              }
             }
           }
         </div>
       </div>
+
+      <!-- ============================
+           SKIP REASON PICKER MODAL
+           ============================ -->
+      @if (skipPickerMed()) {
+        <div class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4" (click)="skipPickerMed.set(null)">
+          <div class="bg-white rounded-2xl w-full max-w-sm p-6 shadow-xl animate-slide-in" (click)="$event.stopPropagation()">
+            <h3 class="text-base font-semibold text-gray-900 mb-2">Skip Reason</h3>
+            <p class="text-sm text-gray-500 mb-4">Why are you skipping {{ skipPickerMed()?.medication_name }}?</p>
+            <div class="space-y-2">
+              @for (reason of skipReasonOptions; track reason.value) {
+                <button
+                  (click)="confirmSkip(reason.value)"
+                  class="w-full text-left px-4 py-3 rounded-xl border border-gray-200 hover:border-amber-400 hover:bg-amber-50 transition-all text-sm"
+                >
+                  {{ reason.label }}
+                </button>
+              }
+            </div>
+            <div class="mt-4">
+              <button (click)="skipPickerMed.set(null)" class="btn-secondary w-full">Cancel</button>
+            </div>
+          </div>
+        </div>
+      }
+
+      <!-- ============================
+           INCIDENT REPORT FORM MODAL
+           ============================ -->
+      @if (showIncidentForm()) {
+        <div class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4" (click)="showIncidentForm.set(false)">
+          <div class="bg-white rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-xl animate-slide-in" (click)="$event.stopPropagation()">
+            <div class="sticky top-0 bg-white border-b border-gray-100 px-6 py-4 rounded-t-2xl flex items-center justify-between z-10">
+              <h2 class="text-base font-semibold text-gray-900">Report Side Effect / Issue</h2>
+              <button (click)="showIncidentForm.set(false)" class="p-2 text-gray-400 hover:text-gray-600 rounded-lg hover:bg-gray-100 transition-colors">
+                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+              </button>
+            </div>
+            <div class="p-6 space-y-4">
+              <div>
+                <label class="form-label">Medication *</label>
+                <select [ngModel]="incidentForm().medication_id" (ngModelChange)="updateIncidentForm('medication_id', $event)" class="form-select">
+                  <option value="">Select medication</option>
+                  @for (med of currentMedications(); track med.id) {
+                    <option [value]="med.id">{{ med.medication_name }}</option>
+                  }
+                </select>
+              </div>
+              <div>
+                <label class="form-label">Type *</label>
+                <select [ngModel]="incidentForm().incident_type" (ngModelChange)="updateIncidentForm('incident_type', $event)" class="form-select">
+                  @for (t of incidentTypeOptions; track t.value) {
+                    <option [value]="t.value">{{ t.label }}</option>
+                  }
+                </select>
+              </div>
+              <div>
+                <label class="form-label">Severity *</label>
+                <div class="grid grid-cols-4 gap-2">
+                  @for (s of severityOptions; track s.value) {
+                    <button
+                      (click)="updateIncidentForm('severity', s.value)"
+                      [class]="'rounded-lg border p-2 text-center text-xs font-medium transition-all ' + (incidentForm().severity === s.value ? getIncidentSeverityColor(s.value) + ' !border-2' : 'border-gray-200 text-gray-600 hover:bg-gray-50')"
+                    >
+                      {{ s.label }}
+                    </button>
+                  }
+                </div>
+              </div>
+              <div>
+                <label class="form-label">Description *</label>
+                <textarea
+                  [ngModel]="incidentForm().description"
+                  (ngModelChange)="updateIncidentForm('description', $event)"
+                  rows="3" placeholder="Describe what happened..."
+                  class="form-input resize-none"
+                ></textarea>
+              </div>
+              <div>
+                <label class="form-label">Symptoms</label>
+                <div class="flex flex-wrap gap-1.5">
+                  @for (symptom of commonSideEffects; track symptom) {
+                    <button
+                      (click)="toggleSymptom(symptom)"
+                      [class]="'text-xs px-2 py-1 rounded-full border transition-all ' + (incidentForm().symptoms?.includes(symptom) ? 'bg-purple-100 border-purple-300 text-purple-700 font-medium' : 'border-gray-200 text-gray-500 hover:bg-gray-50')"
+                    >
+                      {{ symptom }}
+                    </button>
+                  }
+                </div>
+              </div>
+              <div>
+                <label class="form-label">Action Taken</label>
+                <select [ngModel]="incidentForm().action_taken" (ngModelChange)="updateIncidentForm('action_taken', $event)" class="form-select">
+                  <option value="">Select</option>
+                  @for (a of actionOptions; track a.value) {
+                    <option [value]="a.value">{{ a.label }}</option>
+                  }
+                </select>
+              </div>
+            </div>
+            <div class="sticky bottom-0 bg-white border-t border-gray-100 px-6 py-4 rounded-b-2xl flex items-center justify-end gap-3">
+              <button (click)="showIncidentForm.set(false)" class="btn-secondary">Cancel</button>
+              <button
+                (click)="submitIncident()"
+                [disabled]="savingIncident() || !incidentForm().medication_id || !incidentForm().description?.trim()"
+                class="btn-primary"
+              >
+                @if (savingIncident()) {
+                  <svg class="animate-spin h-4 w-4" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" fill="none"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
+                }
+                Report Issue
+              </button>
+            </div>
+          </div>
+        </div>
+      }
 
       <!-- ============================
            ADD METHOD CHOOSER MODAL
@@ -1188,7 +1981,7 @@ export class MedicationsComponent implements OnInit {
     dosage: '',
     frequency: '',
     timing_instructions: '',
-    start_date: new Date().toISOString().split('T')[0],
+    start_date: todayIST(),
     prescribed_by_doctor: false,
     reason_purpose: '',
     notes: '',
@@ -1241,12 +2034,63 @@ export class MedicationsComponent implements OnInit {
     return slots;
   });
 
+  // Adherence signals
+  adherenceDate = signal(todayIST());
+  adherenceLoading = signal(false);
+  dayAdherenceEntries = signal<MedicationAdherence[]>([]);
+  allMedStats = signal<MedicationAdherenceStats[]>([]);
+  adherenceInsights = signal<AdherenceInsight[]>([]);
+  weeklyAdherenceStats = signal<DailyAdherenceSummary[]>([]);
+
+  // Side effects / incidents
+  allIncidents = signal<MedicationIncident[]>([]);
+  showIncidentForm = signal(false);
+  savingIncident = signal(false);
+  incidentForm = signal<any>({
+    medication_id: '',
+    incident_type: 'side_effect',
+    severity: 'mild',
+    description: '',
+    symptoms: [] as string[],
+    action_taken: '',
+  });
+
+  // Skip reason picker
+  skipPickerMed = signal<MedicationRecord | null>(null);
+
+  // Computed: incidents split
+  unresolvedIncidents = computed(() => this.allIncidents().filter(i => !i.resolved));
+  resolvedIncidents = computed(() => this.allIncidents().filter(i => i.resolved));
+
+  // Computed: medications due today
+  dueTodayMeds = computed(() =>
+    this.currentMedications().filter(m => this.adherenceService.isDueToday(m, this.adherenceDate()))
+  );
+
+  // Computed: daily adherence counts (avoids arrow functions in template)
+  takenCount = computed(() => this.dayAdherenceEntries().filter(e => e.status === 'taken').length);
+  missedCount = computed(() => this.dayAdherenceEntries().filter(e => e.status === 'missed').length);
+  skippedCount = computed(() => this.dayAdherenceEntries().filter(e => e.status === 'skipped').length);
+
+  // Incident form options
+  incidentTypeOptions = Object.entries(INCIDENT_TYPE_LABELS).map(([value, label]) => ({ value, label }));
+  severityOptions = Object.entries(INCIDENT_SEVERITY_LABELS).map(([value, label]) => ({ value, label }));
+  actionOptions = Object.entries(INCIDENT_ACTION_LABELS).map(([value, label]) => ({ value, label }));
+  skipReasonOptions = Object.entries(SKIP_REASON_LABELS).map(([value, label]) => ({ value, label }));
+  commonSideEffects = COMMON_SIDE_EFFECTS;
+
+  // Math helper for template
+  Math = Math;
+
   // Static options
   tabs: { id: TabId; label: string; icon: string }[] = [
     { id: 'current', label: 'Current', icon: '<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 12c0-1.232-.046-2.453-.138-3.662a4.006 4.006 0 00-3.7-3.7 48.678 48.678 0 00-7.324 0 4.006 4.006 0 00-3.7 3.7c-.017.22-.032.441-.046.662M19.5 12l3-3m-3 3l-3-3m-12 3c0 1.232.046 2.453.138 3.662a4.006 4.006 0 003.7 3.7 48.656 48.656 0 007.324 0 4.006 4.006 0 003.7-3.7c.017-.22.032-.441.046-.662M4.5 12l3 3m-3-3l-3 3"/></svg>' },
-    { id: 'history', label: 'History', icon: '<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>' },
+    { id: 'adherence', label: 'Tracker', icon: '<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>' },
+    { id: 'schedule', label: 'Schedule', icon: '<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>' },
     { id: 'interactions', label: 'Interactions', icon: '<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z"/></svg>' },
-    { id: 'schedule', label: 'Daily Schedule', icon: '<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>' },
+    { id: 'side_effects', label: 'Side Effects', icon: '<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z"/></svg>' },
+    { id: 'history', label: 'History', icon: '<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>' },
+    { id: 'ai_review', label: 'AI Review', icon: '<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9.75 3.104v5.714a2.25 2.25 0 01-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 014.5 0m0 0v5.714c0 .597.237 1.17.659 1.591L19.8 15.3"/></svg>' },
   ];
 
   typeOptions = Object.entries(MEDICATION_TYPE_LABELS).map(([value, label]) => ({ value, label }));
@@ -1256,14 +2100,23 @@ export class MedicationsComponent implements OnInit {
   routeOptions = ROUTE_OPTIONS;
   discontinuationReasons = DISCONTINUATION_REASONS;
 
+  // AI Review state
+  reviewExpandedInteraction = signal<string | null>(null);
+
   constructor(
     private medicationsService: MedicationsService,
     private medicinesDb: MedicinesDatabaseService,
+    private adherenceService: MedicationAdherenceService,
+    public reviewService: MedicationReviewService,
+    private profileService: ProfileService,
     private notifications: NotificationService,
   ) {}
 
   async ngOnInit() {
     await this.loadAll();
+    // Fire and forget: load adherence data + review data
+    this.loadAdherenceData().catch(() => {});
+    this.reviewService.loadLatestReview().catch(() => {});
   }
 
   async loadAll() {
@@ -1283,6 +2136,16 @@ export class MedicationsComponent implements OnInit {
         this.interactions.set(results.brandInteractions);
         this.saltInteractions.set(results.saltInteractions);
         this.duplicateSalts.set(results.duplicateSalts);
+      }
+
+      // Update medication hash for change detection
+      const oldHash = this.reviewService.lastKnownHash();
+      this.reviewService.updateMedicationHash(meds);
+      const newHash = this.reviewService.lastKnownHash();
+
+      // If meds changed since last review, nudge user
+      if (oldHash && newHash && oldHash !== newHash && this.reviewService.hasReview()) {
+        this.notifications.warning('Medications changed — consider running a new AI review');
       }
     } catch (err) {
       console.error('[Medications] Load error:', err);
@@ -1662,8 +2525,9 @@ export class MedicationsComponent implements OnInit {
       if (current.length === 0) return;
       const results = await this.medicationsService.checkNewMedicationInteractions(name, current);
       this.newMedInteractions.set(results);
-    } catch {
-      // Silent
+    } catch (err) {
+      console.error('[Medications] Interaction check failed:', err);
+      this.notifications.warning('Could not check interactions — please verify manually');
     }
   }
 
@@ -1686,7 +2550,7 @@ export class MedicationsComponent implements OnInit {
       dosage: '',
       frequency: '',
       timing_instructions: '',
-      start_date: new Date().toISOString().split('T')[0],
+      start_date: todayIST(),
       prescribed_by_doctor: false,
       reason_purpose: '',
       notes: '',
@@ -1862,5 +2726,361 @@ export class MedicationsComponent implements OnInit {
 
   getDiscontinuationLabel(reason: string): string {
     return DISCONTINUATION_REASONS.find(r => r.value === reason)?.label ?? reason;
+  }
+
+  // ============================
+  // Adherence Methods
+  // ============================
+
+  todayStr(): string {
+    return todayIST();
+  }
+
+  getAdherencePct(): number {
+    const total = this.dueTodayMeds().length;
+    return total > 0 ? Math.round(this.takenCount() / total * 100) : 0;
+  }
+
+  async loadAdherenceData(): Promise<void> {
+    this.adherenceLoading.set(true);
+    try {
+      await Promise.all([
+        this.loadAdherenceForDate(),
+        this.loadMedStats(),
+        this.loadWeeklyStats(),
+        this.loadIncidents(),
+      ]);
+    } finally {
+      this.adherenceLoading.set(false);
+    }
+  }
+
+  async loadAdherenceForDate(): Promise<void> {
+    try {
+      const entries = await this.adherenceService.getAdherenceForDate(this.adherenceDate());
+      this.dayAdherenceEntries.set(entries);
+    } catch (err) {
+      console.error('[Medications] loadAdherenceForDate error:', err);
+    }
+  }
+
+  async loadMedStats(): Promise<void> {
+    try {
+      const currentMeds = this.currentMedications();
+      if (currentMeds.length === 0) return;
+      const stats = await this.adherenceService.getAllAdherenceStats(currentMeds, 30);
+      this.allMedStats.set(stats);
+
+      // Generate insights
+      const incidents = await this.adherenceService.getIncidents(undefined, true);
+      const insights = this.adherenceService.generateInsights(stats, incidents);
+      this.adherenceInsights.set(insights);
+    } catch (err) {
+      console.error('[Medications] loadMedStats error:', err);
+    }
+  }
+
+  async loadWeeklyStats(): Promise<void> {
+    try {
+      const today = new Date();
+      const weekAgo = new Date();
+      weekAgo.setDate(today.getDate() - 6);
+      const currentMeds = this.currentMedications();
+      if (currentMeds.length === 0) return;
+
+      const summaries = await this.adherenceService.getDailySummaries(
+        formatDateIST(weekAgo),
+        formatDateIST(today),
+        currentMeds.filter(m => this.adherenceService.isDueToday(m)).length,
+      );
+
+      // Build 7-day array
+      const days: DailyAdherenceSummary[] = [];
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date();
+        d.setDate(d.getDate() - i);
+        const dateStr = formatDateIST(d);
+        const summary = summaries.get(dateStr);
+        days.push(summary ?? {
+          date: dateStr,
+          total_medications: 0,
+          taken: 0,
+          missed: 0,
+          skipped: 0,
+          adherence_pct: 0,
+        });
+      }
+      this.weeklyAdherenceStats.set(days);
+    } catch (err) {
+      console.error('[Medications] loadWeeklyStats error:', err);
+    }
+  }
+
+  async loadIncidents(): Promise<void> {
+    try {
+      const incidents = await this.adherenceService.getIncidents();
+      this.allIncidents.set(incidents);
+    } catch (err) {
+      console.error('[Medications] loadIncidents error:', err);
+    }
+  }
+
+  getAdherenceStatus(medicationId: string): AdherenceStatus | null {
+    const entry = this.dayAdherenceEntries().find(e => e.medication_id === medicationId);
+    return entry?.status ?? null;
+  }
+
+  getMedStats(medicationId: string): MedicationAdherenceStats | null {
+    return this.allMedStats().find(s => s.medication_id === medicationId) ?? null;
+  }
+
+  async markAdherence(medicationId: string, status: AdherenceStatus): Promise<void> {
+    try {
+      await this.adherenceService.logAdherence(medicationId, this.adherenceDate(), status);
+      await this.loadAdherenceForDate();
+      // Refresh stats in background
+      this.loadMedStats().catch(() => {});
+      this.loadWeeklyStats().catch(() => {});
+    } catch (err) {
+      console.error('[Medications] markAdherence error:', err);
+      this.notifications.error('Failed to log adherence');
+    }
+  }
+
+  showSkipPicker(med: MedicationRecord): void {
+    this.skipPickerMed.set(med);
+  }
+
+  async confirmSkip(reason: string): Promise<void> {
+    const med = this.skipPickerMed();
+    if (!med?.id) return;
+
+    try {
+      await this.adherenceService.logAdherence(med.id, this.adherenceDate(), 'skipped', {
+        skipReason: reason as SkipReason,
+      });
+      this.skipPickerMed.set(null);
+      await this.loadAdherenceForDate();
+      this.loadMedStats().catch(() => {});
+      this.loadWeeklyStats().catch(() => {});
+    } catch (err) {
+      this.notifications.error('Failed to log skip');
+    }
+  }
+
+  prevAdherenceDay(): void {
+    const d = new Date(this.adherenceDate());
+    d.setDate(d.getDate() - 1);
+    this.adherenceDate.set(formatDateIST(d));
+    this.loadAdherenceForDate();
+  }
+
+  nextAdherenceDay(): void {
+    const d = new Date(this.adherenceDate());
+    d.setDate(d.getDate() + 1);
+    const today = todayIST();
+    const newDate = formatDateIST(d);
+    if (newDate <= today) {
+      this.adherenceDate.set(newDate);
+      this.loadAdherenceForDate();
+    }
+  }
+
+  getDayLabel(dateStr: string): string {
+    try {
+      return new Date(dateStr).toLocaleDateString('en-IN', { weekday: 'short' });
+    } catch {
+      return '';
+    }
+  }
+
+  // ============================
+  // Incident Methods
+  // ============================
+
+  openIncidentForm(med?: MedicationRecord): void {
+    this.incidentForm.set({
+      medication_id: med?.id ?? '',
+      incident_type: 'side_effect',
+      severity: 'mild',
+      description: '',
+      symptoms: [],
+      action_taken: '',
+    });
+    this.showIncidentForm.set(true);
+  }
+
+  updateIncidentForm(field: string, value: any): void {
+    this.incidentForm.set({ ...this.incidentForm(), [field]: value });
+  }
+
+  toggleSymptom(symptom: string): void {
+    const current = this.incidentForm().symptoms || [];
+    const updated = current.includes(symptom)
+      ? current.filter((s: string) => s !== symptom)
+      : [...current, symptom];
+    this.updateIncidentForm('symptoms', updated);
+  }
+
+  async submitIncident(): Promise<void> {
+    const form = this.incidentForm();
+    if (!form.medication_id || !form.description?.trim()) return;
+
+    this.savingIncident.set(true);
+    try {
+      await this.adherenceService.reportIncident(form.medication_id, {
+        incident_type: form.incident_type,
+        severity: form.severity,
+        description: form.description,
+        symptoms: form.symptoms || [],
+        action_taken: form.action_taken || undefined,
+      });
+      this.showIncidentForm.set(false);
+      this.notifications.success('Issue reported');
+      await this.loadIncidents();
+      this.loadMedStats().catch(() => {}); // refresh insights
+    } catch (err) {
+      console.error('[Medications] submitIncident error:', err);
+      this.notifications.error('Failed to report issue');
+    } finally {
+      this.savingIncident.set(false);
+    }
+  }
+
+  async resolveIncident(incidentId: string): Promise<void> {
+    try {
+      await this.adherenceService.resolveIncident(incidentId);
+      this.notifications.success('Issue resolved');
+      await this.loadIncidents();
+    } catch (err) {
+      this.notifications.error('Failed to resolve issue');
+    }
+  }
+
+  getIncidentSeverityColor(severity: string): string {
+    return INCIDENT_SEVERITY_COLORS[severity as IncidentSeverity] ?? 'bg-gray-50 text-gray-700 border-gray-200';
+  }
+
+  getIncidentTypeLabel(type: string): string {
+    return INCIDENT_TYPE_LABELS[type as IncidentType] ?? type;
+  }
+
+  getActionLabel(action: string): string {
+    return INCIDENT_ACTION_LABELS[action as IncidentAction] ?? action;
+  }
+
+  // ============================
+  // AI Review Methods
+  // ============================
+
+  async runAIReview(): Promise<void> {
+    if (this.reviewService.reviewing()) return;
+    try {
+      const result = await this.reviewService.runReview();
+      if (result) {
+        this.notifications.success('AI Pharmacist Review completed');
+        this.activeTab.set('ai_review');
+      } else if (this.reviewService.reviewError()) {
+        this.notifications.error(this.reviewService.reviewError()!);
+      }
+    } catch (err: any) {
+      this.notifications.error('Failed to run review');
+    }
+  }
+
+  getReviewRiskConfig(): { label: string; color: string; bgColor: string; icon: string } {
+    const risk = this.reviewService.overallRisk();
+    return RISK_LEVEL_CONFIG[risk] ?? RISK_LEVEL_CONFIG['low'];
+  }
+
+  getReviewWarning(medicationName: string): MedicationWarningBadge | null {
+    return this.reviewService.getWarningForMedication(medicationName);
+  }
+
+  getWarningSeverityBadge(severity: string): string {
+    switch (severity) {
+      case 'critical': return 'badge-red';
+      case 'high': return 'badge-red';
+      case 'moderate': return 'badge-amber';
+      case 'low': return 'badge-amber';
+      default: return 'badge-blue';
+    }
+  }
+
+  getInteractionBorderClass(severity: string): string {
+    switch (severity) {
+      case 'critical': return 'border-red-200 bg-red-50/50';
+      case 'high': return 'border-red-100 bg-red-50/30';
+      case 'moderate': return 'border-amber-100 bg-amber-50/30';
+      case 'low': return 'border-yellow-100 bg-yellow-50/30';
+      default: return 'border-gray-100';
+    }
+  }
+
+  getInteractionSeverityBadge(severity: string): string {
+    switch (severity) {
+      case 'critical': return 'badge-red';
+      case 'high': return 'badge-red';
+      case 'moderate': return 'badge-amber';
+      case 'low': return 'badge-amber';
+      default: return 'badge-blue';
+    }
+  }
+
+  toggleInteractionDetail(key: string): void {
+    this.reviewExpandedInteraction.set(
+      this.reviewExpandedInteraction() === key ? null : key
+    );
+  }
+
+  getScheduleSlots(): { key: string; label: string; emoji: string; time: string; entries: any[] }[] {
+    const schedule = this.reviewService.reviewData()?.timing_optimization?.optimal_schedule;
+    if (!schedule) return [];
+
+    const slotOrder = [
+      'wake_up_empty_stomach', 'with_breakfast', 'mid_morning',
+      'with_lunch', 'afternoon', 'with_dinner', 'bedtime', 'as_needed',
+    ];
+
+    return slotOrder.map(key => {
+      const config = SCHEDULE_SLOT_CONFIG[key] ?? { label: key, emoji: '', time: '' };
+      return {
+        key,
+        label: config.label,
+        emoji: config.emoji,
+        time: config.time,
+        entries: (schedule as any)[key] || [],
+      };
+    }).filter(s => s.entries.length > 0);
+  }
+
+  getLifestyleEmoji(category: string): string {
+    const emojis: Record<string, string> = {
+      alcohol: '🍺', exercise: '🏃', diet: '🥗',
+      smoking: '🚬', hydration: '💧', sun_exposure: '☀️',
+    };
+    return emojis[category] || '⚡';
+  }
+
+  async openDoctorReport(): Promise<void> {
+    const reviewData = this.reviewService.reviewData();
+    const meds = this.allMedications();
+
+    // Try to get patient name from profile
+    let patientName = 'Patient';
+    try {
+      const fullProfile = await this.profileService.loadFullProfile();
+      patientName = fullProfile.profile?.full_name || 'Patient';
+    } catch { /* use default */ }
+
+    const html = this.reviewService.generateDoctorReport(meds, reviewData, patientName);
+
+    const win = window.open('', '_blank');
+    if (win) {
+      win.document.write(html);
+      win.document.close();
+    } else {
+      this.notifications.error('Pop-up blocked. Please allow pop-ups for this site.');
+    }
   }
 }

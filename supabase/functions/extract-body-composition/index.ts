@@ -7,13 +7,14 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { handleCors, jsonResponse, errorResponse } from "../_shared/cors.ts";
 import { extractJSON } from "../_shared/json-parser.ts";
+import { VISION_MODEL } from "../_shared/model-config.ts";
 
 const OPENROUTER_API_KEY = Deno.env.get("OPENROUTER_API_KEY");
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
-// Claude Sonnet for reliable vision extraction
-const MODEL = "anthropic/claude-sonnet-4";
+// Gemini Flash for fast, cheap vision extraction
+const MODEL = VISION_MODEL;
 
 interface ExtractRequest {
   image_url: string;        // Public URL or storage path

@@ -16,7 +16,7 @@ import {
   buildPharmacologistUserPrompt,
   type PatientContext,
 } from "../_shared/prompt-builder.ts";
-import { buildBodyCompSection, buildWearableSection, buildLifestyleSection, buildAdherenceSection } from "../_shared/build-patient-context.ts";
+import { buildBodyCompSection, buildWearableSection, buildLifestyleSection, buildAdherenceSection, buildBiomarkerTrendSection, buildMedicationAdherenceSection, buildCGMSection, buildCycleSection, buildAllergyFamilySurgicalSection } from "../_shared/build-patient-context.ts";
 import type {
   SpecialistOutput,
   CMOOutput,
@@ -31,6 +31,7 @@ const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 interface DiagnosisRequest {
   medical_record_id: string;
   user_id: string;
+  profile_id?: string;
 }
 
 // ============================================
@@ -46,7 +47,7 @@ Deno.serve(async (req: Request) => {
 
   try {
     const body: DiagnosisRequest = await req.json();
-    const { medical_record_id, user_id } = body;
+    const { medical_record_id, user_id, profile_id } = body;
 
     if (!medical_record_id || !user_id) {
       return errorResponse("Missing medical_record_id or user_id", 400);
@@ -56,12 +57,25 @@ Deno.serve(async (req: Request) => {
 
     const supabaseAdmin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 
+    // Resolve effective profile_id (fallback to default profile)
+    let effectiveProfileId = profile_id || '';
+    if (!effectiveProfileId && user_id) {
+      const { data: defaultProfile } = await supabaseAdmin
+        .from('health_profiles')
+        .select('id')
+        .eq('auth_user_id', user_id)
+        .eq('is_default', true)
+        .maybeSingle();
+      effectiveProfileId = defaultProfile?.id || '';
+    }
+
     // ── Quick validation: load report to check status ──
     const reportRes = await supabaseAdmin
       .from("diagnostic_reports")
       .select("*, medical_records(original_file_name, report_date, lab_name, report_type)")
       .eq("medical_record_id", medical_record_id)
       .eq("user_id", user_id)
+      .eq("profile_id", effectiveProfileId)
       .single();
 
     if (reportRes.error || !reportRes.data) {
@@ -90,12 +104,13 @@ Deno.serve(async (req: Request) => {
         d2_started_at: new Date().toISOString(),
         d2_error_message: null,
       })
-      .eq("id", report.id);
+      .eq("id", report.id)
+      .eq("profile_id", effectiveProfileId);
 
     // ── Return HTTP 200 immediately — frontend will poll for progress ──
     // Use EdgeRuntime.waitUntil to continue processing in the background
     EdgeRuntime.waitUntil(
-      runDiagnosisInBackground(supabaseAdmin, report, medical_record_id, user_id)
+      runDiagnosisInBackground(supabaseAdmin, report, medical_record_id, user_id, effectiveProfileId)
     );
 
     return jsonResponse({ success: true, d2_status: "processing", message: "Analysis started" });
@@ -115,30 +130,39 @@ async function runDiagnosisInBackground(
   report: any,
   medical_record_id: string,
   user_id: string,
+  profileId: string,
 ): Promise<void> {
   try {
-    // ── Step 1: Load all patient data in parallel (including body comp + wearable) ──
-    const [profileRes, medsRes, eventsRes, resultsRes, bodyCompCtx, wearableCtx, lifestyleCtx, adherenceCtx] = await Promise.all([
-      supabaseAdmin.from("user_profiles").select("*").eq("id", user_id).single(),
+    // ── Step 1: Load all patient data in parallel (including body comp + wearable + new builders) ──
+    const [profileRes, medsRes, eventsRes, resultsRes, bodyCompCtx, wearableCtx, lifestyleCtx, adherenceCtx, biomarkerTrendCtx, medAdherenceCtx, cgmCtx, cycleCtx, allergyFamilySurgicalCtx] = await Promise.all([
+      supabaseAdmin.from("user_profiles").select("*").eq("id", user_id).eq("profile_id", profileId).single(),
       supabaseAdmin
         .from("medications_tracker")
         .select("*, medicines(salt_composition, drug_class)")
         .eq("user_id", user_id)
+        .eq("profile_id", profileId)
         .eq("is_active", true),
       supabaseAdmin
         .from("health_events")
         .select("*")
         .eq("user_id", user_id)
+        .eq("profile_id", profileId)
         .order("event_date", { ascending: false })
         .limit(50),
       supabaseAdmin
         .from("medical_record_results")
         .select("*")
-        .eq("medical_record_id", medical_record_id),
-      buildBodyCompSection(supabaseAdmin, user_id).catch(() => ""),
-      buildWearableSection(supabaseAdmin, user_id).catch(() => ""),
-      buildLifestyleSection(supabaseAdmin, user_id).catch(() => ""),
-      buildAdherenceSection(supabaseAdmin, user_id).catch(() => ""),
+        .eq("medical_record_id", medical_record_id)
+        .eq("profile_id", profileId),
+      buildBodyCompSection(supabaseAdmin, user_id, profileId).catch(() => ""),
+      buildWearableSection(supabaseAdmin, user_id, profileId).catch(() => ""),
+      buildLifestyleSection(supabaseAdmin, user_id, profileId).catch(() => ""),
+      buildAdherenceSection(supabaseAdmin, user_id, profileId).catch(() => ""),
+      buildBiomarkerTrendSection(supabaseAdmin, user_id, profileId).catch(() => ""),
+      buildMedicationAdherenceSection(supabaseAdmin, user_id, profileId).catch(() => ""),
+      buildCGMSection(supabaseAdmin, user_id, profileId).catch(() => ""),
+      buildCycleSection(supabaseAdmin, user_id, profileId).catch(() => ""),
+      buildAllergyFamilySurgicalSection(supabaseAdmin, user_id, profileId).catch(() => ""),
     ]);
 
     const profile = profileRes.data ?? {};
@@ -167,6 +191,9 @@ async function runDiagnosisInBackground(
     }));
     const d1Findings = report.findings ?? [];
 
+    // Combine additional context sections
+    const extraContext = [biomarkerTrendCtx, medAdherenceCtx, cgmCtx, cycleCtx, allergyFamilySurgicalCtx].filter(Boolean).join("\n\n");
+
     const patientContext: PatientContext = {
       profile,
       medications,
@@ -179,6 +206,7 @@ async function runDiagnosisInBackground(
       wearableContext: wearableCtx || undefined,
       lifestyleContext: lifestyleCtx || undefined,
       adherenceContext: adherenceCtx || undefined,
+      biomarkerTrendContext: extraContext || undefined,
     };
 
     console.log(`[run-full-diagnosis] Data loaded: ${testResults.length} tests, ${medications.length} meds, ${d1Findings.length} D1 findings`);
@@ -242,7 +270,7 @@ async function runDiagnosisInBackground(
       const batchPromises = batch.map(async (spec) => {
         const idx = d2Progress.specialists.findIndex(s => s.specialist_type === spec.type);
         try {
-          const result = await runSpecialistWithVoting(spec, patientContext, supabaseAdmin, report.id);
+          const result = await runSpecialistWithVoting(spec, patientContext, supabaseAdmin, report.id, profileId);
           if (idx !== -1) {
             d2Progress.specialists[idx].status = "completed";
             d2Progress.specialists[idx].completed_at = new Date().toISOString();
@@ -272,7 +300,8 @@ async function runDiagnosisInBackground(
           d2_total_cost: Math.round(totalCost * 10000) / 10000,
           d2_models_used: [...new Set(allModelIds)],
         })
-        .eq("id", report.id);
+        .eq("id", report.id)
+        .eq("profile_id", profileId);
 
       // Small delay between batches to let rate limits reset
       if (batchIdx < batches.length - 1) {
@@ -286,7 +315,8 @@ async function runDiagnosisInBackground(
       await supabaseAdmin
         .from("diagnostic_reports")
         .update({ d2_status: "failed", d2_error_message: "All specialists failed", d2_completed_at: new Date().toISOString() })
-        .eq("id", report.id);
+        .eq("id", report.id)
+        .eq("profile_id", profileId);
       return;
     }
 
@@ -304,7 +334,7 @@ async function runDiagnosisInBackground(
       await updateProgress(supabaseAdmin, report.id, d2Progress);
 
       try {
-        const pharmResult = await runPharmacologistWithVoting(pharmacologistDef, patientContext, specialistResults, supabaseAdmin, report.id);
+        const pharmResult = await runPharmacologistWithVoting(pharmacologistDef, patientContext, specialistResults, supabaseAdmin, report.id, profileId);
         pharmacologistOutput = pharmResult.consensus;
         totalCost += pharmResult.cost;
         allModelIds.push(...pharmResult.modelsUsed);
@@ -344,7 +374,7 @@ async function runDiagnosisInBackground(
     const cmoDef = SPECIALIST_DEFINITIONS.find((s) => s.type === "cmo")!;
 
     try {
-      const cmoResult = await runCMOWithVoting(cmoDef, patientContext, specialistResults, pharmacologistOutput, supabaseAdmin, report.id);
+      const cmoResult = await runCMOWithVoting(cmoDef, patientContext, specialistResults, pharmacologistOutput, supabaseAdmin, report.id, profileId);
       cmoOutput = cmoResult.consensus;
       totalCost += cmoResult.cost;
       allModelIds.push(...cmoResult.modelsUsed);
@@ -398,7 +428,8 @@ async function runDiagnosisInBackground(
     await supabaseAdmin
       .from("diagnostic_reports")
       .update(updateData)
-      .eq("id", report.id);
+      .eq("id", report.id)
+      .eq("profile_id", profileId);
 
     console.log(`[run-full-diagnosis] Complete. Status=${d2Status}, Cost=$${totalCost.toFixed(4)}, Models=${uniqueModels.join(",")}`);
 
@@ -413,7 +444,8 @@ async function runDiagnosisInBackground(
           d2_error_message: `Fatal error: ${err instanceof Error ? err.message : String(err)}`,
           d2_completed_at: new Date().toISOString(),
         })
-        .eq("id", report.id);
+        .eq("id", report.id)
+        .eq("profile_id", profileId);
     } catch {
       console.error("[run-full-diagnosis] Could not update failure status");
     }
@@ -554,6 +586,7 @@ async function runSpecialistWithVoting(
   ctx: PatientContext,
   supabaseAdmin: any,
   reportId: string,
+  profileId: string,
 ): Promise<{ consensus: SpecialistOutput; cost: number; modelsUsed: string[] }> {
   const systemPrompt = buildSpecialistSystemPrompt(specialist);
   const userPrompt = buildSpecialistUserPrompt(specialist, ctx);
@@ -573,6 +606,7 @@ async function runSpecialistWithVoting(
   for (const resp of votingResult.individual_responses) {
     supabaseAdmin.from("voting_audit_log").insert({
       diagnostic_report_id: reportId,
+      profile_id: profileId,
       specialist_type: specialist.type,
       model_id: resp.model_id,
       raw_response: resp.raw_content.substring(0, 50000),
@@ -624,6 +658,7 @@ async function runPharmacologistWithVoting(
   specialistOutputs: SpecialistOutput[],
   supabaseAdmin: any,
   reportId: string,
+  profileId: string,
 ): Promise<{ consensus: SpecialistOutput; cost: number; modelsUsed: string[] }> {
   const systemPrompt = buildSpecialistSystemPrompt(pharmacologistDef);
   const userPrompt = buildPharmacologistUserPrompt(ctx, specialistOutputs);
@@ -643,6 +678,7 @@ async function runPharmacologistWithVoting(
   for (const resp of votingResult.individual_responses) {
     supabaseAdmin.from("voting_audit_log").insert({
       diagnostic_report_id: reportId,
+      profile_id: profileId,
       specialist_type: "pharmacologist",
       model_id: resp.model_id,
       raw_response: resp.raw_content.substring(0, 50000),
@@ -683,6 +719,7 @@ async function runCMOWithVoting(
   pharmacologistOutput: SpecialistOutput | null,
   supabaseAdmin: any,
   reportId: string,
+  profileId: string,
 ): Promise<{ consensus: CMOOutput; cost: number; modelsUsed: string[] }> {
   const systemPrompt = buildSpecialistSystemPrompt(cmoDef);
   const userPrompt = buildCMOUserPrompt(ctx, specialistOutputs, pharmacologistOutput);
@@ -709,6 +746,7 @@ async function runCMOWithVoting(
     console.log(`[run-full-diagnosis] CMO model=${resp.model_id} success=${resp.success} latency=${resp.latency_ms}ms tokens=${resp.usage?.completion_tokens ?? 'N/A'} error=${resp.error ?? 'none'}`);
     supabaseAdmin.from("voting_audit_log").insert({
       diagnostic_report_id: reportId,
+      profile_id: profileId,
       specialist_type: "cmo",
       model_id: resp.model_id,
       raw_response: resp.raw_content.substring(0, 50000),

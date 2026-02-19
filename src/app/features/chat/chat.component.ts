@@ -4,6 +4,7 @@ import { ChatService } from '../../core/services/chat.service';
 import { ChatNavigationService } from '../../core/services/chat-navigation.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { CameraService } from '../../core/services/camera.service';
+import { SupabaseService } from '../../core/services/supabase.service';
 import { Conversation, ChatMessage, ImageCategory } from '../../core/models/chat.model';
 import { ConversationSidebarComponent } from './components/conversation-sidebar.component';
 import { ChatAreaComponent } from './components/chat-area.component';
@@ -13,7 +14,7 @@ import { ChatAreaComponent } from './components/chat-area.component';
   standalone: true,
   imports: [ConversationSidebarComponent, ChatAreaComponent],
   template: `
-    <div class="h-[calc(100vh-60px)] flex bg-white rounded-xl border border-gray-100 overflow-hidden shadow-sm relative">
+    <div class="h-[calc(100vh-60px-3px)] sm:h-[calc(100vh-60px-3px)] flex bg-white rounded-xl border border-gray-100 overflow-hidden shadow-sm relative -m-3 sm:-m-4 lg:-m-6">
       <!-- Conversation Sidebar -->
       <div class="hidden lg:block">
         <app-conversation-sidebar
@@ -102,6 +103,7 @@ export class ChatComponent implements OnInit {
     private chatNavigation: ChatNavigationService,
     private notifications: NotificationService,
     private cameraService: CameraService,
+    private supabase: SupabaseService,
   ) {}
 
   async ngOnInit() {
@@ -335,8 +337,9 @@ export class ChatComponent implements OnInit {
       }
     }
 
-    // Get user ID
-    const userId = fullProfile.profile?.id;
+    // Get auth user ID (must match storage RLS path)
+    const { data: sessionData } = await this.supabase.getSession();
+    const userId = sessionData.session?.user?.id;
     if (!userId) {
       this.notifications.error('User not identified');
       return;

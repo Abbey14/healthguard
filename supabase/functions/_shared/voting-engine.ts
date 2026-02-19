@@ -13,11 +13,18 @@ import {
 } from "./openrouter.ts";
 import { extractJSON } from "./json-parser.ts";
 
-// --- Verified OpenRouter model IDs (Feb 2026) ---
+// --- Verified OpenRouter model IDs (Feb 2026) — top-tier reasoning from each provider ---
 export const VOTING_MODELS = [
   "anthropic/claude-opus-4.6",
   "openai/gpt-5.2",
   "google/gemini-3-pro-preview",
+] as const;
+
+// --- Budget voting fallback (cheaper alternative for non-critical consensus) ---
+export const BUDGET_VOTING_MODELS = [
+  "anthropic/claude-sonnet-4.6",
+  "openai/o4-mini",
+  "google/gemini-3-flash-preview",
 ] as const;
 
 export type VotingModelId = (typeof VOTING_MODELS)[number];

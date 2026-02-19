@@ -2,11 +2,13 @@ import { Component, OnInit, output, signal } from '@angular/core';
 import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { ProfileService } from '../../../core/services/profile.service';
 import { NotificationService } from '../../../core/services/notification.service';
+import { SearchableSelectComponent } from '../../../shared/components/searchable-select/searchable-select.component';
+import { COMMON_SURGERIES } from '../../../core/data/common-health-options';
 
 @Component({
   selector: 'app-surgical-history-step',
   standalone: true,
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, SearchableSelectComponent],
   template: `
     <div>
       <h2 class="text-lg font-semibold text-gray-900 mb-1">Surgical History</h2>
@@ -34,8 +36,12 @@ import { NotificationService } from '../../../core/services/notification.service
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pr-8">
               <div>
                 <label class="block text-xs font-medium text-gray-500 mb-1">Surgery / Procedure Name</label>
-                <input formControlName="surgery_name" type="text" placeholder="e.g. Appendectomy"
-                  class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none" />
+                <app-searchable-select
+                  [options]="surgeryOptions"
+                  [value]="getSurgeryName(i)"
+                  placeholder="Search or type surgery name..."
+                  (selected)="onSurgerySelected(i, $event)"
+                />
               </div>
               <div>
                 <label class="block text-xs font-medium text-gray-500 mb-1">Year</label>
@@ -75,6 +81,7 @@ export class SurgicalHistoryStepComponent implements OnInit {
   saved = output();
 
   form!: FormGroup;
+  surgeryOptions = COMMON_SURGERIES;
   private loaded = false;
 
   get surgeries(): FormArray {
@@ -101,6 +108,14 @@ export class SurgicalHistoryStepComponent implements OnInit {
 
   asSurgeryGroup(control: any): FormGroup {
     return control as FormGroup;
+  }
+
+  getSurgeryName(index: number): string {
+    return this.surgeries.at(index)?.get('surgery_name')?.value || '';
+  }
+
+  onSurgerySelected(index: number, value: string) {
+    this.surgeries.at(index).get('surgery_name')?.setValue(value);
   }
 
   private createSurgeryGroup(data?: any): FormGroup {

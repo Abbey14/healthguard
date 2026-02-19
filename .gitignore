@@ -70,3 +70,6 @@ supabase/.branches/
 
 # Stray files
 nul
+
+# Local Netlify folder
+.netlify

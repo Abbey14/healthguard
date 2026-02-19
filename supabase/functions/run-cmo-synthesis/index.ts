@@ -17,7 +17,7 @@ import {
   buildCMOUserPrompt,
   type PatientContext,
 } from "../_shared/prompt-builder.ts";
-import { buildBodyCompSection, buildWearableSection, buildLifestyleSection, buildAdherenceSection } from "../_shared/build-patient-context.ts";
+import { buildBodyCompSection, buildWearableSection, buildLifestyleSection, buildAdherenceSection, buildBiomarkerTrendSection, buildMedicationAdherenceSection, buildCGMSection, buildCycleSection, buildAllergyFamilySurgicalSection } from "../_shared/build-patient-context.ts";
 import type {
   SpecialistOutput,
   CMOOutput,
@@ -49,6 +49,7 @@ interface CMORequest {
   report_id: string;
   user_id: string;
   medical_record_id: string;
+  profile_id?: string;
 }
 
 Deno.serve(async (req: Request) => {
@@ -59,7 +60,7 @@ Deno.serve(async (req: Request) => {
 
   try {
     const body: CMORequest = await req.json();
-    const { report_id, user_id, medical_record_id } = body;
+    const { report_id, user_id, medical_record_id, profile_id } = body;
 
     if (!report_id || !user_id || !medical_record_id) {
       return corsError("Missing required fields", 400);
@@ -68,33 +69,54 @@ Deno.serve(async (req: Request) => {
     console.log("[run-cmo-synthesis] Starting CMO synthesis...");
     const supabaseAdmin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 
+    // Resolve effective profile_id (fallback to default profile)
+    let effectiveProfileId = profile_id || '';
+    if (!effectiveProfileId && user_id) {
+      const { data: defaultProfile } = await supabaseAdmin
+        .from('health_profiles')
+        .select('id')
+        .eq('auth_user_id', user_id)
+        .eq('is_default', true)
+        .maybeSingle();
+      effectiveProfileId = defaultProfile?.id || '';
+    }
+
     // Load everything from DB (including body comp + wearable context)
-    const [profileRes, medsRes, eventsRes, resultsRes, reportRes, bodyCompCtx, wearableCtx, lifestyleCtx, adherenceCtx] = await Promise.all([
-      supabaseAdmin.from("user_profiles").select("*").eq("id", user_id).single(),
+    const [profileRes, medsRes, eventsRes, resultsRes, reportRes, bodyCompCtx, wearableCtx, lifestyleCtx, adherenceCtx, biomarkerTrendCtx, medAdherenceCtx, cgmCtx, cycleCtx, allergyFamilySurgicalCtx] = await Promise.all([
+      supabaseAdmin.from("user_profiles").select("*").eq("id", user_id).eq("profile_id", effectiveProfileId).single(),
       supabaseAdmin
         .from("medications_tracker")
         .select("*, medicines(salt_composition, drug_class)")
         .eq("user_id", user_id)
+        .eq("profile_id", effectiveProfileId)
         .eq("is_active", true),
       supabaseAdmin
         .from("health_events")
         .select("*")
         .eq("user_id", user_id)
+        .eq("profile_id", effectiveProfileId)
         .order("event_date", { ascending: false })
         .limit(50),
       supabaseAdmin
         .from("medical_record_results")
         .select("*")
-        .eq("medical_record_id", medical_record_id),
+        .eq("medical_record_id", medical_record_id)
+        .eq("profile_id", effectiveProfileId),
       supabaseAdmin
         .from("diagnostic_reports")
         .select("*, medical_records(report_date, lab_name)")
         .eq("id", report_id)
+        .eq("profile_id", effectiveProfileId)
         .single(),
-      buildBodyCompSection(supabaseAdmin, user_id).catch(() => ""),
-      buildWearableSection(supabaseAdmin, user_id).catch(() => ""),
-      buildLifestyleSection(supabaseAdmin, user_id).catch(() => ""),
-      buildAdherenceSection(supabaseAdmin, user_id).catch(() => ""),
+      buildBodyCompSection(supabaseAdmin, user_id, effectiveProfileId).catch(() => ""),
+      buildWearableSection(supabaseAdmin, user_id, effectiveProfileId).catch(() => ""),
+      buildLifestyleSection(supabaseAdmin, user_id, effectiveProfileId).catch(() => ""),
+      buildAdherenceSection(supabaseAdmin, user_id, effectiveProfileId).catch(() => ""),
+      buildBiomarkerTrendSection(supabaseAdmin, user_id, effectiveProfileId).catch(() => ""),
+      buildMedicationAdherenceSection(supabaseAdmin, user_id, effectiveProfileId).catch(() => ""),
+      buildCGMSection(supabaseAdmin, user_id, effectiveProfileId).catch(() => ""),
+      buildCycleSection(supabaseAdmin, user_id, effectiveProfileId).catch(() => ""),
+      buildAllergyFamilySurgicalSection(supabaseAdmin, user_id, effectiveProfileId).catch(() => ""),
     ]);
 
     const report = reportRes.data;
@@ -135,6 +157,7 @@ Deno.serve(async (req: Request) => {
       wearableContext: wearableCtx || undefined,
       lifestyleContext: lifestyleCtx || undefined,
       adherenceContext: adherenceCtx || undefined,
+      biomarkerTrendContext: [biomarkerTrendCtx, medAdherenceCtx, cgmCtx, cycleCtx, allergyFamilySurgicalCtx].filter(Boolean).join("\n\n") || undefined,
     };
 
     const specialistOutputs: SpecialistOutput[] = report.d2_specialist_findings ?? [];
@@ -161,8 +184,8 @@ Deno.serve(async (req: Request) => {
       {
         temperature: 0.3,
         max_tokens: 6000,
-        timeout_ms: 100_000,
-        models: ["anthropic/claude-opus-4.6"],
+        timeout_ms: 90_000,
+        models: ["anthropic/claude-sonnet-4.6"],
       },
     );
 
@@ -171,6 +194,7 @@ Deno.serve(async (req: Request) => {
       console.log(`[run-cmo-synthesis] CMO model=${resp.model_id} success=${resp.success} latency=${resp.latency_ms}ms error=${resp.error ?? "none"}`);
       supabaseAdmin.from("voting_audit_log").insert({
         diagnostic_report_id: report_id,
+        profile_id: effectiveProfileId,
         specialist_type: "cmo",
         model_id: resp.model_id,
         raw_response: resp.raw_content.substring(0, 50000),
@@ -240,6 +264,17 @@ Deno.serve(async (req: Request) => {
       ? anyFailed ? "partial" : "completed"
       : "failed";
 
+    // Build detailed error message if CMO failed
+    let errorMessage: string | null = null;
+    if (!cmoOutput) {
+      const failedModels = votingResult.individual_responses
+        .filter((r) => !r.success)
+        .map((r) => `${r.model_id}: ${r.error ?? r.error_type}`)
+        .join("; ");
+      errorMessage = `CMO synthesis failed — ${votingResult.successful_count}/${votingResult.total_count} models succeeded. ${failedModels ? `Errors: ${failedModels}` : "No parseable response."}`;
+      console.error(`[run-cmo-synthesis] ${errorMessage}`);
+    }
+
     // Build final update
     const updateData: Record<string, unknown> = {
       d2_status: d2Status,
@@ -248,7 +283,7 @@ Deno.serve(async (req: Request) => {
       d2_total_cost: Math.round((existingCost + votingResult.total_cost) * 10000) / 10000,
       d2_models_used: [...new Set([...existingModels, ...modelsUsed])],
       d2_progress: progress,
-      d2_error_message: d2Status === "failed" ? "CMO synthesis failed" : null,
+      d2_error_message: d2Status === "failed" ? (errorMessage ?? "CMO synthesis failed") : null,
     };
 
     // Overwrite user-facing fields
@@ -261,7 +296,8 @@ Deno.serve(async (req: Request) => {
     await supabaseAdmin
       .from("diagnostic_reports")
       .update(updateData)
-      .eq("id", report_id);
+      .eq("id", report_id)
+      .eq("profile_id", effectiveProfileId);
 
     console.log(`[run-cmo-synthesis] ${cmoOutput ? "Completed" : "Failed"} — status: ${d2Status}`);
 
@@ -270,6 +306,7 @@ Deno.serve(async (req: Request) => {
       d2_status: d2Status,
       models_used: modelsUsed,
       cost: votingResult.total_cost,
+      error: errorMessage ?? undefined,
     });
   } catch (err) {
     console.error("[run-cmo-synthesis] Fatal error:", err);

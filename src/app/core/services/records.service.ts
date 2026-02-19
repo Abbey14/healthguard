@@ -2,6 +2,9 @@ import { Injectable } from '@angular/core';
 import { SupabaseService } from './supabase.service';
 import { StatusEngineService } from './status-engine.service';
 import { LongitudinalService } from './longitudinal.service';
+import { HealthProfileService } from './health-profile.service';
+import { HealthScoreService } from './health-score.service';
+import { HealthEventsService } from './health-events.service';
 import {
   MedicalRecord,
   MedicalRecordResult,
@@ -20,6 +23,9 @@ export class RecordsService {
     private supabase: SupabaseService,
     private statusEngine: StatusEngineService,
     private longitudinalService: LongitudinalService,
+    private healthProfileService: HealthProfileService,
+    private healthScoreService: HealthScoreService,
+    private healthEventsService: HealthEventsService,
   ) {}
 
   private async getUserId(): Promise<string> {
@@ -31,11 +37,18 @@ export class RecordsService {
     return userId;
   }
 
+  private getProfileId(): string {
+    return this.healthProfileService.activeProfileId() || '';
+  }
+
   // ============================
   // Record CRUD
   // ============================
 
   async loadRecords(): Promise<MedicalRecord[]> {
+    const profileId = this.getProfileId();
+    if (!profileId) return [];
+
     const userId = await this.getUserId();
     if (!userId) return [];
 
@@ -43,6 +56,7 @@ export class RecordsService {
       .from('medical_records')
       .select('*')
       .eq('user_id', userId)
+      .eq('profile_id', profileId)
       .order('report_date', { ascending: false, nullsFirst: false });
 
     if (error) {
@@ -53,6 +67,9 @@ export class RecordsService {
   }
 
   async loadRecord(recordId: string): Promise<MedicalRecord | null> {
+    const profileId = this.getProfileId();
+    if (!profileId) return null;
+
     const userId = await this.getUserId();
     if (!userId) return null;
 
@@ -61,6 +78,7 @@ export class RecordsService {
       .select('*')
       .eq('id', recordId)
       .eq('user_id', userId)
+      .eq('profile_id', profileId)
       .maybeSingle();
 
     if (error) {
@@ -71,6 +89,9 @@ export class RecordsService {
   }
 
   async createRecord(record: Partial<MedicalRecord>): Promise<MedicalRecord> {
+    const profileId = this.getProfileId();
+    if (!profileId) throw new Error('No active profile');
+
     const userId = await this.getUserId();
     if (!userId) throw new Error('Not authenticated');
 
@@ -78,6 +99,7 @@ export class RecordsService {
       .from('medical_records')
       .insert({
         user_id: userId,
+        profile_id: profileId,
         original_file_name: record.original_file_name,
         storage_path: record.storage_path,
         report_date: record.report_date ?? null,
@@ -98,6 +120,9 @@ export class RecordsService {
   }
 
   async deleteRecord(recordId: string): Promise<void> {
+    const profileId = this.getProfileId();
+    if (!profileId) return;
+
     const userId = await this.getUserId();
     if (!userId) return;
 
@@ -109,14 +134,16 @@ export class RecordsService {
       .from('medical_record_results')
       .delete()
       .eq('medical_record_id', recordId)
-      .eq('user_id', userId);
+      .eq('user_id', userId)
+      .eq('profile_id', profileId);
 
     // Delete record
     const { error } = await this.supabase
       .from('medical_records')
       .delete()
       .eq('id', recordId)
-      .eq('user_id', userId);
+      .eq('user_id', userId)
+      .eq('profile_id', profileId);
 
     if (error) {
       console.error('[RecordsService] deleteRecord error:', error.message);
@@ -138,6 +165,9 @@ export class RecordsService {
   // ============================
 
   async loadRecordResults(recordId: string): Promise<MedicalRecordResult[]> {
+    const profileId = this.getProfileId();
+    if (!profileId) return [];
+
     const userId = await this.getUserId();
     if (!userId) return [];
 
@@ -146,6 +176,7 @@ export class RecordsService {
       .select('*')
       .eq('medical_record_id', recordId)
       .eq('user_id', userId)
+      .eq('profile_id', profileId)
       .order('test_name_standardized', { ascending: true });
 
     if (error) {
@@ -156,6 +187,9 @@ export class RecordsService {
   }
 
   async loadManualResults(): Promise<MedicalRecordResult[]> {
+    const profileId = this.getProfileId();
+    if (!profileId) return [];
+
     const userId = await this.getUserId();
     if (!userId) return [];
 
@@ -164,6 +198,7 @@ export class RecordsService {
       .select('*')
       .is('medical_record_id', null)
       .eq('user_id', userId)
+      .eq('profile_id', profileId)
       .order('report_date', { ascending: false });
 
     if (error) {
@@ -174,6 +209,9 @@ export class RecordsService {
   }
 
   async deleteRecordResults(recordId: string): Promise<void> {
+    const profileId = this.getProfileId();
+    if (!profileId) return;
+
     const userId = await this.getUserId();
     if (!userId) return;
 
@@ -181,7 +219,8 @@ export class RecordsService {
       .from('medical_record_results')
       .delete()
       .eq('medical_record_id', recordId)
-      .eq('user_id', userId);
+      .eq('user_id', userId)
+      .eq('profile_id', profileId);
 
     if (error) {
       console.warn('[RecordsService] deleteRecordResults error:', error.message);
@@ -189,6 +228,9 @@ export class RecordsService {
   }
 
   async updateResult(resultId: string, updates: Partial<MedicalRecordResult>): Promise<void> {
+    const profileId = this.getProfileId();
+    if (!profileId) return;
+
     const userId = await this.getUserId();
     if (!userId) return;
 
@@ -202,7 +244,8 @@ export class RecordsService {
         user_verified: true,
       })
       .eq('id', resultId)
-      .eq('user_id', userId);
+      .eq('user_id', userId)
+      .eq('profile_id', profileId);
 
     if (error) {
       console.error('[RecordsService] updateResult error:', error.message);
@@ -211,6 +254,9 @@ export class RecordsService {
   }
 
   async verifyAllResults(recordId: string): Promise<void> {
+    const profileId = this.getProfileId();
+    if (!profileId) return;
+
     const userId = await this.getUserId();
     if (!userId) return;
 
@@ -218,7 +264,8 @@ export class RecordsService {
       .from('medical_record_results')
       .update({ user_verified: true })
       .eq('medical_record_id', recordId)
-      .eq('user_id', userId);
+      .eq('user_id', userId)
+      .eq('profile_id', profileId);
 
     if (error) {
       console.error('[RecordsService] verifyAllResults error:', error.message);
@@ -267,6 +314,9 @@ export class RecordsService {
   // ============================
 
   async triggerProcessing(record: MedicalRecord): Promise<void> {
+    const profileId = this.getProfileId();
+    if (!profileId) return;
+
     const userId = await this.getUserId();
     if (!userId) throw new Error('Not authenticated');
 
@@ -277,6 +327,7 @@ export class RecordsService {
       situation_tag: record.situation_tag ?? undefined,
       situation_detail: record.situation_detail ?? undefined,
       user_id: userId,
+      profile_id: profileId,
     };
 
     console.log('[RecordsService] triggerProcessing — invoking edge function (fire-and-forget):', JSON.stringify(request));
@@ -286,7 +337,8 @@ export class RecordsService {
       .from('medical_records')
       .update({ processing_status: 'processing', error_message: null })
       .eq('id', record.id!)
-      .eq('user_id', userId);
+      .eq('user_id', userId)
+      .eq('profile_id', profileId);
 
     // Fire-and-forget: The edge function takes 30-90 seconds for PDF processing.
     // It updates the DB directly when done, so polling will pick up the result.
@@ -331,6 +383,9 @@ export class RecordsService {
   }
 
   async updateRecordDate(recordId: string, reportDate: string): Promise<void> {
+    const profileId = this.getProfileId();
+    if (!profileId) return;
+
     const userId = await this.getUserId();
     if (!userId) return;
 
@@ -338,7 +393,8 @@ export class RecordsService {
       .from('medical_records')
       .update({ report_date: reportDate })
       .eq('id', recordId)
-      .eq('user_id', userId);
+      .eq('user_id', userId)
+      .eq('profile_id', profileId);
 
     if (error) {
       console.error('[RecordsService] updateRecordDate error:', error.message);
@@ -350,7 +406,8 @@ export class RecordsService {
       .from('medical_record_results')
       .update({ report_date: reportDate })
       .eq('medical_record_id', recordId)
-      .eq('user_id', userId);
+      .eq('user_id', userId)
+      .eq('profile_id', profileId);
   }
 
   // ============================
@@ -366,6 +423,9 @@ export class RecordsService {
     report_date: string;
     notes: string;
   }): Promise<void> {
+    const profileId = this.getProfileId();
+    if (!profileId) return;
+
     const userId = await this.getUserId();
     if (!userId) throw new Error('Not authenticated');
 
@@ -380,6 +440,7 @@ export class RecordsService {
           .from('user_profiles')
           .select('sex')
           .eq('user_id', userId)
+          .eq('profile_id', profileId)
           .maybeSingle();
         userSex = profileData?.sex ?? null;
       } catch { /* ignore — will use default range */ }
@@ -393,6 +454,7 @@ export class RecordsService {
       .insert({
         medical_record_id: null,
         user_id: userId,
+        profile_id: profileId,
         test_name_original: data.test_name_standardized,
         test_name_standardized: data.test_name_standardized,
         value: data.value,
@@ -421,8 +483,11 @@ export class RecordsService {
    * biomarker_history table after a report is processed.
    */
   private backfillBiomarkers(userId: string, reportId: string): void {
+    const profileId = this.getProfileId();
+    if (!profileId) return;
+
     this.supabase.functions().invoke('backfill-biomarkers', {
-      body: { user_id: userId, report_id: reportId },
+      body: { user_id: userId, report_id: reportId, profile_id: profileId },
     }).then(({ data, error }) => {
       if (error) {
         console.warn('[RecordsService] Biomarker backfill error:', error);
@@ -430,6 +495,25 @@ export class RecordsService {
         console.log('[RecordsService] Biomarker backfill completed:', JSON.stringify(data));
         // Refresh treatment target progress after backfill (fire-and-forget)
         this.longitudinalService.refreshAllTargets().catch(() => {});
+        // Recompute health scores with new biomarker data (fire-and-forget)
+        const scoreProfileId = this.healthProfileService.activeProfileId();
+        if (scoreProfileId) {
+          this.healthScoreService.computeScore(scoreProfileId).then(score => {
+            console.log(`[RecordsService] Health score recomputed after backfill: ${score.overall_score}`);
+          }).catch(err => {
+            console.warn('[RecordsService] Health score recomputation failed:', err);
+          });
+        }
+
+        // Create timeline event for the processed report (fire-and-forget)
+        const biomarkerCount = data?.inserted ?? data?.biomarkers_inserted ?? 0;
+        this.healthEventsService.createEvent({
+          event_type: 'record_upload',
+          title: `Blood report processed${biomarkerCount ? ` — ${biomarkerCount} biomarkers extracted` : ''}`,
+          category: 'medical',
+          severity: 'info',
+          related_id: reportId,
+        }).catch(err => console.warn('[RecordsService] Timeline event failed:', err));
       }
     }).catch((err: unknown) => {
       console.warn('[RecordsService] Biomarker backfill failed:', err);

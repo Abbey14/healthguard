@@ -1,12 +1,98 @@
-import { Component, input, output } from '@angular/core';
-import { RouterLink, RouterLinkActive } from '@angular/router';
+import { Component, input, output, signal, computed, OnInit, inject } from '@angular/core';
+import { Router, RouterLink, RouterLinkActive, NavigationEnd } from '@angular/router';
+import { HealthProfileService } from '../../../core/services/health-profile.service';
+import { RELATIONSHIP_LABELS, ProfileRelationship } from '../../../core/models/health-profile.model';
+import { FeatureModulesService, ROUTE_TO_MODULE } from '../../../core/services/feature-modules.service';
+import { filter } from 'rxjs/operators';
 
-interface NavItem {
+// ============================
+// Navigation Types
+// ============================
+
+interface NavGroupItem {
+  id: string;
   label: string;
+  icon: string;   // emoji
   route: string;
-  icon: string;
-  section?: 'main' | 'utility';
+  badge?: string;
+  /** If set, item is only shown when this profile flag is true */
+  visibleWhen?: 'cycle_tracking_enabled';
 }
+
+interface NavGroup {
+  id: string;
+  label: string;
+  icon: string;   // small geometric icon
+  defaultExpanded?: boolean;
+  items: NavGroupItem[];
+}
+
+// ============================
+// Navigation Configuration
+// ============================
+
+const NAV_GROUPS: NavGroup[] = [
+  {
+    id: 'overview',
+    label: 'Overview',
+    icon: '\u25C9',
+    defaultExpanded: true,
+    items: [
+      { id: 'dashboard', label: 'Dashboard', icon: '\uD83D\uDCCA', route: '/dashboard' },
+      { id: 'timeline', label: 'Health Timeline', icon: '\uD83D\uDCC5', route: '/timeline' },
+      { id: 'insights', label: 'AI Insights', icon: '\uD83E\uDDE0', route: '/insights', badge: 'NEW' },
+      { id: 'trends', label: 'Health Trends', icon: '\uD83D\uDCC8', route: '/longitudinal' },
+    ],
+  },
+  {
+    id: 'data',
+    label: 'Health Data',
+    icon: '\u25CE',
+    items: [
+      { id: 'health-data', label: 'My Health Data', icon: '\uD83E\uDDEC', route: '/my-health-data' },
+      { id: 'samsung', label: 'Samsung Health', icon: '\u231A', route: '/samsung-health' },
+      { id: 'glucose', label: 'Glucose / CGM', icon: '\uD83E\uDE78', route: '/glucose' },
+      { id: 'records', label: 'Medical Records', icon: '\uD83D\uDD2C', route: '/records' },
+      { id: 'diary', label: 'Lifestyle Diary', icon: '\uD83D\uDCDD', route: '/diary' },
+      { id: 'body', label: 'Body Composition', icon: '\uD83D\uDCCF', route: '/body-composition' },
+      { id: 'screening', label: 'Screening Tests', icon: '\uD83D\uDD0D', route: '/screening' },
+    ],
+  },
+  {
+    id: 'ai',
+    label: 'AI Analysis',
+    icon: '\u25C8',
+    items: [
+      { id: 'chat', label: 'Chat with Doctor', icon: '\uD83D\uDCAC', route: '/chat' },
+      { id: 'diagnosis', label: 'Diagnosis', icon: '\uD83E\uDE7A', route: '/diagnosis' },
+      { id: 'research', label: 'Research Radar', icon: '\uD83D\uDCDA', route: '/research' },
+    ],
+  },
+  {
+    id: 'care',
+    label: 'Daily Care',
+    icon: '\u25C7',
+    items: [
+      { id: 'meds', label: 'Medications', icon: '\uD83D\uDC8A', route: '/medications' },
+      { id: 'womens-health', label: "Women's Health", icon: '\uD83C\uDF38', route: '/womens-health', visibleWhen: 'cycle_tracking_enabled' },
+      { id: 'routine', label: 'My Routine', icon: '\uD83D\uDD04', route: '/my-routine' },
+      { id: 'checklist', label: 'Daily Checklist', icon: '\u2705', route: '/checklist' },
+      { id: 'treatment', label: 'Treatment', icon: '\uD83C\uDFE5', route: '/treatment' },
+    ],
+  },
+  {
+    id: 'more',
+    label: 'More',
+    icon: '\u25C6',
+    items: [
+      { id: 'achievements', label: 'Achievements', icon: '\uD83C\uDFC6', route: '/achievements' },
+      { id: 'export', label: 'Export Report', icon: '\uD83D\uDCE4', route: '/export' },
+      { id: 'medicine-db', label: 'Medicine Database', icon: '\uD83D\uDC89', route: '/medicine-database' },
+      { id: 'family', label: 'Family Profiles', icon: '\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67', route: '/profiles' },
+      { id: 'profile', label: 'Health Profile', icon: '\uD83D\uDC64', route: '/profile' },
+    ],
+  },
+];
 
 @Component({
   selector: 'app-sidebar',
@@ -23,207 +109,364 @@ interface NavItem {
 
     <!-- Sidebar -->
     <aside
-      [class]="mobileOpen()
-        ? 'fixed inset-y-0 left-0 z-50 w-[260px] bg-white border-r border-gray-100 flex flex-col transition-transform duration-300 translate-x-0 lg:translate-x-0 lg:static lg:z-auto shadow-xl lg:shadow-none'
-        : 'fixed inset-y-0 left-0 z-50 w-[260px] bg-white border-r border-gray-100 flex flex-col transition-transform duration-300 -translate-x-full lg:translate-x-0 lg:static lg:z-auto'"
+      class="sidebar-shell"
+      [class.sidebar-open]="mobileOpen()"
+      [class.sidebar-closed]="!mobileOpen()"
     >
       <!-- Logo Area -->
-      <div class="h-[60px] flex items-center gap-3 px-5 border-b border-gray-100">
-        <div class="w-8 h-8 bg-gradient-to-br from-primary-600 to-primary-700 rounded-lg flex items-center justify-center shadow-sm">
-          <svg class="w-[18px] h-[18px] text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
-          </svg>
+      <div class="sidebar-logo">
+        <div class="sidebar-logo-icon">
+          <span style="font-size: 14px; line-height: 1;">&#9829;</span>
         </div>
         <div class="flex flex-col">
-          <span class="text-[15px] font-bold text-gray-900 leading-tight">HealthGuard</span>
-          <span class="text-[10px] text-gray-400 font-medium">Personal Health Intelligence</span>
+          <span class="text-[15px] font-bold" style="color: var(--hg-text-primary);">HealthGuard</span>
+          <span class="text-[10px] font-medium" style="color: var(--hg-text-tertiary); letter-spacing: 0.06em;">Personal Health Intelligence</span>
         </div>
       </div>
 
-      <!-- Main Navigation -->
-      <nav class="flex-1 py-3 px-3 overflow-y-auto">
-        <div class="space-y-0.5">
-          @for (item of mainNavItems; track item.route) {
-            <a
-              [routerLink]="item.route"
-              routerLinkActive="active-nav"
-              [routerLinkActiveOptions]="{ exact: item.route === '/dashboard' }"
-              class="nav-item"
-              (click)="closeMobile.emit()"
-            >
-              <span class="nav-icon" [innerHTML]="item.icon"></span>
-              <span class="nav-label">{{ item.label }}</span>
-            </a>
-          }
-        </div>
-      </nav>
-
-      <!-- Bottom Utility Section -->
-      <div class="border-t border-gray-100 py-2 px-3">
-        @for (item of utilityNavItems; track item.route) {
-          <a
-            [routerLink]="item.route"
-            routerLinkActive="active-nav"
-            class="nav-item"
-            (click)="closeMobile.emit()"
+      <!-- Profile Switcher -->
+      @if (profileService.activeProfile(); as ap) {
+        <div class="sidebar-profile" (click)="closeMobile.emit()">
+          <div
+            class="w-7 h-7 rounded-full flex items-center justify-center text-[14px] shrink-0"
+            [style.background]="ap.color + '20'"
           >
-            <span class="nav-icon" [innerHTML]="item.icon"></span>
-            <span class="nav-label">{{ item.label }}</span>
-          </a>
+            {{ ap.avatar_emoji }}
+          </div>
+          <div class="min-w-0 flex-1">
+            <div class="text-[12px] font-semibold truncate" style="color: #334155;">{{ ap.name }}</div>
+            <div class="text-[10px]" style="color: var(--hg-text-tertiary);">{{ getRelationshipLabel(ap.relationship) }}</div>
+          </div>
+          <span class="text-[10px]" style="color: var(--hg-text-tertiary);">\u25BE</span>
+        </div>
+      }
+
+      <!-- Nav Groups -->
+      <div class="sidebar-nav">
+        @for (group of navGroups(); track group.id) {
+          <div class="sidebar-group">
+            <!-- Group Header -->
+            <button
+              class="sidebar-group-header"
+              [class.sidebar-group-active]="isGroupExpanded(group.id)"
+              (click)="toggleGroup(group.id)"
+            >
+              <span class="sidebar-group-header-left">
+                <span class="sidebar-group-icon">{{ group.icon }}</span>
+                {{ group.label }}
+              </span>
+              <span
+                class="sidebar-group-arrow"
+                [class.sidebar-group-arrow-open]="isGroupExpanded(group.id)"
+              >\u25BE</span>
+            </button>
+
+            <!-- Group Items -->
+            @if (isGroupExpanded(group.id)) {
+              <div class="sidebar-group-items">
+                @for (item of group.items; track item.id) {
+                  <a
+                    [routerLink]="item.route"
+                    routerLinkActive="sidebar-item-active"
+                    [routerLinkActiveOptions]="{ exact: item.route === '/dashboard' }"
+                    class="sidebar-item"
+                    (click)="closeMobile.emit()"
+                  >
+                    <span class="sidebar-item-icon">{{ item.icon }}</span>
+                    <span class="sidebar-item-label">{{ item.label }}</span>
+                    @if (item.badge) {
+                      <span class="sidebar-badge">{{ item.badge }}</span>
+                    }
+                  </a>
+                }
+              </div>
+            }
+          </div>
         }
       </div>
 
-      <!-- Version Footer -->
-      <div class="px-5 py-3 border-t border-gray-50">
-        <p class="text-[10px] text-gray-300 font-medium">HealthGuard v0.2.0</p>
+      <!-- Settings (pinned bottom) -->
+      <div class="sidebar-bottom">
+        <a
+          routerLink="/settings"
+          routerLinkActive="sidebar-item-active"
+          class="sidebar-item"
+          (click)="closeMobile.emit()"
+        >
+          <span class="sidebar-item-icon">\u2699\uFE0F</span>
+          <span class="sidebar-item-label">Settings</span>
+        </a>
+      </div>
+
+      <!-- Version -->
+      <div class="sidebar-version">
+        HealthGuard v0.3.0
       </div>
     </aside>
   `,
   styles: [`
-    .nav-item {
+    /* ============================
+       Sidebar Shell
+       ============================ */
+    .sidebar-shell {
+      width: var(--hg-sidebar-width);
+      background: var(--hg-bg-secondary);
+      border-right: 1px solid var(--hg-border-light);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    /* Mobile positioning */
+    @media (max-width: 1023px) {
+      .sidebar-shell {
+        position: fixed;
+        inset: 0;
+        right: auto;
+        z-index: 50;
+        width: 260px;
+        transition: transform 0.3s ease;
+        box-shadow: 4px 0 24px rgba(0,0,0,0.08);
+      }
+      .sidebar-shell.sidebar-closed {
+        transform: translateX(-100%);
+      }
+      .sidebar-shell.sidebar-open {
+        transform: translateX(0);
+      }
+    }
+
+    @media (min-width: 1024px) {
+      .sidebar-shell {
+        position: static;
+      }
+    }
+
+    /* ============================
+       Logo
+       ============================ */
+    .sidebar-logo {
+      padding: 18px 16px;
+      border-bottom: 1px solid var(--hg-border-subtle);
       display: flex;
       align-items: center;
       gap: 10px;
-      padding: 8px 12px;
-      border-radius: 8px;
-      font-size: 13px;
-      font-weight: 500;
-      color: #6b7280;
-      transition: all 0.15s ease;
-      cursor: pointer;
-      text-decoration: none;
-      position: relative;
-      border-left: 3px solid transparent;
-      margin-left: -3px;
+      flex-shrink: 0;
     }
-    .nav-item:hover {
-      background-color: #f9fafb;
-      color: #374151;
-    }
-    .nav-item.active-nav {
-      background-color: #eff6ff;
-      color: #1d4ed8;
-      font-weight: 600;
-      border-left-color: #2563eb;
-    }
-    .nav-item.active-nav .nav-icon {
-      color: #2563eb;
-    }
-    .nav-icon {
-      width: 20px;
-      height: 20px;
+    .sidebar-logo-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #22c55e, #16a34a);
       display: flex;
       align-items: center;
       justify-content: center;
+      color: white;
       flex-shrink: 0;
-      color: #9ca3af;
     }
-    .nav-item:hover .nav-icon {
-      color: #6b7280;
+
+    /* ============================
+       Profile
+       ============================ */
+    .sidebar-profile {
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--hg-border-subtle);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      flex-shrink: 0;
     }
-    .nav-label {
+    .sidebar-profile:hover {
+      background: var(--hg-bg-primary);
+    }
+
+    /* ============================
+       Nav Groups
+       ============================ */
+    .sidebar-nav {
+      flex: 1;
+      overflow-y: auto;
+      padding: 6px 8px;
+    }
+    .sidebar-group {
+      margin-bottom: 2px;
+    }
+    .sidebar-group-header {
+      width: 100%;
+      padding: 7px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      border-radius: 8px;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--hg-text-tertiary);
+      background: transparent;
+      border: none;
+      transition: all 0.15s;
+    }
+    .sidebar-group-header:hover {
+      color: var(--hg-text-secondary);
+    }
+    .sidebar-group-header.sidebar-group-active {
+      color: var(--hg-brand);
+    }
+    .sidebar-group-header-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .sidebar-group-icon {
+      font-size: 9px;
+      opacity: 0.7;
+    }
+    .sidebar-group-arrow {
+      font-size: 9px;
+      transition: transform 0.2s;
+      transform: rotate(-90deg);
+    }
+    .sidebar-group-arrow-open {
+      transform: rotate(0deg);
+    }
+    .sidebar-group-items {
+      padding-bottom: 2px;
+    }
+
+    /* ============================
+       Nav Items
+       ============================ */
+    .sidebar-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 8px 7px 28px;
+      border-radius: 8px;
+      font-size: 13px;
+      color: #64748b;
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.1s;
+      font-weight: 400;
+    }
+    .sidebar-item:hover {
+      background: var(--hg-bg-primary);
+      color: var(--hg-text-primary);
+    }
+    .sidebar-item-active {
+      background: var(--hg-brand-bg) !important;
+      color: var(--hg-text-primary) !important;
+      font-weight: 600 !important;
+    }
+    .sidebar-item-icon {
+      font-size: 14px;
+      width: 20px;
+      text-align: center;
+      flex-shrink: 0;
+    }
+    .sidebar-item-label {
       flex: 1;
       white-space: nowrap;
     }
+    .sidebar-badge {
+      font-size: 9px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: var(--hg-brand-light);
+      color: var(--hg-brand);
+      font-weight: 700;
+    }
+
+    /* ============================
+       Bottom / Version
+       ============================ */
+    .sidebar-bottom {
+      padding: 8px;
+      border-top: 1px solid var(--hg-border-subtle);
+      flex-shrink: 0;
+    }
+    .sidebar-bottom .sidebar-item {
+      padding-left: 8px;
+    }
+    .sidebar-version {
+      padding: 8px 16px 12px;
+      font-size: 10px;
+      color: var(--hg-text-muted);
+      flex-shrink: 0;
+    }
   `],
 })
-export class SidebarComponent {
+export class SidebarComponent implements OnInit {
   mobileOpen = input(false);
   closeMobile = output();
 
-  mainNavItems: NavItem[] = [
-    {
-      label: 'Chat with Doctor',
-      route: '/chat',
-      icon: `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>`,
-    },
-    {
-      label: 'Dashboard',
-      route: '/dashboard',
-      icon: `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>`,
-    },
-    {
-      label: 'Health Profile',
-      route: '/profile',
-      icon: `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>`,
-    },
-    {
-      label: 'Health Timeline',
-      route: '/timeline',
-      icon: `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`,
-    },
-    {
-      label: 'Medical Records',
-      route: '/records',
-      icon: `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>`,
-    },
-    {
-      label: 'Medications',
-      route: '/medications',
-      icon: `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 12c0-1.232-.046-2.453-.138-3.662a4.006 4.006 0 00-3.7-3.7 48.678 48.678 0 00-7.324 0 4.006 4.006 0 00-3.7 3.7c-.017.22-.032.441-.046.662M19.5 12l3-3m-3 3l-3-3m-12 3c0 1.232.046 2.453.138 3.662a4.006 4.006 0 003.7 3.7 48.656 48.656 0 007.324 0 4.006 4.006 0 003.7-3.7c.017-.22.032-.441.046-.662M4.5 12l3 3m-3-3l-3 3"/></svg>`,
-    },
-    {
-      label: 'Body Composition',
-      route: '/body-composition',
-      icon: `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3"/></svg>`,
-    },
-    {
-      label: 'Wearable Data',
-      route: '/wearable-data',
-      icon: `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M12 2a1.5 1.5 0 011 .5l1 1M12 2a1.5 1.5 0 00-1 .5l-1 1"/></svg>`,
-    },
-    {
-      label: 'Lifestyle Diary',
-      route: '/diary',
-      icon: `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>`,
-    },
-    {
-      label: 'Daily Checklist',
-      route: '/checklist',
-      icon: `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>`,
-    },
-    {
-      label: 'Health Trends',
-      route: '/longitudinal',
-      icon: `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M3 17l4-4 4 4 4-8 4 4"/><line x1="3" y1="20" x2="21" y2="20" stroke-width="1.5"/></svg>`,
-    },
-    {
-      label: 'Export Report',
-      route: '/export',
-      icon: `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>`,
-    },
-    {
-      label: 'Screening Tests',
-      route: '/screening',
-      icon: `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>`,
-    },
-    {
-      label: 'Diagnosis',
-      route: '/diagnosis',
-      icon: `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>`,
-    },
-    {
-      label: 'Treatment',
-      route: '/treatment',
-      icon: `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/></svg>`,
-    },
-    {
-      label: 'Research Radar',
-      route: '/research',
-      icon: `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>`,
-    },
-    {
-      label: 'Medicine Database',
-      route: '/medicine-database',
-      icon: `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"/></svg>`,
-    },
-  ];
+  profileService = inject(HealthProfileService);
+  private featureModules = inject(FeatureModulesService);
+  private router = inject(Router);
 
-  utilityNavItems: NavItem[] = [
-    {
-      label: 'Settings',
-      route: '/settings',
-      icon: `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.066 2.573c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.573 1.066c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.066-2.573c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><circle cx="12" cy="12" r="3"/></svg>`,
-    },
-  ];
+  /** Dynamically filter nav items based on feature module states */
+  navGroups = computed(() => {
+    const modules = this.featureModules.modules();
+    return NAV_GROUPS.map(group => {
+      const filteredItems = group.items.filter(item => {
+        // Check feature module toggle via route mapping
+        const moduleKey = ROUTE_TO_MODULE[item.route];
+        if (moduleKey) {
+          return modules[moduleKey] ?? true;
+        }
+        return true;
+      });
+      return { ...group, items: filteredItems };
+    }).filter(group => group.items.length > 0); // hide empty groups
+  });
+
+  expandedGroups = signal<Set<string>>(new Set(['overview']));
+
+  ngOnInit(): void {
+    // Auto-expand group containing current route
+    this.expandGroupForRoute(this.router.url);
+    this.router.events.pipe(
+      filter(event => event instanceof NavigationEnd)
+    ).subscribe((event: NavigationEnd) => {
+      this.expandGroupForRoute(event.urlAfterRedirects || event.url);
+    });
+  }
+
+  getRelationshipLabel(rel: string): string {
+    return RELATIONSHIP_LABELS[rel as ProfileRelationship] || rel;
+  }
+
+  isGroupExpanded(groupId: string): boolean {
+    return this.expandedGroups().has(groupId);
+  }
+
+  toggleGroup(groupId: string): void {
+    this.expandedGroups.update(set => {
+      const next = new Set(set);
+      if (next.has(groupId)) {
+        next.delete(groupId);
+      } else {
+        next.add(groupId);
+      }
+      return next;
+    });
+  }
+
+  private expandGroupForRoute(url: string): void {
+    for (const group of this.navGroups()) {
+      if (group.items.some(item => url.startsWith(item.route))) {
+        this.expandedGroups.update(set => {
+          const next = new Set(set);
+          next.add(group.id);
+          return next;
+        });
+        break;
+      }
+    }
+  }
 }

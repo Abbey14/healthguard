@@ -15,6 +15,7 @@ const corsHeaders = {
 interface STTRequestBody {
   audio: string; // base64-encoded audio
   mimeType?: string; // e.g., "audio/webm"
+  language?: string; // e.g., "hi", "en", "multi" — defaults to multi for Hindi/English/Hinglish
 }
 
 Deno.serve(async (req: Request) => {
@@ -33,7 +34,7 @@ Deno.serve(async (req: Request) => {
     }
 
     const body: STTRequestBody = await req.json();
-    const { audio, mimeType = "audio/webm" } = body;
+    const { audio, mimeType = "audio/webm", language } = body;
 
     if (!audio) {
       return new Response(
@@ -54,12 +55,17 @@ Deno.serve(async (req: Request) => {
     console.log(`[speech-to-text] Decoded audio: ${bytes.length} bytes`);
 
     // Call Deepgram pre-recorded API
+    // Use "multi" for automatic language detection (supports Hindi, English, Hinglish)
+    const lang = language || "multi";
     const deepgramUrl = new URL("https://api.deepgram.com/v1/listen");
     deepgramUrl.searchParams.set("model", "nova-2");
-    deepgramUrl.searchParams.set("language", "en-IN");
+    deepgramUrl.searchParams.set("language", lang);
     deepgramUrl.searchParams.set("smart_format", "true");
     deepgramUrl.searchParams.set("punctuate", "true");
     deepgramUrl.searchParams.set("diarize", "false");
+    if (lang === "multi") {
+      deepgramUrl.searchParams.set("detect_language", "true");
+    }
 
     const dgResponse = await fetch(deepgramUrl.toString(), {
       method: "POST",
@@ -84,14 +90,17 @@ Deno.serve(async (req: Request) => {
     const dgData = await dgResponse.json();
     const transcript = dgData?.results?.channels?.[0]?.alternatives?.[0]?.transcript ?? "";
     const confidence = dgData?.results?.channels?.[0]?.alternatives?.[0]?.confidence ?? 0;
+    const detectedLang = dgData?.results?.channels?.[0]?.detected_language
+      ?? dgData?.results?.channels?.[0]?.alternatives?.[0]?.languages?.[0]
+      ?? lang;
 
-    console.log(`[speech-to-text] Transcript: "${transcript.substring(0, 100)}..." (confidence: ${confidence})`);
+    console.log(`[speech-to-text] Transcript: "${transcript.substring(0, 100)}..." (confidence: ${confidence}, lang: ${detectedLang})`);
 
     return new Response(
       JSON.stringify({
         transcript,
         confidence,
-        language: "en-IN",
+        language: detectedLang,
       }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 200 },
     );

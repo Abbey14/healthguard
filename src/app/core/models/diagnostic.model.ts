@@ -481,18 +481,36 @@ export interface SpecialistConsensusCard {
 
 export const MODEL_LABELS: Record<string, string> = {
   'anthropic/claude-opus-4.6': 'Claude Opus 4.6',
-  'anthropic/claude-opus-4.5': 'Claude Opus',
+  'anthropic/claude-sonnet-4.5': 'Claude Sonnet 4.5',
+  'anthropic/claude-haiku-4.5': 'Claude Haiku 4.5',
+  'anthropic/claude-opus-4.5': 'Claude Opus 4.5',
   'anthropic/claude-opus-4': 'Claude Opus',
+  'anthropic/claude-sonnet-4': 'Claude Sonnet 4',
   'openai/gpt-5.2': 'GPT-5.2',
+  'openai/o3': 'OpenAI o3',
+  'openai/o4-mini': 'OpenAI o4-mini',
   'google/gemini-3-pro-preview': 'Gemini 3 Pro',
+  'google/gemini-3-flash-preview': 'Gemini 3 Flash',
+  'google/gemini-2.5-flash': 'Gemini 2.5 Flash',
+  'z-ai/glm-5': 'GLM-5',
+  'z-ai/glm-4.5v': 'GLM-4.5V',
 };
 
 export const MODEL_SHORT_LABELS: Record<string, string> = {
   'anthropic/claude-opus-4.6': 'C',
+  'anthropic/claude-sonnet-4.5': 'C',
+  'anthropic/claude-haiku-4.5': 'C',
   'anthropic/claude-opus-4.5': 'C',
   'anthropic/claude-opus-4': 'C',
+  'anthropic/claude-sonnet-4': 'C',
   'openai/gpt-5.2': 'G',
+  'openai/o3': 'G',
+  'openai/o4-mini': 'G',
   'google/gemini-3-pro-preview': 'O',
+  'google/gemini-3-flash-preview': 'O',
+  'google/gemini-2.5-flash': 'O',
+  'z-ai/glm-5': 'Z',
+  'z-ai/glm-4.5v': 'Z',
 };
 
 export const CONSENSUS_COLORS: Record<ConsensusLevel, string> = {

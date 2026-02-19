@@ -17,6 +17,7 @@ const corsHeaders = {
 interface TriageRequest {
   medical_record_id: string;
   user_id: string;
+  profile_id?: string;
 }
 
 // Context awareness: acute/infectious disease patterns that should be downweighted
@@ -686,15 +687,28 @@ Deno.serve(async (req: Request) => {
 
   try {
     const body: TriageRequest = await req.json();
-    const { medical_record_id, user_id } = body;
+    const { medical_record_id, user_id, profile_id } = body;
 
-    console.log(`[diagnostic-triage] Starting triage for record ${medical_record_id}, user ${user_id}`);
+    // Resolve effective profile ID (fallback to default profile)
+    let effectiveProfileId = profile_id || '';
+    if (!effectiveProfileId && user_id) {
+      const { data: defaultProfile } = await supabaseAdmin
+        .from('health_profiles')
+        .select('id')
+        .eq('auth_user_id', user_id)
+        .eq('is_default', true)
+        .maybeSingle();
+      effectiveProfileId = defaultProfile?.id || '';
+    }
+
+    console.log(`[diagnostic-triage] Starting triage for record ${medical_record_id}, user ${user_id}, profile ${effectiveProfileId}`);
 
     // Step 0: Create or update the diagnostic report record
     const { data: existingReport } = await supabaseAdmin
       .from('diagnostic_reports')
       .select('id')
       .eq('medical_record_id', medical_record_id)
+      .eq('profile_id', effectiveProfileId)
       .maybeSingle();
 
     let reportId: string;
@@ -709,6 +723,7 @@ Deno.serve(async (req: Request) => {
         .from('diagnostic_reports')
         .insert({
           user_id,
+          profile_id: effectiveProfileId,
           medical_record_id,
           status: 'processing',
         })
@@ -729,7 +744,8 @@ Deno.serve(async (req: Request) => {
       .from('medical_record_results')
       .select('id, test_name_standardized, value, value_text, unit, status_flag, reference_range_low, reference_range_high, situation_tag')
       .eq('medical_record_id', medical_record_id)
-      .eq('user_id', user_id);
+      .eq('user_id', user_id)
+      .eq('profile_id', effectiveProfileId);
 
     if (resultsError) {
       throw new Error(`Failed to load test results: ${resultsError.message}`);
@@ -800,7 +816,8 @@ Deno.serve(async (req: Request) => {
       supabaseAdmin.from('reversibility_staging').select('*'),
       supabaseAdmin.from('medications_tracker')
         .select('*, medicines(*)')
-        .eq('user_id', user_id),
+        .eq('user_id', user_id)
+        .eq('profile_id', effectiveProfileId),
     ]);
 
     const signatures = signaturesResult.data ?? [];

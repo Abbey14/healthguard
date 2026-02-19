@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { MedicinesDatabaseService } from '../../core/services/medicines-database.service';
 import { MedicationsService } from '../../core/services/medications.service';
 import { NotificationService } from '../../core/services/notification.service';
+import { todayIST } from '../../shared/utils/date.utils';
 import { SupabaseService } from '../../core/services/supabase.service';
 import { Medicine, SaltComposition, DrugInteraction, formatComposition } from '../../core/models/medicine.model';
 import {
@@ -1569,7 +1570,7 @@ export class MedicineDatabaseComponent implements OnInit {
     dosage: '',
     frequency: '',
     timing_instructions: '',
-    start_date: new Date().toISOString().split('T')[0],
+    start_date: todayIST(),
     reason_purpose: '',
     prescribed_by_doctor: false,
   });
@@ -1627,8 +1628,8 @@ export class MedicineDatabaseComponent implements OnInit {
           if (newResults.length > 0) {
             this.allMedicines.update(prev => [...prev, ...newResults]);
           }
-        } catch {
-          // Silent fail for server search
+        } catch (err) {
+          console.warn('[MedicineDB] Server search failed, using local data:', err);
         }
       }, 300);
     }
@@ -2006,7 +2007,7 @@ export class MedicineDatabaseComponent implements OnInit {
       dosage: '',
       frequency: '',
       timing_instructions: '',
-      start_date: new Date().toISOString().split('T')[0],
+      start_date: todayIST(),
       reason_purpose: med.common_usage || '',
       prescribed_by_doctor: !med.is_otc,
     });
@@ -2028,16 +2029,34 @@ export class MedicineDatabaseComponent implements OnInit {
         ? (this.customDosage().trim() || null)
         : (form['dosage'] || null);
 
+      // Sanitize medication_type and category to match DB CHECK constraints
+      const validMedTypes: string[] = ['medication', 'supplement', 'vitamin', 'herbal', 'otc'];
+      const validCategories: string[] = [
+        'pain_relief', 'antibiotic', 'antidiabetic', 'antihypertensive',
+        'thyroid', 'cholesterol', 'vitamin', 'mineral', 'probiotic',
+        'antacid', 'antiallergic', 'antidepressant', 'anxiolytic',
+        'cardiac', 'respiratory', 'gastrointestinal', 'dermatological',
+        'hormonal', 'immunosuppressant', 'anticoagulant',
+        'liver_support', 'joint_support', 'heart_health', 'immunity',
+        'digestive', 'protein', 'herbal', 'other',
+      ];
+
+      const rawMedType = (form['medication_type'] || 'medication').toLowerCase();
+      const sanitizedMedType = validMedTypes.includes(rawMedType) ? rawMedType : 'medication';
+
+      const rawCategory = (form['category'] || 'other').toLowerCase();
+      const sanitizedCategory = validCategories.includes(rawCategory) ? rawCategory : 'other';
+
       await this.medicationsService.addMedication({
         medication_name: form['medication_name'],
         generic_name: form['generic_name'] || null,
         medicine_id: form['medicine_id'] || null,
-        category: (form['category'] || 'other') as MedicationCategory,
-        medication_type: (form['medication_type'] || 'medication') as MedicationType,
+        category: sanitizedCategory as MedicationCategory,
+        medication_type: sanitizedMedType as MedicationType,
         dosage: dosageValue,
         frequency: form['frequency'] || null,
         timing_instructions: form['timing_instructions'] || null,
-        start_date: form['start_date'] || new Date().toISOString().split('T')[0],
+        start_date: form['start_date'] || todayIST(),
         reason_purpose: form['reason_purpose'] || null,
         prescribed_by_doctor: form['prescribed_by_doctor'] ?? false,
         status: 'current',

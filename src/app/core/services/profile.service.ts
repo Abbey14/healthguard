@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import { SupabaseService } from './supabase.service';
+import { HealthProfileService } from './health-profile.service';
 import { UserProfile } from '../models/user-profile.model';
 import { MedicalCondition } from '../models/medical-condition.model';
 import { SurgicalHistory } from '../models/surgical-history.model';
@@ -24,7 +25,11 @@ export interface FullProfile {
   providedIn: 'root',
 })
 export class ProfileService {
-  constructor(private supabase: SupabaseService) {}
+  constructor(private supabase: SupabaseService, private healthProfileService: HealthProfileService) {}
+
+  private getProfileId(): string {
+    return this.healthProfileService.activeProfileId() || '';
+  }
 
   private async getUserId(): Promise<string> {
     const { data } = await this.supabase.getSession();
@@ -40,12 +45,16 @@ export class ProfileService {
   // ============================
 
   async loadProfile(): Promise<UserProfile | null> {
+    const profileId = this.getProfileId();
+    if (!profileId) return null;
+
     const userId = await this.getUserId();
     if (!userId) return null;
     const { data, error } = await this.supabase
       .from('user_profiles')
       .select('*')
       .eq('user_id', userId)
+      .eq('profile_id', profileId)
       .maybeSingle();
     if (error) {
       console.error('[ProfileService] loadProfile error:', error.message, error.code, error.details);
@@ -55,12 +64,15 @@ export class ProfileService {
   }
 
   async saveProfile(profile: Partial<UserProfile>): Promise<UserProfile | null> {
+    const profileId = this.getProfileId();
+    if (!profileId) return null;
+
     const userId = await this.getUserId();
     if (!userId) return null;
 
     // Remove id, timestamps, and generated columns
     const { id: _id, created_at: _ca, updated_at: _ua, bmi: _bmi, ...cleanProfile } = profile as any;
-    const payload = { ...cleanProfile, user_id: userId };
+    const payload = { ...cleanProfile, user_id: userId, profile_id: profileId };
 
     // Don't send empty strings for NOT NULL fields — convert to undefined so they're omitted
     if (payload.full_name === '') delete payload.full_name;
@@ -73,6 +85,7 @@ export class ProfileService {
       .from('user_profiles')
       .select('id')
       .eq('user_id', userId)
+      .eq('profile_id', profileId)
       .maybeSingle();
 
     if (existing) {
@@ -83,6 +96,7 @@ export class ProfileService {
         .from('user_profiles')
         .update(updatePayload)
         .eq('user_id', userId)
+        .eq('profile_id', profileId)
         .select()
         .single();
       if (error) {
@@ -92,13 +106,8 @@ export class ProfileService {
       return data;
     }
 
-    // No row exists — need required fields for INSERT
-    const hasRequiredFields = payload.full_name && payload.date_of_birth && payload.sex;
-    if (!hasRequiredFields) {
-      console.warn('[ProfileService] Skipping save — required fields (full_name, date_of_birth, sex) are missing for new profile');
-      return null;
-    }
-
+    // No row exists — INSERT a new one. All fields are nullable in the DB,
+    // so we can create a partial profile (e.g. for family members still filling in info).
     const { data, error } = await this.supabase
       .from('user_profiles')
       .insert(payload)
@@ -112,6 +121,9 @@ export class ProfileService {
   }
 
   async updateWizardStep(step: number): Promise<void> {
+    const profileId = this.getProfileId();
+    if (!profileId) return;
+
     const userId = await this.getUserId();
     if (!userId) return;
     // Use update (not upsert) to avoid NOT NULL constraint violations
@@ -120,7 +132,8 @@ export class ProfileService {
     const { error } = await this.supabase
       .from('user_profiles')
       .update({ wizard_current_step: step })
-      .eq('user_id', userId);
+      .eq('user_id', userId)
+      .eq('profile_id', profileId);
     if (error) {
       console.error('[ProfileService] updateWizardStep error:', error.message, error.code, error.details);
       throw error;
@@ -132,12 +145,16 @@ export class ProfileService {
   // ============================
 
   async loadConditions(): Promise<MedicalCondition[]> {
+    const profileId = this.getProfileId();
+    if (!profileId) return [];
+
     const userId = await this.getUserId();
     if (!userId) return [];
     const { data, error } = await this.supabase
       .from('medical_conditions')
       .select('*')
       .eq('user_id', userId)
+      .eq('profile_id', profileId)
       .order('created_at');
     if (error) {
       console.error('[ProfileService] loadConditions error:', error.message, error.code, error.details);
@@ -147,13 +164,17 @@ export class ProfileService {
   }
 
   async saveConditions(conditions: Partial<MedicalCondition>[]): Promise<void> {
+    const profileId = this.getProfileId();
+    if (!profileId) return;
+
     const userId = await this.getUserId();
     if (!userId) return;
 
     const { error: delError } = await this.supabase
       .from('medical_conditions')
       .delete()
-      .eq('user_id', userId);
+      .eq('user_id', userId)
+      .eq('profile_id', profileId);
     if (delError) {
       console.error('[ProfileService] saveConditions delete error:', delError.message, delError.code);
       throw delError;
@@ -162,7 +183,7 @@ export class ProfileService {
     if (conditions.length > 0) {
       const rows = conditions.map((c) => {
         const { id: _id, created_at: _ca, user_id: _uid, ...rest } = c as any;
-        return { ...rest, user_id: userId };
+        return { ...rest, user_id: userId, profile_id: profileId };
       });
       const { error } = await this.supabase.from('medical_conditions').insert(rows);
       if (error) {
@@ -177,12 +198,16 @@ export class ProfileService {
   // ============================
 
   async loadSurgeries(): Promise<SurgicalHistory[]> {
+    const profileId = this.getProfileId();
+    if (!profileId) return [];
+
     const userId = await this.getUserId();
     if (!userId) return [];
     const { data, error } = await this.supabase
       .from('surgical_history')
       .select('*')
       .eq('user_id', userId)
+      .eq('profile_id', profileId)
       .order('created_at');
     if (error) {
       console.error('[ProfileService] loadSurgeries error:', error.message, error.code, error.details);
@@ -192,19 +217,23 @@ export class ProfileService {
   }
 
   async saveSurgeries(surgeries: Partial<SurgicalHistory>[]): Promise<void> {
+    const profileId = this.getProfileId();
+    if (!profileId) return;
+
     const userId = await this.getUserId();
     if (!userId) return;
 
     const { error: delError } = await this.supabase
       .from('surgical_history')
       .delete()
-      .eq('user_id', userId);
+      .eq('user_id', userId)
+      .eq('profile_id', profileId);
     if (delError) throw delError;
 
     if (surgeries.length > 0) {
       const rows = surgeries.map((s) => {
         const { id: _id, created_at: _ca, user_id: _uid, ...rest } = s as any;
-        return { ...rest, user_id: userId };
+        return { ...rest, user_id: userId, profile_id: profileId };
       });
       const { error } = await this.supabase.from('surgical_history').insert(rows);
       if (error) throw error;
@@ -216,12 +245,16 @@ export class ProfileService {
   // ============================
 
   async loadFamilyMembers(): Promise<FamilyHistoryEntry[]> {
+    const profileId = this.getProfileId();
+    if (!profileId) return [];
+
     const userId = await this.getUserId();
     if (!userId) return [];
     const { data, error } = await this.supabase
       .from('family_history')
       .select('*')
       .eq('user_id', userId)
+      .eq('profile_id', profileId)
       .order('created_at');
     if (error) {
       console.error('[ProfileService] loadFamilyMembers error:', error.message, error.code, error.details);
@@ -231,19 +264,23 @@ export class ProfileService {
   }
 
   async saveFamilyMembers(members: FamilyHistoryEntry[]): Promise<void> {
+    const profileId = this.getProfileId();
+    if (!profileId) return;
+
     const userId = await this.getUserId();
     if (!userId) return;
 
     const { error: delError } = await this.supabase
       .from('family_history')
       .delete()
-      .eq('user_id', userId);
+      .eq('user_id', userId)
+      .eq('profile_id', profileId);
     if (delError) throw delError;
 
     if (members.length > 0) {
       const rows = members.map((m) => {
         const { id: _id, created_at: _ca, ...rest } = m;
-        return { ...rest, user_id: userId };
+        return { ...rest, user_id: userId, profile_id: profileId };
       });
       const { error } = await this.supabase.from('family_history').insert(rows);
       if (error) throw error;
@@ -255,12 +292,16 @@ export class ProfileService {
   // ============================
 
   async loadLifestyle(): Promise<Lifestyle | null> {
+    const profileId = this.getProfileId();
+    if (!profileId) return null;
+
     const userId = await this.getUserId();
     if (!userId) return null;
     const { data, error } = await this.supabase
       .from('lifestyle_profiles')
       .select('*')
       .eq('user_id', userId)
+      .eq('profile_id', profileId)
       .maybeSingle();
     if (error) {
       console.error('[ProfileService] loadLifestyle error:', error.message, error.code, error.details);
@@ -270,14 +311,17 @@ export class ProfileService {
   }
 
   async saveLifestyle(lifestyle: Partial<Lifestyle>): Promise<void> {
+    const profileId = this.getProfileId();
+    if (!profileId) return;
+
     const userId = await this.getUserId();
     if (!userId) return;
     const { id: _id, created_at: _ca, updated_at: _ua, ...clean } = lifestyle as any;
-    const payload = { ...clean, user_id: userId };
+    const payload = { ...clean, user_id: userId, profile_id: profileId };
 
     const { error } = await this.supabase
       .from('lifestyle_profiles')
-      .upsert(payload, { onConflict: 'user_id' });
+      .upsert(payload, { onConflict: 'user_id,profile_id' });
     if (error) {
       console.error('[ProfileService] saveLifestyle error:', error.message, error.code, error.details);
       throw error;
@@ -289,12 +333,16 @@ export class ProfileService {
   // ============================
 
   async loadWomensHealth(): Promise<WomensHealth | null> {
+    const profileId = this.getProfileId();
+    if (!profileId) return null;
+
     const userId = await this.getUserId();
     if (!userId) return null;
     const { data, error } = await this.supabase
       .from('womens_health')
       .select('*')
       .eq('user_id', userId)
+      .eq('profile_id', profileId)
       .maybeSingle();
     if (error) {
       console.error('[ProfileService] loadWomensHealth error:', error.message, error.code, error.details);
@@ -304,14 +352,17 @@ export class ProfileService {
   }
 
   async saveWomensHealth(health: Partial<WomensHealth>): Promise<void> {
+    const profileId = this.getProfileId();
+    if (!profileId) return;
+
     const userId = await this.getUserId();
     if (!userId) return;
     const { id: _id, created_at: _ca, ...clean } = health as any;
-    const payload = { ...clean, user_id: userId };
+    const payload = { ...clean, user_id: userId, profile_id: profileId };
 
     const { error } = await this.supabase
       .from('womens_health')
-      .upsert(payload, { onConflict: 'user_id' });
+      .upsert(payload, { onConflict: 'profile_id' });
     if (error) {
       console.error('[ProfileService] saveWomensHealth error:', error.message, error.code, error.details);
       throw error;
@@ -323,12 +374,16 @@ export class ProfileService {
   // ============================
 
   async loadMedications(): Promise<Medication[]> {
+    const profileId = this.getProfileId();
+    if (!profileId) return [];
+
     const userId = await this.getUserId();
     if (!userId) return [];
     const { data, error } = await this.supabase
       .from('current_medications')
       .select('*')
       .eq('user_id', userId)
+      .eq('profile_id', profileId)
       .order('created_at');
     if (error) {
       console.error('[ProfileService] loadMedications error:', error.message, error.code, error.details);
@@ -338,19 +393,23 @@ export class ProfileService {
   }
 
   async saveMedications(medications: Partial<Medication>[]): Promise<void> {
+    const profileId = this.getProfileId();
+    if (!profileId) return;
+
     const userId = await this.getUserId();
     if (!userId) return;
 
     const { error: delError } = await this.supabase
       .from('current_medications')
       .delete()
-      .eq('user_id', userId);
+      .eq('user_id', userId)
+      .eq('profile_id', profileId);
     if (delError) throw delError;
 
     if (medications.length > 0) {
       const rows = medications.map((m) => {
         const { id: _id, created_at: _ca, user_id: _uid, ...rest } = m as any;
-        return { ...rest, user_id: userId };
+        return { ...rest, user_id: userId, profile_id: profileId };
       });
       const { error } = await this.supabase.from('current_medications').insert(rows);
       if (error) throw error;
@@ -362,12 +421,16 @@ export class ProfileService {
   // ============================
 
   async loadAllergies(): Promise<Allergy[]> {
+    const profileId = this.getProfileId();
+    if (!profileId) return [];
+
     const userId = await this.getUserId();
     if (!userId) return [];
     const { data, error } = await this.supabase
       .from('allergies')
       .select('*')
       .eq('user_id', userId)
+      .eq('profile_id', profileId)
       .order('created_at');
     if (error) {
       console.error('[ProfileService] loadAllergies error:', error.message, error.code, error.details);
@@ -377,19 +440,23 @@ export class ProfileService {
   }
 
   async saveAllergies(allergies: Partial<Allergy>[]): Promise<void> {
+    const profileId = this.getProfileId();
+    if (!profileId) return;
+
     const userId = await this.getUserId();
     if (!userId) return;
 
     const { error: delError } = await this.supabase
       .from('allergies')
       .delete()
-      .eq('user_id', userId);
+      .eq('user_id', userId)
+      .eq('profile_id', profileId);
     if (delError) throw delError;
 
     if (allergies.length > 0) {
       const rows = allergies.map((a) => {
         const { id: _id, created_at: _ca, user_id: _uid, ...rest } = a as any;
-        return { ...rest, user_id: userId };
+        return { ...rest, user_id: userId, profile_id: profileId };
       });
       const { error } = await this.supabase.from('allergies').insert(rows);
       if (error) throw error;

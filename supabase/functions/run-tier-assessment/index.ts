@@ -32,7 +32,7 @@ function corsError(message: string, status = 500): Response {
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const MULTI_MODEL_ENABLED = false;
-const SINGLE_MODEL = "anthropic/claude-sonnet-4";
+const SINGLE_MODEL = "anthropic/claude-sonnet-4.6";
 
 // ========== TYPES ==========
 interface TierAssessment {
@@ -76,7 +76,7 @@ Deno.serve(async (req: Request) => {
 
   try {
     const body = await req.json();
-    const { treatment_plan_id, report_id } = body;
+    const { treatment_plan_id, report_id, profile_id } = body;
 
     if (!treatment_plan_id || !report_id) {
       return corsError("Missing treatment_plan_id or report_id", 400);
@@ -85,26 +85,43 @@ Deno.serve(async (req: Request) => {
     console.log(`[run-tier-assessment] Starting for plan=${treatment_plan_id}, report=${report_id}`);
     const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 
-    // Load data in parallel
-    const [reportRes, thresholdsRes, planRes] = await Promise.all([
-      supabase
-        .from("diagnostic_reports")
-        .select("d2_cmo_summary, medical_record_id, user_id")
-        .eq("id", report_id)
-        .single(),
-      supabase.from("tier_thresholds").select("*"),
+    // Load treatment plan + tier thresholds in parallel
+    const [planRes, thresholdsRes] = await Promise.all([
       supabase
         .from("treatment_plans")
         .select("user_id")
         .eq("id", treatment_plan_id)
         .single(),
+      supabase.from("tier_thresholds").select("*"),
     ]);
 
-    const report = reportRes.data;
-    if (!report) return corsError("Diagnostic report not found", 404);
     if (!planRes.data) return corsError("Treatment plan not found", 404);
 
     const userId = planRes.data.user_id;
+
+    // Resolve effective profile for multi-profile data isolation
+    let effectiveProfileId = profile_id || '';
+    if (!effectiveProfileId && userId) {
+      const { data: defaultProfile } = await supabase
+        .from('health_profiles')
+        .select('id')
+        .eq('auth_user_id', userId)
+        .eq('is_default', true)
+        .maybeSingle();
+      effectiveProfileId = defaultProfile?.id || '';
+    }
+
+    // Load diagnostic report with profile isolation
+    const reportRes = await supabase
+      .from("diagnostic_reports")
+      .select("d2_cmo_summary, medical_record_id, user_id")
+      .eq("id", report_id)
+      .eq("profile_id", effectiveProfileId)
+      .single();
+
+    const report = reportRes.data;
+    if (!report) return corsError("Diagnostic report not found", 404);
+
     const cmo = report.d2_cmo_summary;
     if (!cmo || !cmo.primary_concerns?.length) {
       return corsError("No diagnostic findings to assess", 400);
@@ -116,12 +133,14 @@ Deno.serve(async (req: Request) => {
         .from("medications_tracker")
         .select("medication_name, dosage, frequency, medicines(generic_composition, drug_class)")
         .eq("user_id", userId)
+        .eq("profile_id", effectiveProfileId)
         .eq("is_active", true),
       supabase
         .from("medical_record_results")
         .select("test_name_standardized, test_name_extracted, value_text, value, unit, reference_range_low, reference_range_high, status_flag")
-        .eq("medical_record_id", report.medical_record_id),
-      buildFullPatientBodyContext(supabase, userId).catch(() => ""),
+        .eq("medical_record_id", report.medical_record_id)
+        .eq("profile_id", effectiveProfileId),
+      buildFullPatientBodyContext(supabase, userId, effectiveProfileId).catch(() => ""),
     ]);
 
     const medications = medsRes.data ?? [];
@@ -156,7 +175,8 @@ Deno.serve(async (req: Request) => {
         })),
         updated_at: new Date().toISOString(),
       })
-      .eq("id", treatment_plan_id);
+      .eq("id", treatment_plan_id)
+      .eq("profile_id", effectiveProfileId);
 
     // Assess each finding
     const tierAssessments: TierAssessment[] = [];
@@ -332,7 +352,8 @@ Return ONLY this JSON:
         })),
         updated_at: new Date().toISOString(),
       })
-      .eq("id", treatment_plan_id);
+      .eq("id", treatment_plan_id)
+      .eq("profile_id", effectiveProfileId);
 
     console.log(`[run-tier-assessment] Completed ${tierAssessments.length} assessments in ${elapsed}s. Distribution: ${JSON.stringify(tierDistribution)}`);
 

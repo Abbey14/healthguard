@@ -22,6 +22,7 @@ interface ProcessRequest {
   situation_tag?: string;
   situation_detail?: string;
   user_id: string;
+  profile_id?: string;
 }
 
 interface ExtractedTest {
@@ -139,7 +140,7 @@ IMPORTANT INSTRUCTIONS:
 2. For each test, provide the EXACT value as printed on the report.
 3. Determine if each value is normal, low, high, critical_low, or critical_high based on the reference ranges provided in the report.
 4. Standardize test names using medical conventions while preserving the original name.
-5. If a value is non-numeric (e.g., "Reactive", "Non-Reactive", "Positive", "Negative"), put it in value_text and set value to null.
+5. CRITICAL: The "value" field MUST be a number for ANY test result that has a numeric reading, even if it also has text. For example, "31.94" → value: 31.94, "< 6.9" → value: 6.9, "1.02" → value: 1.02. ONLY set value to null and use value_text for truly non-numeric results (e.g., "Reactive", "Non-Reactive", "Positive", "Negative", "Normal", "G1", "None seen"). If a result has BOTH a numeric component and text (e.g., "< 6.9"), set value to the number (6.9) AND value_text to the original text ("< 6.9").
 6. Extract reference ranges as separate low and high numbers when possible. Also preserve the original reference range text.
 
 METADATA EXTRACTION — extract these from the document header/letterhead:
@@ -241,18 +242,42 @@ RESPOND WITH ONLY VALID JSON in this exact format (no markdown, no code fences, 
 }
 
 /**
- * Build a lookup map from test_catalog: lowercase name/alias → catalog id
+ * Normalize a test name for fuzzy matching:
+ * - lowercase
+ * - strip hyphens, dots, extra spaces
+ * - collapse whitespace
+ * e.g., "CA-72.4" → "ca 72 4", "CA 72.4" → "ca 72 4"
  */
-function buildCatalogLookup(catalogEntries: CatalogEntry[]): Map<string, string> {
-  const lookup = new Map<string, string>();
+function normalizeForMatch(name: string): string {
+  return name
+    .toLowerCase()
+    .trim()
+    .replace(/[-–—]/g, ' ')     // hyphens → spaces
+    .replace(/\./g, ' ')         // dots → spaces (but keep numbers)
+    .replace(/[()[\]{}]/g, '')   // remove brackets
+    .replace(/\s+/g, ' ')       // collapse whitespace
+    .trim();
+}
+
+/**
+ * Build a lookup map from test_catalog: normalized name/alias → { id, standardized_name }
+ * Uses fuzzy normalization so "CA-72.4" matches "CA 72.4" etc.
+ */
+function buildCatalogLookup(catalogEntries: CatalogEntry[]): Map<string, { id: string; standardized_name: string }> {
+  const lookup = new Map<string, { id: string; standardized_name: string }>();
   for (const entry of catalogEntries) {
-    // Map standardized name
-    lookup.set(entry.standardized_name.toLowerCase(), entry.id);
-    // Map all aliases
+    const val = { id: entry.id, standardized_name: entry.standardized_name };
+
+    // Map standardized name (exact lowercase AND normalized)
+    lookup.set(entry.standardized_name.toLowerCase(), val);
+    lookup.set(normalizeForMatch(entry.standardized_name), val);
+
+    // Map all aliases (exact lowercase AND normalized)
     if (Array.isArray(entry.aliases)) {
       for (const alias of entry.aliases) {
         if (typeof alias === 'string') {
-          lookup.set(alias.toLowerCase(), entry.id);
+          lookup.set(alias.toLowerCase().trim(), val);
+          lookup.set(normalizeForMatch(alias), val);
         }
       }
     }
@@ -282,15 +307,28 @@ Deno.serve(async (req: Request) => {
 
     const body: ProcessRequest = await req.json();
     recordId = body.record_id;
-    const { storage_path, original_file_name, situation_tag, situation_detail, user_id } = body;
+    const { storage_path, original_file_name, situation_tag, situation_detail, user_id, profile_id } = body;
 
     console.log(`[process-medical-record] Processing record ${recordId}, file: ${original_file_name}`);
+
+    // Profile fallback: get default profile if not provided
+    let effectiveProfileId = profile_id;
+    if (!effectiveProfileId && user_id) {
+      const { data: defaultProfile } = await supabaseAdmin
+        .from('health_profiles')
+        .select('id')
+        .eq('auth_user_id', user_id)
+        .eq('is_default', true)
+        .maybeSingle();
+      effectiveProfileId = defaultProfile?.id || '';
+    }
 
     // 1. Update status to processing
     await supabaseAdmin
       .from("medical_records")
       .update({ processing_status: "processing" })
-      .eq("id", recordId);
+      .eq("id", recordId)
+      .eq("profile_id", effectiveProfileId);
 
     // 2. Download file from storage
     console.log(`[process-medical-record] Downloading file: ${storage_path}`);
@@ -452,8 +490,29 @@ Deno.serve(async (req: Request) => {
 
     console.log(`[process-medical-record] Extracted ${extraction.tests.length} tests, type: ${extraction.report_type}, date: ${extraction.report_date}, lab: ${extraction.lab_name}, patient: ${extraction.patient_name}`);
 
+    // 6b. POST-PROCESS: Fix AI's value vs value_text misclassification
+    // The AI sometimes puts numeric values in value_text with value=null.
+    // This ensures numeric data always goes into the value field.
+    let valueRecoveryCount = 0;
+    for (const test of extraction.tests) {
+      if (test.value == null && test.value_text) {
+        const cleaned = test.value_text.trim()
+          .replace(/^[<>≤≥]+\s*/, "")   // strip comparison operators
+          .replace(/,/g, "");            // strip commas from "1,000"
+        const parsed = parseFloat(cleaned);
+        if (!isNaN(parsed) && isFinite(parsed)) {
+          test.value = parsed;
+          // Keep value_text as-is for reference (original text)
+          valueRecoveryCount++;
+        }
+      }
+    }
+    if (valueRecoveryCount > 0) {
+      console.log(`[process-medical-record] Recovered ${valueRecoveryCount} numeric values from value_text → value`);
+    }
+
     // 7. Load test_catalog for matching
-    let catalogLookup = new Map<string, string>();
+    let catalogLookup = new Map<string, { id: string; standardized_name: string }>();
     let catalogEntries: CatalogEntry[] = [];
     try {
       const { data: catalogData, error: catalogError } = await supabaseAdmin
@@ -474,17 +533,26 @@ Deno.serve(async (req: Request) => {
     // 8. Insert extracted results into DB with catalog matching
     const unmatchedTests: string[] = [];
     const resultsToInsert = extraction.tests.map((test: ExtractedTest) => {
-      // Try to match to catalog
-      const catalogId = catalogLookup.get(test.standardized_name.toLowerCase()) ?? null;
-      if (!catalogId) {
+      // Try to match to catalog — use both exact and normalized matching
+      const exactMatch = catalogLookup.get(test.standardized_name.toLowerCase());
+      const normalizedMatch = !exactMatch ? catalogLookup.get(normalizeForMatch(test.standardized_name)) : null;
+      const match = exactMatch || normalizedMatch || null;
+
+      if (!match) {
         unmatchedTests.push(test.standardized_name);
       }
+
+      // IMPORTANT: When we have a catalog match, use the catalog's canonical
+      // standardized_name instead of the AI's raw output. This ensures
+      // consistent naming across all records (e.g., "CA 72.4" not "CA-72.4")
+      const canonicalName = match ? match.standardized_name : test.standardized_name;
 
       return {
         medical_record_id: recordId,
         user_id: user_id,
+        profile_id: effectiveProfileId,
         test_name_original: test.test_name,
-        test_name_standardized: test.standardized_name,
+        test_name_standardized: canonicalName,
         value: test.value,
         value_text: test.value_text,
         unit: test.unit,
@@ -496,7 +564,7 @@ Deno.serve(async (req: Request) => {
         situation_detail: situation_detail ?? null,
         report_date: extraction.report_date ?? null,
         user_verified: false,
-        test_catalog_id: catalogId,
+        test_catalog_id: match?.id ?? null,
       };
     });
 
@@ -525,6 +593,7 @@ Deno.serve(async (req: Request) => {
         .from("user_profiles")
         .select("sex")
         .eq("user_id", user_id)
+        .eq("profile_id", effectiveProfileId)
         .maybeSingle();
       userSex = profileData?.sex ?? null;
 
@@ -539,7 +608,8 @@ Deno.serve(async (req: Request) => {
         .from("medical_record_results")
         .select("id, value, value_text, reference_range_low, reference_range_high, test_catalog_id, test_name_standardized")
         .eq("medical_record_id", recordId)
-        .eq("user_id", user_id);
+        .eq("user_id", user_id)
+        .eq("profile_id", effectiveProfileId);
 
       // Re-link results with missing catalog IDs (fuzzy matching by name + aliases)
       if (insertedResults) {
@@ -548,22 +618,22 @@ Deno.serve(async (req: Request) => {
           const resultName = result.test_name_standardized?.toLowerCase();
           if (!resultName) continue;
 
-          // Try exact match first, then alias match
-          let matchedId: string | null = catalogLookup.get(resultName) ?? null;
-          if (!matchedId) {
+          // Try exact match first, then normalized match, then partial
+          let matched = catalogLookup.get(resultName) ?? catalogLookup.get(normalizeForMatch(resultName)) ?? null;
+          if (!matched) {
             // Try partial matching
-            for (const [key, id] of catalogLookup.entries()) {
+            for (const [key, entry] of catalogLookup.entries()) {
               if (resultName.includes(key) || key.includes(resultName)) {
-                matchedId = id;
+                matched = entry;
                 break;
               }
             }
           }
-          if (matchedId) {
+          if (matched) {
             await supabaseAdmin.from("medical_record_results")
-              .update({ test_catalog_id: matchedId })
+              .update({ test_catalog_id: matched.id, test_name_standardized: matched.standardized_name })
               .eq("id", result.id);
-            result.test_catalog_id = matchedId;
+            result.test_catalog_id = matched.id;
           }
         }
       }
@@ -751,7 +821,7 @@ Deno.serve(async (req: Request) => {
           "Content-Type": "application/json",
           "Authorization": `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
         },
-        body: JSON.stringify({ record_id: recordId, user_id: user_id }),
+        body: JSON.stringify({ record_id: recordId, user_id: user_id, profile_id: effectiveProfileId }),
       }).then(async (resp) => {
         if (resp.ok) {
           const result = await resp.json();
@@ -771,7 +841,7 @@ Deno.serve(async (req: Request) => {
               "Content-Type": "application/json",
               "Authorization": `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
             },
-            body: JSON.stringify({ user_id: user_id, record_id: recordId }),
+            body: JSON.stringify({ user_id: user_id, record_id: recordId, profile_id: effectiveProfileId }),
           });
           if (auditResp.ok) {
             const auditResult = await auditResp.json();
@@ -800,7 +870,7 @@ Deno.serve(async (req: Request) => {
           "Content-Type": "application/json",
           "Authorization": `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
         },
-        body: JSON.stringify({ medical_record_id: recordId, user_id: user_id }),
+        body: JSON.stringify({ medical_record_id: recordId, user_id: user_id, profile_id: effectiveProfileId }),
       }).then(async (resp) => {
         if (resp.ok) {
           const result = await resp.json();
@@ -839,7 +909,8 @@ Deno.serve(async (req: Request) => {
     await supabaseAdmin
       .from("medical_records")
       .update(updateData)
-      .eq("id", recordId);
+      .eq("id", recordId)
+      .eq("profile_id", effectiveProfileId);
 
     console.log(`[process-medical-record] SUCCESS — ${extraction.tests.length} results saved for record ${recordId}, ${unmatchedTests.length} unmatched`);
 
@@ -866,7 +937,8 @@ Deno.serve(async (req: Request) => {
             processing_status: "failed",
             error_message: errorMessage,
           })
-          .eq("id", recordId);
+          .eq("id", recordId)
+          .eq("profile_id", effectiveProfileId);
       } catch (updateErr) {
         console.error("[process-medical-record] Failed to update error status:", updateErr);
       }

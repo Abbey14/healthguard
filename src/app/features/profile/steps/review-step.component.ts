@@ -157,32 +157,26 @@ import { FAMILY_RELATION_LABELS } from '../../../core/models/family-history.mode
             </div>
           }
 
-          <!-- Medications -->
-          <div class="border border-gray-200 rounded-lg p-4">
-            <div class="flex items-center justify-between mb-3">
-              <h3 class="text-sm font-semibold text-gray-800">Medicines & Supplements</h3>
-              <button (click)="editStep.emit(7)" class="text-xs text-primary-600 hover:text-primary-800 font-medium">Edit</button>
-            </div>
-            @if (data()!.medications.length > 0) {
-              <div class="space-y-1.5">
-                @for (m of data()!.medications; track m.id) {
-                  <div class="text-sm">
-                    <span class="font-medium">{{ m.medicine_name }}</span>
-                    @if (m.dosage) { <span class="text-gray-500"> — {{ m.dosage }}</span> }
-                    @if (m.frequency) { <span class="text-gray-400"> ({{ m.frequency }})</span> }
-                  </div>
-                }
+          <!-- Medications (info note) -->
+          <div class="border border-blue-200 bg-blue-50 rounded-lg p-4">
+            <div class="flex items-start gap-3">
+              <span class="text-lg shrink-0">&#x1F48A;</span>
+              <div>
+                <h3 class="text-sm font-semibold text-gray-800">Medicines & Supplements</h3>
+                <p class="text-sm text-gray-600 mt-1">
+                  Manage your current medicines and supplements from the dedicated
+                  <a href="/medications" class="font-semibold text-primary-600 hover:text-primary-800 underline">Medications & Supplements</a>
+                  module, which includes interaction checking, reminders, and detailed tracking.
+                </p>
               </div>
-            } @else {
-              <p class="text-sm text-gray-400">No medicines or supplements recorded</p>
-            }
+            </div>
           </div>
 
           <!-- Allergies -->
           <div class="border border-gray-200 rounded-lg p-4">
             <div class="flex items-center justify-between mb-3">
               <h3 class="text-sm font-semibold text-gray-800">Allergies</h3>
-              <button (click)="editStep.emit(8)" class="text-xs text-primary-600 hover:text-primary-800 font-medium">Edit</button>
+              <button (click)="editStep.emit(7)" class="text-xs text-primary-600 hover:text-primary-800 font-medium">Edit</button>
             </div>
             @if (data()!.allergies.length > 0) {
               <div class="flex flex-wrap gap-2">

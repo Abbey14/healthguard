@@ -137,6 +137,7 @@ export interface ProcessRecordRequest {
   situation_tag?: string;
   situation_detail?: string;
   user_id: string;
+  profile_id: string;
 }
 
 export interface ProcessRecordResponse {

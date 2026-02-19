@@ -1,5 +1,7 @@
-import { Injectable } from '@angular/core';
+import { Injectable, Injector } from '@angular/core';
 import { SupabaseService } from './supabase.service';
+import { HealthProfileService } from './health-profile.service';
+import { todayIST } from '../../shared/utils/date.utils';
 
 // ============================
 // Types
@@ -112,11 +114,19 @@ export interface DailySummary {
 @Injectable({ providedIn: 'root' })
 export class DiaryService {
 
-  constructor(private supabase: SupabaseService) {}
+  constructor(
+    private supabase: SupabaseService,
+    private healthProfileService: HealthProfileService,
+    private injector: Injector,
+  ) {}
 
   private async getUserId(): Promise<string> {
     const { data } = await this.supabase.getSession();
     return data.session?.user?.id ?? '';
+  }
+
+  private getProfileId(): string {
+    return this.healthProfileService.activeProfileId() || '';
   }
 
   // ============================
@@ -128,14 +138,19 @@ export class DiaryService {
     source: 'text' | 'voice' | 'quick_tap' = 'text',
     voiceUrl?: string,
     voiceDuration?: number,
+    date?: string,
   ): Promise<DiaryEntry> {
+    const profileId = this.getProfileId();
+    if (!profileId) throw new Error('No active profile');
+
     const userId = await this.getUserId();
 
     const { data: entry, error } = await this.supabase
       .from('lifestyle_diary')
       .insert({
         user_id: userId,
-        date: new Date().toISOString().split('T')[0],
+        profile_id: profileId,
+        date: date || todayIST(),
         raw_text: text,
         input_source: source,
         voice_url: voiceUrl || null,
@@ -152,12 +167,20 @@ export class DiaryService {
       console.error('[DiaryService] Background extraction failed:', err)
     );
 
+    // Refresh gamification score (fire and forget, lazy import to avoid circular deps)
+    import('./gamification.service').then(m => {
+      this.injector.get(m.GamificationService).refresh();
+    }).catch(() => {});
+
     return entry;
   }
 
-  private async triggerExtraction(entryId: string, rawText: string): Promise<void> {
+  async triggerExtraction(entryId: string, rawText: string): Promise<void> {
+    const profileId = this.getProfileId();
+    if (!profileId) return;
+
     await this.supabase.functions().invoke('extract-diary-entry', {
-      body: { diary_entry_id: entryId, raw_text: rawText },
+      body: { diary_entry_id: entryId, raw_text: rawText, profile_id: profileId },
     });
   }
 
@@ -166,41 +189,45 @@ export class DiaryService {
   // ============================
 
   async transcribeAudio(audioBlob: Blob): Promise<{ transcript: string; audioUrl: string; duration: number }> {
-    const userId = await this.getUserId();
-
-    // 1. Upload audio to Supabase Storage
-    const fileName = `${userId}/${Date.now()}.webm`;
-    const { error: uploadError } = await this.supabase
-      .storage('diary-voice-notes')
-      .upload(fileName, audioBlob, { contentType: 'audio/webm' });
-
-    if (uploadError) {
-      console.error('[DiaryService] Upload error:', uploadError);
-      // Continue with transcription even if upload fails — transcript is what matters
-    }
-
-    // 2. Get public URL (signed URL would be better for private bucket)
-    const { data: urlData } = this.supabase
-      .storage('diary-voice-notes')
-      .getPublicUrl(fileName);
-
-    // 3. Convert blob to base64
+    // 1. Convert blob to base64 and transcribe first (same endpoint as Chat)
     const base64 = await this.blobToBase64(audioBlob);
 
-    // 4. Call transcription edge function
-    const { data, error } = await this.supabase.functions().invoke('transcribe-voice', {
+    const { data, error } = await this.supabase.functions().invoke('speech-to-text', {
       body: {
-        audio_base64: base64,
-        content_type: audioBlob.type || 'audio/webm',
+        audio: base64,
+        mimeType: audioBlob.type || 'audio/webm',
       },
     });
 
-    if (error) throw error;
+    if (error) {
+      console.error('[DiaryService] STT error:', error);
+      throw new Error('Failed to transcribe audio');
+    }
+
+    const result = typeof data === 'string' ? JSON.parse(data) : data;
+    const transcript = result?.transcript ?? '';
+
+    // 2. Optionally upload audio to storage (non-blocking, don't fail if storage doesn't exist)
+    let audioUrl = '';
+    try {
+      const userId = await this.getUserId();
+      const fileName = `${userId}/${Date.now()}.webm`;
+      await this.supabase
+        .storage('diary-voice-notes')
+        .upload(fileName, audioBlob, { contentType: 'audio/webm' });
+
+      const { data: urlData } = this.supabase
+        .storage('diary-voice-notes')
+        .getPublicUrl(fileName);
+      audioUrl = urlData?.publicUrl || '';
+    } catch (uploadErr) {
+      console.warn('[DiaryService] Audio upload skipped:', uploadErr);
+    }
 
     return {
-      transcript: data?.transcript || data?.text || '',
-      audioUrl: urlData?.publicUrl || '',
-      duration: Math.round(audioBlob.size / 16000), // rough estimate
+      transcript,
+      audioUrl,
+      duration: Math.round(audioBlob.size / 16000),
     };
   }
 
@@ -221,32 +248,43 @@ export class DiaryService {
   // ============================
 
   async getEntriesForDate(date: string): Promise<DiaryEntry[]> {
+    const profileId = this.getProfileId();
+    if (!profileId) return [];
+
     const userId = await this.getUserId();
     const { data } = await this.supabase
       .from('lifestyle_diary')
       .select('*')
       .eq('user_id', userId)
+      .eq('profile_id', profileId)
       .eq('date', date)
       .order('created_at', { ascending: true });
     return data || [];
   }
 
   async getTodayEntries(): Promise<DiaryEntry[]> {
-    return this.getEntriesForDate(new Date().toISOString().split('T')[0]);
+    return this.getEntriesForDate(todayIST());
   }
 
   async getDailySummary(date: string): Promise<DailySummary | null> {
+    const profileId = this.getProfileId();
+    if (!profileId) return null;
+
     const userId = await this.getUserId();
     const { data } = await this.supabase
       .from('lifestyle_daily_summary')
       .select('*')
       .eq('user_id', userId)
+      .eq('profile_id', profileId)
       .eq('date', date)
       .maybeSingle();
     return data;
   }
 
   async getRecentSummaries(days: number = 30): Promise<DailySummary[]> {
+    const profileId = this.getProfileId();
+    if (!profileId) return [];
+
     const userId = await this.getUserId();
     const startDate = new Date();
     startDate.setDate(startDate.getDate() - days);
@@ -255,13 +293,147 @@ export class DiaryService {
       .from('lifestyle_daily_summary')
       .select('*')
       .eq('user_id', userId)
+      .eq('profile_id', profileId)
       .gte('date', startDate.toISOString().split('T')[0])
       .order('date', { ascending: false });
     return data || [];
   }
 
+  /**
+   * Fallback: get raw diary entries grouped by date for Recent History
+   * when lifestyle_daily_summary is empty (e.g. extraction was broken).
+   * Returns a lightweight summary built from raw entries.
+   */
+  async getRecentEntriesFallback(days: number = 30): Promise<DailySummary[]> {
+    const profileId = this.getProfileId();
+    if (!profileId) return [];
+
+    const userId = await this.getUserId();
+    const startDate = new Date();
+    startDate.setDate(startDate.getDate() - days);
+
+    const { data } = await this.supabase
+      .from('lifestyle_diary')
+      .select('*')
+      .eq('user_id', userId)
+      .eq('profile_id', profileId)
+      .gte('date', startDate.toISOString().split('T')[0])
+      .order('date', { ascending: false });
+
+    if (!data?.length) return [];
+
+    // Group entries by date
+    const byDate: Record<string, DiaryEntry[]> = {};
+    for (const entry of data) {
+      if (!byDate[entry.date]) byDate[entry.date] = [];
+      byDate[entry.date].push(entry);
+    }
+
+    // Build lightweight summaries from raw entries
+    return Object.entries(byDate).map(([date, entries]) => {
+      const completed = entries.filter(e => e.extraction_status === 'completed' && e.extracted_data);
+      const entryCount = entries.length;
+      const pendingCount = entries.filter(e => e.extraction_status === 'pending' || e.extraction_status === 'processing').length;
+      const failedCount = entries.filter(e => e.extraction_status === 'failed').length;
+
+      // Build summary text from raw texts
+      let daySummary = entries.map(e => e.raw_text).join('; ');
+      if (daySummary.length > 120) daySummary = daySummary.substring(0, 117) + '...';
+
+      // If we have extracted data, build a richer summary
+      let totalMeals = 0;
+      let totalActivityMin = 0;
+      let chaiCount = 0;
+      const allSymptoms: any[] = [];
+      let wakeTime: string | null = null;
+      let sleepTime: string | null = null;
+
+      for (const e of completed) {
+        const d = e.extracted_data!;
+        if (d.wake_time && !wakeTime) wakeTime = d.wake_time;
+        if (d.sleep_time) sleepTime = d.sleep_time;
+        totalMeals += (d.meals?.length || 0);
+        totalActivityMin += (d.activity || []).reduce((s: number, a: any) => s + (a.duration_min || 0), 0);
+        chaiCount += (d.beverages?.chai?.count || 0);
+        if (d.symptoms?.length) allSymptoms.push(...d.symptoms);
+      }
+
+      // Status text
+      if (pendingCount > 0) {
+        daySummary = `\u23F3 ${pendingCount} pending extraction` + (completed.length > 0 ? ` | ${daySummary}` : '');
+      }
+
+      return {
+        id: entries[0].id,
+        user_id: entries[0].user_id,
+        date,
+        wake_time: wakeTime,
+        sleep_time: sleepTime,
+        estimated_sleep_hours: null,
+        meals: [],
+        total_meals: totalMeals,
+        skipped_meals: [],
+        beverages: { chai: chaiCount, coffee: 0, water_glasses: 0 },
+        activities: [],
+        total_activity_minutes: totalActivityMin,
+        energy_mood_notes: [],
+        stress_level: null,
+        symptoms: allSymptoms,
+        medications_noted: [],
+        day_tags: pendingCount > 0 ? ['pending_extraction'] : [],
+        day_summary: daySummary,
+        home_cooked_meals: 0,
+        outside_meals: 0,
+        computed_at: new Date().toISOString(),
+      } as DailySummary;
+    }).sort((a, b) => b.date.localeCompare(a.date));
+  }
+
+  /**
+   * Bulk reprocess all pending/failed entries (e.g. after CORS fix).
+   * Returns the count of entries submitted for reprocessing.
+   */
+  async reprocessPendingEntries(): Promise<number> {
+    const profileId = this.getProfileId();
+    if (!profileId) return 0;
+
+    const userId = await this.getUserId();
+
+    const { data: pending } = await this.supabase
+      .from('lifestyle_diary')
+      .select('id, raw_text')
+      .eq('user_id', userId)
+      .eq('profile_id', profileId)
+      .in('extraction_status', ['pending', 'failed'])
+      .order('created_at', { ascending: true });
+
+    if (!pending?.length) return 0;
+
+    let count = 0;
+    for (const entry of pending) {
+      try {
+        await this.triggerExtraction(entry.id, entry.raw_text);
+        count++;
+        // Small delay between calls to avoid overwhelming the edge function
+        await new Promise(resolve => setTimeout(resolve, 500));
+      } catch (err) {
+        console.error(`[DiaryService] Reprocess failed for entry ${entry.id}:`, err);
+      }
+    }
+    return count;
+  }
+
   async deleteEntry(id: string): Promise<void> {
-    await this.supabase.from('lifestyle_diary').delete().eq('id', id);
+    const profileId = this.getProfileId();
+    if (!profileId) return;
+
+    const userId = await this.getUserId();
+    await this.supabase
+      .from('lifestyle_diary')
+      .delete()
+      .eq('id', id)
+      .eq('user_id', userId)
+      .eq('profile_id', profileId);
   }
 
   // ============================

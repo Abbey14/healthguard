@@ -68,10 +68,10 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
       <!-- ============================================ -->
       <!-- Header                                        -->
       <!-- ============================================ -->
-      <div class="flex items-center justify-between">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 class="text-xl font-bold text-gray-900">Diagnostic Intelligence</h1>
-          <p class="text-xs text-gray-500 mt-0.5">
+          <p class="text-xs sm:text-sm text-gray-500 mt-0.5">
             @if (pageState() === 'd2_complete') {
               Analyzed by 3 AI models with specialist consensus
             } @else {
@@ -83,7 +83,7 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
           <button
             (click)="runSpecialistAnalysis()"
             [disabled]="d2Running()"
-            class="btn-primary text-xs flex items-center gap-1.5"
+            class="w-full sm:w-auto shrink-0 btn-primary text-xs flex items-center gap-1.5"
             [class.opacity-50]="d2Running()"
           >
             @if (d2Running()) {
@@ -1271,16 +1271,39 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
           <p class="text-sm text-gray-500 mt-2 max-w-md leading-relaxed">
             {{ getD2ErrorMessage() }}
           </p>
-          <button
-            (click)="runSpecialistAnalysis()"
-            [disabled]="d2Running()"
-            class="btn-primary mt-6 flex items-center gap-2"
-          >
-            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
-            </svg>
-            Retry Analysis
-          </button>
+          @if (resumePhaseLabel()) {
+            <!-- Resume from where it failed (specialists already saved) -->
+            <button
+              (click)="resumeAnalysis()"
+              [disabled]="d2Running()"
+              class="btn-primary mt-6 flex items-center gap-2"
+            >
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/>
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+              </svg>
+              Resume — {{ resumePhaseLabel() }}
+            </button>
+            <button
+              (click)="runSpecialistAnalysis()"
+              [disabled]="d2Running()"
+              class="mt-3 text-xs text-gray-400 hover:text-gray-600 underline underline-offset-2 transition-colors"
+            >
+              Re-run everything from scratch
+            </button>
+          } @else {
+            <!-- No saved progress — full re-run only -->
+            <button
+              (click)="runSpecialistAnalysis()"
+              [disabled]="d2Running()"
+              class="btn-primary mt-6 flex items-center gap-2"
+            >
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+              </svg>
+              Retry Analysis
+            </button>
+          }
         </div>
       }
 
@@ -1310,6 +1333,11 @@ export class DiagnosisComponent implements OnInit, OnDestroy {
   specialistsExpanded = signal(false);
   d1Expanded = signal(false);
   feedbackSubmitted = signal(false);
+
+  // Resume state
+  resumePhaseLabel = signal<string | null>(null);
+  private _resumePhase: 'specialists' | 'pharmacologist' | 'cmo' | null = null;
+  private _resumeCompletedSpecialists: string[] = [];
 
   // Causal Network
   networkViewMode = signal<'simple' | 'full'>('simple');
@@ -1362,7 +1390,7 @@ export class DiagnosisComponent implements OnInit, OnDestroy {
           const reloaded = await this.diagnosticService.loadDiagnosticReportsD2();
           if (reloaded.length > 0) {
             this.currentReport.set(reloaded[0]);
-            this.determineState(reloaded[0]);
+            await this.determineState(reloaded[0]);
           } else {
             this.pageState.set('no_records');
           }
@@ -1381,7 +1409,7 @@ export class DiagnosisComponent implements OnInit, OnDestroy {
           const reloaded = await this.diagnosticService.loadDiagnosticReportsD2();
           if (reloaded.length > 0) {
             this.currentReport.set(reloaded[0]);
-            this.determineState(reloaded[0]);
+            await this.determineState(reloaded[0]);
           } else {
             this.pageState.set('no_records');
           }
@@ -1394,7 +1422,7 @@ export class DiagnosisComponent implements OnInit, OnDestroy {
       // Use the most recent report
       const latest = reports[0];
       this.currentReport.set(latest);
-      this.determineState(latest);
+      await this.determineState(latest);
 
       // Load biomarker trends (non-blocking)
       this.loadBiomarkerTrends();
@@ -1404,7 +1432,7 @@ export class DiagnosisComponent implements OnInit, OnDestroy {
     }
   }
 
-  private determineState(report: DiagnosticReportD2): void {
+  private async determineState(report: DiagnosticReportD2): Promise<void> {
     console.log('[DiagnosisComponent] determineState: d2_status =', report.d2_status,
       '| specialists:', report.d2_specialist_findings?.length ?? 0,
       '| cmo:', report.d2_cmo_summary ? 'present' : 'null');
@@ -1413,16 +1441,41 @@ export class DiagnosisComponent implements OnInit, OnDestroy {
     this._cmoPatched = false;
 
     if (report.d2_status === 'completed' || report.d2_status === 'partial') {
+      this.resumePhaseLabel.set(null);
       this.pageState.set('d2_complete');
-    } else if (report.d2_status === 'processing') {
-      // If page loads while processing, show as failed (stale state from previous attempt)
-      // The chained approach doesn't use background processing
-      this.pageState.set('d2_failed');
-    } else if (report.d2_status === 'failed') {
+    } else if (report.d2_status === 'processing' || report.d2_status === 'failed') {
+      // Check if we can resume instead of re-running everything
+      await this.checkResumePhase(report.id);
       this.pageState.set('d2_failed');
     } else {
       // No D2 yet — show D1 ready
+      this.resumePhaseLabel.set(null);
       this.pageState.set('d1_ready');
+    }
+  }
+
+  /**
+   * Check the DB to see if specialists already ran, so we can offer resume.
+   */
+  private async checkResumePhase(reportId: string): Promise<void> {
+    try {
+      const result = await this.diagnosticService.getD2ResumePhase(reportId);
+      this._resumePhase = result.phase;
+      this._resumeCompletedSpecialists = result.completedSpecialists;
+
+      if (result.phase === 'cmo') {
+        this.resumePhaseLabel.set(`Run CMO Only (${result.specialistCount} specialists saved)`);
+      } else if (result.phase === 'pharmacologist') {
+        this.resumePhaseLabel.set(`Run Pharmacologist + CMO (${result.specialistCount} specialists saved)`);
+      } else {
+        this.resumePhaseLabel.set(null);
+      }
+      console.log('[DiagnosisComponent] Resume phase:', result.phase,
+        '| Completed specialists:', result.completedSpecialists.length,
+        '| Has pharmacologist:', result.hasPharmacologist);
+    } catch (err) {
+      console.error('[DiagnosisComponent] checkResumePhase error:', err);
+      this.resumePhaseLabel.set(null);
     }
   }
 
@@ -1478,7 +1531,7 @@ export class DiagnosisComponent implements OnInit, OnDestroy {
 
     const SPECIALIST_TIMEOUT_MS = 120_000;  // 120s per specialist (single model, safe margin)
     const PHARM_TIMEOUT_MS = 120_000;       // 120s for pharmacologist
-    const CMO_TIMEOUT_MS = 150_000;         // 150s for CMO synthesis (large output with causal network)
+    const CMO_TIMEOUT_MS = 160_000;         // 240s for CMO synthesis (16K token output with causal network)
 
     try {
       // Refresh session first
@@ -1612,6 +1665,140 @@ export class DiagnosisComponent implements OnInit, OnDestroy {
       this.d2Running.set(false);
     } catch (err) {
       console.error('[DiagnosisComponent] runSpecialistAnalysis error:', err);
+      this.pageState.set('d2_failed');
+      this.d2Running.set(false);
+    }
+  }
+
+  /**
+   * Resume a failed D2 analysis from where it left off.
+   * Skips already-completed specialists and only runs the failed phase onward.
+   */
+  async resumeAnalysis(): Promise<void> {
+    const report = this.currentReport();
+    if (!report || !this._resumePhase) {
+      // Fallback to full re-run if no resume info
+      return this.runSpecialistAnalysis();
+    }
+
+    const phase = this._resumePhase;
+    console.log(`[DiagnosisComponent] Resuming from phase: ${phase} (${this._resumeCompletedSpecialists.length} specialists already saved)`);
+
+    this.d2Running.set(true);
+    this.pageState.set('d2_processing');
+    this.consensusLoaded = false;
+    this._cmoPatched = false;
+
+    const PHARM_TIMEOUT_MS = 120_000;
+    const CMO_TIMEOUT_MS = 160_000;
+
+    // Build progress UI showing completed specialists
+    const allSpecialists: SpecialistType[] = [
+      'endocrinologist', 'cardiologist', 'nephrologist', 'hepatologist',
+      'hematologist', 'nutritionist', 'immunologist',
+      'metabolic_specialist', 'pharmacologist', 'cmo',
+    ];
+    const completedSet = new Set(this._resumeCompletedSpecialists);
+    let completedCount = completedSet.size;
+
+    this.d2Progress.set({
+      total_specialists: 10,
+      completed_specialists: completedCount,
+      current_phase: phase === 'cmo' ? 'cmo' : 'pharmacologist',
+      specialists: allSpecialists.map((type) => ({
+        specialist_type: type,
+        specialist_name: SPECIALIST_DOCTOR_NAMES[type] ?? type,
+        status: completedSet.has(type) ? 'completed' as const
+          : (type === 'pharmacologist' && phase === 'cmo') ? 'completed' as const
+          : 'pending' as const,
+      })),
+      started_at: new Date().toISOString(),
+    });
+
+    try {
+      // Refresh session
+      await this.diagnosticService['supabase'].client.auth.refreshSession();
+
+      // Prepare for resume (sets status to 'processing' without wiping data)
+      const prepResult = await this.diagnosticService.prepareForResume(report.id);
+      if (!prepResult.success) {
+        console.error('[DiagnosisComponent] prepareForResume failed:', prepResult.error);
+        this.pageState.set('d2_failed');
+        this.d2Running.set(false);
+        return;
+      }
+
+      // Run pharmacologist if needed
+      if (phase === 'pharmacologist') {
+        this.updateSpecialistStatuses(['pharmacologist'], 'running');
+        this.updateProgress(completedCount, 'pharmacologist');
+
+        try {
+          console.log('[DiagnosisComponent] [RESUME] Running pharmacologist...');
+          const pharmResult = await this.callWithTimeout(
+            () => this.diagnosticService.runPharmacologist(report.id, report.medical_record_id),
+            PHARM_TIMEOUT_MS,
+            'Pharmacologist',
+          );
+
+          if (pharmResult.success) {
+            this.updateSpecialistStatuses(['pharmacologist'], 'completed');
+            completedCount++;
+          } else {
+            console.warn('[DiagnosisComponent] [RESUME] Pharmacologist failed:', pharmResult.error);
+            this.updateSpecialistStatuses(['pharmacologist'], 'failed');
+          }
+        } catch (pharmErr) {
+          console.error('[DiagnosisComponent] [RESUME] Pharmacologist error:', pharmErr);
+          this.updateSpecialistStatuses(['pharmacologist'], 'failed');
+        }
+        this.updateProgress(completedCount, 'pharmacologist');
+      } else {
+        // Phase is 'cmo' — pharmacologist already completed, mark it
+        this.updateSpecialistStatuses(['pharmacologist'], 'completed');
+      }
+
+      // Run CMO synthesis
+      this.updateSpecialistStatuses(['cmo'], 'running');
+      this.updateProgress(completedCount, 'cmo');
+
+      try {
+        console.log('[DiagnosisComponent] [RESUME] Running CMO synthesis...');
+        const cmoResult = await this.callWithTimeout(
+          () => this.diagnosticService.runCMOSynthesis(report.id, report.medical_record_id),
+          CMO_TIMEOUT_MS,
+          'CMO synthesis',
+        );
+
+        if (cmoResult.success) {
+          this.updateSpecialistStatuses(['cmo'], 'completed');
+          completedCount++;
+        } else {
+          console.warn('[DiagnosisComponent] [RESUME] CMO synthesis failed:', cmoResult.error);
+          this.updateSpecialistStatuses(['cmo'], 'failed');
+        }
+      } catch (cmoErr) {
+        console.error('[DiagnosisComponent] [RESUME] CMO synthesis error:', cmoErr);
+        this.updateSpecialistStatuses(['cmo'], 'failed');
+      }
+      this.updateProgress(completedCount, 'done');
+
+      // Load the final report
+      const updated = await this.diagnosticService.loadD2Report(report.id);
+      if (updated) {
+        this.currentReport.set(updated);
+        if (updated.d2_status === 'completed' || updated.d2_status === 'partial') {
+          this.pageState.set('d2_complete');
+        } else {
+          this.pageState.set('d2_failed');
+        }
+      } else {
+        this.pageState.set('d2_failed');
+      }
+
+      this.d2Running.set(false);
+    } catch (err) {
+      console.error('[DiagnosisComponent] resumeAnalysis error:', err);
       this.pageState.set('d2_failed');
       this.d2Running.set(false);
     }
@@ -1763,8 +1950,9 @@ export class DiagnosisComponent implements OnInit, OnDestroy {
   isRootCauseConcern(concern: PrimaryConcern, report: DiagnosticReportD2): boolean {
     const specFindings = report.d2_specialist_findings ?? [];
     for (const spec of specFindings) {
-      for (const finding of spec.consolidated_findings) {
-        if (finding.is_root_cause && finding.title.toLowerCase().includes(concern.condition.toLowerCase().split(' ')[0])) {
+      const findings = spec.consolidated_findings ?? [];
+      for (const finding of findings) {
+        if (finding.is_root_cause && finding.title?.toLowerCase().includes(concern.condition.toLowerCase().split(' ')[0])) {
           return true;
         }
       }
@@ -1778,8 +1966,8 @@ export class DiagnosisComponent implements OnInit, OnDestroy {
     const conditionWords = concern.condition.toLowerCase().split(' ').filter(w => w.length > 3);
 
     for (const spec of specFindings) {
-      for (const finding of spec.consolidated_findings) {
-        const titleLC = finding.title.toLowerCase();
+      for (const finding of (spec.consolidated_findings ?? [])) {
+        const titleLC = (finding.title ?? '').toLowerCase();
         if (conditionWords.some(w => titleLC.includes(w))) {
           results.push(finding);
         }
@@ -1997,14 +2185,11 @@ export class DiagnosisComponent implements OnInit, OnDestroy {
   }
 
   getModelShortLabel(modelId: string): string {
-    const map: Record<string, string> = {
-      'anthropic/claude-opus-4.6': 'C',
-      'anthropic/claude-opus-4.5': 'C',
-      'anthropic/claude-opus-4': 'C',
-      'openai/gpt-5.2': 'G',
-      'google/gemini-3-pro-preview': 'O',
-    };
-    return map[modelId] ?? '?';
+    if (modelId.includes('anthropic') || modelId.includes('claude')) return 'C';
+    if (modelId.includes('openai') || modelId.includes('gpt') || modelId.includes('/o3') || modelId.includes('/o4')) return 'G';
+    if (modelId.includes('google') || modelId.includes('gemini')) return 'O';
+    if (modelId.includes('z-ai') || modelId.includes('glm')) return 'Z';
+    return '?';
   }
 
   getConsensusColor(level: string): string {

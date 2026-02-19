@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { SupabaseService } from './supabase.service';
 import { ProfileService } from './profile.service';
+import { HealthProfileService } from './health-profile.service';
 import {
   BodyComposition,
   BodyCompReference,
@@ -16,7 +17,12 @@ export class BodyCompositionService {
   constructor(
     private supabase: SupabaseService,
     private profileService: ProfileService,
+    private healthProfileService: HealthProfileService,
   ) {}
+
+  private getProfileId(): string {
+    return this.healthProfileService.activeProfileId() || '';
+  }
 
   private async getUserId(): Promise<string> {
     const { data } = await this.supabase.getSession();
@@ -28,6 +34,9 @@ export class BodyCompositionService {
   // ============================
 
   async getEntries(limit = 50): Promise<BodyComposition[]> {
+    const profileId = this.getProfileId();
+    if (!profileId) return [];
+
     const userId = await this.getUserId();
     if (!userId) return [];
 
@@ -35,6 +44,7 @@ export class BodyCompositionService {
       .from('body_composition')
       .select('*')
       .eq('user_id', userId)
+      .eq('profile_id', profileId)
       .order('measured_at', { ascending: false })
       .limit(limit);
 
@@ -46,6 +56,9 @@ export class BodyCompositionService {
   }
 
   async getLatestEntry(): Promise<BodyComposition | null> {
+    const profileId = this.getProfileId();
+    if (!profileId) return null;
+
     const userId = await this.getUserId();
     if (!userId) return null;
 
@@ -53,6 +66,7 @@ export class BodyCompositionService {
       .from('body_composition')
       .select('*')
       .eq('user_id', userId)
+      .eq('profile_id', profileId)
       .order('measured_at', { ascending: false })
       .limit(1)
       .maybeSingle();
@@ -65,6 +79,9 @@ export class BodyCompositionService {
   }
 
   async addEntry(entry: Partial<BodyComposition>): Promise<BodyComposition> {
+    const profileId = this.getProfileId();
+    if (!profileId) throw new Error('No active profile');
+
     const userId = await this.getUserId();
     if (!userId) throw new Error('Not authenticated');
 
@@ -84,6 +101,7 @@ export class BodyCompositionService {
 
     const insertData: Record<string, unknown> = {
       user_id: userId,
+      profile_id: profileId,
       measured_at: entry.measured_at || new Date().toISOString(),
       source: entry.source || 'manual',
       device_model: entry.device_model || null,
@@ -130,6 +148,9 @@ export class BodyCompositionService {
   }
 
   async updateEntry(id: string, updates: Partial<BodyComposition>): Promise<void> {
+    const profileId = this.getProfileId();
+    if (!profileId) return;
+
     const userId = await this.getUserId();
     if (!userId) return;
 
@@ -165,7 +186,8 @@ export class BodyCompositionService {
       .from('body_composition')
       .update(safeUpdates)
       .eq('id', id)
-      .eq('user_id', userId);
+      .eq('user_id', userId)
+      .eq('profile_id', profileId);
 
     if (error) {
       console.error('[BodyCompositionService] updateEntry error:', error.message);
@@ -174,6 +196,9 @@ export class BodyCompositionService {
   }
 
   async deleteEntry(id: string): Promise<void> {
+    const profileId = this.getProfileId();
+    if (!profileId) return;
+
     const userId = await this.getUserId();
     if (!userId) return;
 
@@ -181,7 +206,8 @@ export class BodyCompositionService {
       .from('body_composition')
       .delete()
       .eq('id', id)
-      .eq('user_id', userId);
+      .eq('user_id', userId)
+      .eq('profile_id', profileId);
 
     if (error) {
       console.error('[BodyCompositionService] deleteEntry error:', error.message);
@@ -283,6 +309,9 @@ export class BodyCompositionService {
   // ============================
 
   async getTrends(months = 12): Promise<BodyComposition[]> {
+    const profileId = this.getProfileId();
+    if (!profileId) return [];
+
     const userId = await this.getUserId();
     if (!userId) return [];
 
@@ -293,6 +322,7 @@ export class BodyCompositionService {
       .from('body_composition')
       .select('*')
       .eq('user_id', userId)
+      .eq('profile_id', profileId)
       .gte('measured_at', cutoff.toISOString())
       .order('measured_at', { ascending: true });
 

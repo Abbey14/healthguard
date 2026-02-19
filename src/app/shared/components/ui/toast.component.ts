@@ -5,7 +5,7 @@ import { NotificationService } from '../../../core/services/notification.service
   selector: 'app-toast',
   standalone: true,
   template: `
-    <div class="fixed top-4 right-4 z-[100] flex flex-col gap-2.5 max-w-sm">
+    <div class="fixed top-4 left-3 right-3 sm:left-auto sm:right-4 z-[9999] flex flex-col gap-2.5 sm:max-w-sm">
       @for (toast of notifications.toasts(); track toast.id) {
         <div
           class="flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg text-sm font-medium toast-slide-in backdrop-blur-sm"

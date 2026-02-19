@@ -585,5 +585,16 @@ You MUST respond with ONLY a valid JSON object matching this exact schema:
 }
 \`\`\`
 
+## CRITICAL OUTPUT SIZE CONSTRAINT
+Your response MUST be under 5000 tokens. To achieve this:
+- primary_concerns: MAX 4 items
+- causal_network.nodes: MAX 5 nodes (merge related findings into one node)
+- potential_causes per node: MAX 2 (only the top 2 most probable, skip ruled_out)
+- ruled_out_summary: MAX 3 items total
+- unified_causal_chain: MAX 4 links
+- positive_findings: MAX 4 items
+- evidence_for/against arrays: MAX 2 items each
+- Keep ALL string fields concise (1-2 sentences max)
+
 RESPOND WITH ONLY THE JSON. No explanations, no markdown outside the JSON.`;
 }

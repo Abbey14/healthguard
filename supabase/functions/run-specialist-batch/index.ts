@@ -19,7 +19,7 @@ import {
   buildSpecialistUserPrompt,
   type PatientContext,
 } from "../_shared/prompt-builder.ts";
-import { buildBodyCompSection, buildWearableSection, buildLifestyleSection, buildAdherenceSection } from "../_shared/build-patient-context.ts";
+import { buildBodyCompSection, buildWearableSection, buildLifestyleSection, buildAdherenceSection, buildBiomarkerTrendSection, buildMedicationAdherenceSection, buildCGMSection, buildCycleSection, buildAllergyFamilySurgicalSection } from "../_shared/build-patient-context.ts";
 import type {
   SpecialistOutput,
   SpecialistDefinition,
@@ -52,6 +52,7 @@ interface BatchRequest {
   specialists: string[]; // e.g. ["endocrinologist", "cardiologist"]
   user_id: string;
   medical_record_id: string;
+  profile_id?: string;
 }
 
 Deno.serve(async (req: Request) => {
@@ -62,7 +63,7 @@ Deno.serve(async (req: Request) => {
 
   try {
     const body: BatchRequest = await req.json();
-    const { report_id, specialists, user_id, medical_record_id } = body;
+    const { report_id, specialists, user_id, medical_record_id, profile_id } = body;
 
     if (!report_id || !specialists?.length || !user_id || !medical_record_id) {
       return corsError("Missing required fields", 400);
@@ -72,8 +73,20 @@ Deno.serve(async (req: Request) => {
 
     const supabaseAdmin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 
+    // Resolve effective profile_id (fallback to default profile)
+    let effectiveProfileId = profile_id || '';
+    if (!effectiveProfileId && user_id) {
+      const { data: defaultProfile } = await supabaseAdmin
+        .from('health_profiles')
+        .select('id')
+        .eq('auth_user_id', user_id)
+        .eq('is_default', true)
+        .maybeSingle();
+      effectiveProfileId = defaultProfile?.id || '';
+    }
+
     // Load patient data
-    const patientContext = await loadPatientContext(supabaseAdmin, user_id, medical_record_id);
+    const patientContext = await loadPatientContext(supabaseAdmin, user_id, medical_record_id, effectiveProfileId);
 
     // Find specialist definitions
     const specDefs = specialists
@@ -118,6 +131,7 @@ Deno.serve(async (req: Request) => {
         for (const resp of votingResult.individual_responses) {
           supabaseAdmin.from("voting_audit_log").insert({
             diagnostic_report_id: report_id,
+            profile_id: effectiveProfileId,
             specialist_type: spec.type,
             model_id: resp.model_id,
             raw_response: resp.raw_content.substring(0, 50000),
@@ -195,24 +209,17 @@ Deno.serve(async (req: Request) => {
     const allModels = results.flatMap((r) => r.models_used);
 
     if (successfulOutputs.length > 0) {
-      // Load existing specialist findings and append
+      // First, read current progress so we can update specialist statuses
       const { data: existing } = await supabaseAdmin
         .from("diagnostic_reports")
-        .select("d2_specialist_findings, d2_total_cost, d2_models_used, d2_progress")
+        .select("d2_progress")
         .eq("id", report_id)
+        .eq("profile_id", effectiveProfileId)
         .single();
 
-      const existingFindings: SpecialistOutput[] = existing?.d2_specialist_findings ?? [];
-      const existingCost: number = existing?.d2_total_cost ?? 0;
-      const existingModels: string[] = existing?.d2_models_used ?? [];
       const existingProgress = existing?.d2_progress ?? {};
 
-      const updatedFindings = [
-        ...existingFindings,
-        ...successfulOutputs.map((r) => r.output!),
-      ];
-
-      // Update progress
+      // Update progress specialist statuses
       const updatedProgress = {
         ...existingProgress,
         completed_specialists: (existingProgress.completed_specialists ?? 0) + successfulOutputs.length,
@@ -230,15 +237,40 @@ Deno.serve(async (req: Request) => {
         }),
       };
 
-      await supabaseAdmin
-        .from("diagnostic_reports")
-        .update({
-          d2_specialist_findings: updatedFindings,
-          d2_total_cost: Math.round((existingCost + totalCost) * 10000) / 10000,
-          d2_models_used: [...new Set([...existingModels, ...allModels])],
-          d2_progress: updatedProgress,
-        })
-        .eq("id", report_id);
+      // Use atomic RPC to append findings (prevents race condition with concurrent batches)
+      const newFindings = JSON.stringify(successfulOutputs.map((r) => r.output!));
+      const { data: rpcResult, error: rpcError } = await supabaseAdmin.rpc("append_specialist_findings", {
+        p_report_id: report_id,
+        p_profile_id: effectiveProfileId,
+        p_new_findings: newFindings,
+        p_cost_delta: totalCost,
+        p_new_models: allModels,
+        p_progress_update: updatedProgress,
+      });
+
+      if (rpcError) {
+        console.error("[run-specialist-batch] Atomic append failed, falling back to direct update:", rpcError.message);
+        // Fallback: direct update (may lose data in race conditions but at least doesn't crash)
+        const { data: fallback } = await supabaseAdmin
+          .from("diagnostic_reports")
+          .select("d2_specialist_findings, d2_total_cost, d2_models_used")
+          .eq("id", report_id)
+          .eq("profile_id", effectiveProfileId)
+          .single();
+
+        await supabaseAdmin
+          .from("diagnostic_reports")
+          .update({
+            d2_specialist_findings: [...(fallback?.d2_specialist_findings ?? []), ...successfulOutputs.map((r) => r.output!)],
+            d2_total_cost: Math.round(((fallback?.d2_total_cost ?? 0) + totalCost) * 10000) / 10000,
+            d2_models_used: [...new Set([...(fallback?.d2_models_used ?? []), ...allModels])],
+            d2_progress: updatedProgress,
+          })
+          .eq("id", report_id)
+          .eq("profile_id", effectiveProfileId);
+      } else {
+        console.log(`[run-specialist-batch] Atomic append OK: ${JSON.stringify(rpcResult)}`);
+      }
     }
 
     return corsJson({
@@ -266,34 +298,47 @@ async function loadPatientContext(
   supabaseAdmin: any,
   userId: string,
   medicalRecordId: string,
+  profileId: string,
 ): Promise<PatientContext> {
-  const [profileRes, medsRes, eventsRes, resultsRes, reportRes, bodyCompCtx, wearableCtx, lifestyleCtx, adherenceCtx] = await Promise.all([
-    supabaseAdmin.from("user_profiles").select("*").eq("id", userId).single(),
+  const [profileRes, medsRes, eventsRes, resultsRes, reportRes, bodyCompCtx, wearableCtx, lifestyleCtx, adherenceCtx, biomarkerTrendCtx, medAdherenceCtx, cgmCtx, cycleCtx, allergyFamilySurgicalCtx] = await Promise.all([
+    supabaseAdmin.from("user_profiles").select("*").eq("id", userId).eq("profile_id", profileId).single(),
     supabaseAdmin
       .from("medications_tracker")
       .select("*, medicines(salt_composition, drug_class)")
       .eq("user_id", userId)
+      .eq("profile_id", profileId)
       .eq("is_active", true),
     supabaseAdmin
       .from("health_events")
       .select("*")
       .eq("user_id", userId)
+      .eq("profile_id", profileId)
       .order("event_date", { ascending: false })
       .limit(50),
     supabaseAdmin
       .from("medical_record_results")
       .select("*")
-      .eq("medical_record_id", medicalRecordId),
+      .eq("medical_record_id", medicalRecordId)
+      .eq("profile_id", profileId),
     supabaseAdmin
       .from("diagnostic_reports")
       .select("findings, medical_records(report_date, lab_name)")
       .eq("medical_record_id", medicalRecordId)
+      .eq("profile_id", profileId)
       .single(),
-    buildBodyCompSection(supabaseAdmin, userId).catch(() => ""),
-    buildWearableSection(supabaseAdmin, userId).catch(() => ""),
-    buildLifestyleSection(supabaseAdmin, userId).catch(() => ""),
-    buildAdherenceSection(supabaseAdmin, userId).catch(() => ""),
+    buildBodyCompSection(supabaseAdmin, userId, profileId).catch(() => ""),
+    buildWearableSection(supabaseAdmin, userId, profileId).catch(() => ""),
+    buildLifestyleSection(supabaseAdmin, userId, profileId).catch(() => ""),
+    buildAdherenceSection(supabaseAdmin, userId, profileId).catch(() => ""),
+    buildBiomarkerTrendSection(supabaseAdmin, userId, profileId).catch(() => ""),
+    buildMedicationAdherenceSection(supabaseAdmin, userId, profileId).catch(() => ""),
+    buildCGMSection(supabaseAdmin, userId, profileId).catch(() => ""),
+    buildCycleSection(supabaseAdmin, userId, profileId).catch(() => ""),
+    buildAllergyFamilySurgicalSection(supabaseAdmin, userId, profileId).catch(() => ""),
   ]);
+
+  // Combine new context sections into a single string for the PatientContext
+  const extraContext = [medAdherenceCtx, cgmCtx, cycleCtx, allergyFamilySurgicalCtx].filter(Boolean).join("\n\n");
 
   return {
     profile: profileRes.data ?? {},
@@ -328,5 +373,6 @@ async function loadPatientContext(
     wearableContext: wearableCtx || undefined,
     lifestyleContext: lifestyleCtx || undefined,
     adherenceContext: adherenceCtx || undefined,
+    biomarkerTrendContext: [biomarkerTrendCtx, extraContext].filter(Boolean).join("\n\n") || undefined,
   };
 }

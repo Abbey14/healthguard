@@ -1,8 +1,11 @@
 import { Component, OnInit, OnDestroy, signal, computed, ViewChild, ElementRef, AfterViewInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 import { Chart, registerables } from 'chart.js';
 import { ChecklistService } from '../../core/services/checklist.service';
 import { TreatmentService } from '../../core/services/treatment.service';
+import { NotificationService } from '../../core/services/notification.service';
+import { todayIST } from '../../shared/utils/date.utils';
 import {
   ChecklistItem,
   ChecklistAdherence,
@@ -107,11 +110,13 @@ interface CategoryRow {
         @if (totalItems() === 0 && !generating()) {
           <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-10 text-center">
             <div class="w-16 h-16 bg-primary-50 rounded-2xl flex items-center justify-center mx-auto mb-4">
-              <span class="text-3xl">&#x2705;</span>
+              <span class="text-3xl">&#x1F4CB;</span>
             </div>
             <h2 class="text-lg font-semibold text-gray-900 mb-2">No checklist yet</h2>
-            <p class="text-sm text-gray-500 mb-6">Generate your daily action checklist from your treatment plan</p>
-            <button (click)="regenerateChecklist()" class="btn-primary mx-auto" [disabled]="generating()">
+            <p class="text-sm text-gray-500 mb-4">Generate your daily action checklist from your treatment plan, or add custom items manually.</p>
+
+            <!-- Primary: Generate from Treatment Plan -->
+            <button (click)="regenerateChecklist()" class="btn-primary mx-auto mb-4" [disabled]="generating()">
               @if (generating()) {
                 <div class="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
                 Generating...
@@ -120,6 +125,22 @@ interface CategoryRow {
                 Generate from Treatment Plan
               }
             </button>
+
+            <!-- Helpful links -->
+            <div class="border-t border-gray-100 pt-4 mt-2">
+              <p class="text-xs text-gray-400 mb-3">Or set up your health data first:</p>
+              <div class="flex flex-wrap justify-center gap-2">
+                <button (click)="router.navigate(['/treatment'])" class="text-xs px-3 py-1.5 bg-purple-50 text-purple-600 rounded-lg hover:bg-purple-100 transition-colors font-medium">
+                  &#x1F4CA; Get Treatment Plan
+                </button>
+                <button (click)="router.navigate(['/medications'])" class="text-xs px-3 py-1.5 bg-blue-50 text-blue-600 rounded-lg hover:bg-blue-100 transition-colors font-medium">
+                  &#x1F48A; Add Medications
+                </button>
+                <button (click)="router.navigate(['/my-routine'])" class="text-xs px-3 py-1.5 bg-emerald-50 text-emerald-600 rounded-lg hover:bg-emerald-100 transition-colors font-medium">
+                  &#x1F504; Set Up Routine
+                </button>
+              </div>
+            </div>
           </div>
         }
 
@@ -431,6 +452,10 @@ interface CategoryRow {
                       <button (click)="startEdit(item)" class="p-1.5 hover:bg-gray-100 rounded-lg transition-colors shrink-0">
                         <svg class="w-3.5 h-3.5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
                       </button>
+                      <!-- Delete button -->
+                      <button (click)="deleteItem(item)" class="p-1.5 hover:bg-red-50 rounded-lg transition-colors shrink-0" title="Delete item">
+                        <svg class="w-3.5 h-3.5 text-gray-300 hover:text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                      </button>
                     }
                   </div>
                 }
@@ -552,6 +577,8 @@ export class ChecklistComponent implements OnInit, OnDestroy, AfterViewInit {
   constructor(
     private checklistService: ChecklistService,
     private treatmentService: TreatmentService,
+    private notifications: NotificationService,
+    public router: Router,
   ) {}
 
   async ngOnInit() {
@@ -603,6 +630,7 @@ export class ChecklistComponent implements OnInit, OnDestroy, AfterViewInit {
       setTimeout(() => this.renderWeeklyChart(), 100);
     } catch (err) {
       console.error('[Checklist] loadData error:', err);
+      this.notifications.error('Failed to load checklist');
     } finally {
       this.loading.set(false);
     }
@@ -610,7 +638,7 @@ export class ChecklistComponent implements OnInit, OnDestroy, AfterViewInit {
 
   // --- Date navigation ---
   todayStr(): string {
-    return new Date().toISOString().split('T')[0];
+    return todayIST();
   }
 
   isToday(): boolean {
@@ -746,6 +774,7 @@ export class ChecklistComponent implements OnInit, OnDestroy, AfterViewInit {
       }
     } catch (err) {
       console.error('[Checklist] toggle error:', err);
+      this.notifications.error('Failed to update checklist item');
       // Revert on error
       const revertMap = new Map(this.statusMap());
       revertMap.set(itemId, currentState);
@@ -784,6 +813,7 @@ export class ChecklistComponent implements OnInit, OnDestroy, AfterViewInit {
       this.notingItemId.set(null);
     } catch (err) {
       console.error('[Checklist] saveNote error:', err);
+      this.notifications.error('Failed to save note');
     }
   }
 
@@ -826,6 +856,7 @@ export class ChecklistComponent implements OnInit, OnDestroy, AfterViewInit {
       await this.loadData();
     } catch (err) {
       console.error('[Checklist] addItem error:', err);
+      this.notifications.error('Failed to add checklist item');
     } finally {
       this.saving.set(false);
     }
@@ -862,8 +893,21 @@ export class ChecklistComponent implements OnInit, OnDestroy, AfterViewInit {
       await this.loadData();
     } catch (err) {
       console.error('[Checklist] saveEdit error:', err);
+      this.notifications.error('Failed to save changes');
     } finally {
       this.saving.set(false);
+    }
+  }
+
+  // --- Delete item (hard) ---
+  async deleteItem(item: ChecklistItem) {
+    if (!confirm(`Delete "${item.title}"? This cannot be undone.`)) return;
+    try {
+      await this.checklistService.deleteItem(item.id);
+      await this.loadData();
+    } catch (err) {
+      console.error('[Checklist] delete error:', err);
+      this.notifications.error('Failed to delete checklist item');
     }
   }
 
@@ -878,6 +922,7 @@ export class ChecklistComponent implements OnInit, OnDestroy, AfterViewInit {
       await this.loadData();
     } catch (err) {
       console.error('[Checklist] toggleActive error:', err);
+      this.notifications.error('Failed to update item');
     }
   }
 
@@ -899,7 +944,7 @@ export class ChecklistComponent implements OnInit, OnDestroy, AfterViewInit {
       await this.loadData();
     } catch (err) {
       console.error('[Checklist] regenerate error:', err);
-      alert('Failed to generate checklist. Please try again.');
+      this.notifications.error('Failed to generate checklist. Please try again.');
     } finally {
       this.generating.set(false);
     }

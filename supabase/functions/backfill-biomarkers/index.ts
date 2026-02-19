@@ -4,6 +4,7 @@
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { normalizeBiomarkerValue, convertRefRange } from "../_shared/biomarker-units.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -14,179 +15,142 @@ const corsHeaders = {
 };
 
 // ============================================================
-// BIOMARKER ALIASES — Normalize names to canonical form
-// Keys must be lowercase. Maps to { name, code, category }
+// CATEGORY MAPPING — Map test_catalog categories to internal codes
+// test_catalog uses display names like "Lipid Profile", "Blood Sugar"
+// biomarker_history uses short codes like "lipid", "diabetes"
 // ============================================================
 
-const BIOMARKER_ALIASES: Record<string, { name: string; code: string; category: string }> = {
-  // Lipid
-  "triglycerides": { name: "Triglycerides", code: "TG", category: "lipid" },
-  "serum triglycerides": { name: "Triglycerides", code: "TG", category: "lipid" },
-  "tg": { name: "Triglycerides", code: "TG", category: "lipid" },
-  "total cholesterol": { name: "Total Cholesterol", code: "TC", category: "lipid" },
-  "hdl cholesterol": { name: "HDL Cholesterol", code: "HDL", category: "lipid" },
-  "hdl-c": { name: "HDL Cholesterol", code: "HDL", category: "lipid" },
-  "hdl": { name: "HDL Cholesterol", code: "HDL", category: "lipid" },
-  "ldl cholesterol": { name: "LDL Cholesterol", code: "LDL", category: "lipid" },
-  "ldl-c": { name: "LDL Cholesterol", code: "LDL", category: "lipid" },
-  "ldl-c (direct)": { name: "LDL Cholesterol", code: "LDL", category: "lipid" },
-  "ldl cholesterol (direct)": { name: "LDL Cholesterol", code: "LDL", category: "lipid" },
-  "ldl": { name: "LDL Cholesterol", code: "LDL", category: "lipid" },
-  "vldl": { name: "VLDL", code: "VLDL", category: "lipid" },
-  "vldl cholesterol": { name: "VLDL", code: "VLDL", category: "lipid" },
-  "non-hdl cholesterol": { name: "Non-HDL Cholesterol", code: "NON_HDL", category: "lipid" },
-  "tc/hdl ratio": { name: "TC/HDL Ratio", code: "TC_HDL", category: "lipid" },
-  "ldl/hdl ratio": { name: "LDL/HDL Ratio", code: "LDL_HDL", category: "lipid" },
-
-  // Diabetes
-  "fasting glucose": { name: "Fasting Glucose", code: "FG", category: "diabetes" },
-  "fasting blood sugar": { name: "Fasting Glucose", code: "FG", category: "diabetes" },
-  "fbs": { name: "Fasting Glucose", code: "FG", category: "diabetes" },
-  "blood sugar fasting": { name: "Fasting Glucose", code: "FG", category: "diabetes" },
-  "glucose fasting": { name: "Fasting Glucose", code: "FG", category: "diabetes" },
-  "glucose, fasting": { name: "Fasting Glucose", code: "FG", category: "diabetes" },
-  "blood glucose fasting": { name: "Fasting Glucose", code: "FG", category: "diabetes" },
-  "hba1c": { name: "HbA1c", code: "HBA1C", category: "diabetes" },
-  "glycated haemoglobin": { name: "HbA1c", code: "HBA1C", category: "diabetes" },
-  "glycosylated hemoglobin": { name: "HbA1c", code: "HBA1C", category: "diabetes" },
-  "fasting insulin": { name: "Fasting Insulin", code: "FI", category: "diabetes" },
-  "insulin fasting": { name: "Fasting Insulin", code: "FI", category: "diabetes" },
-  "insulin, fasting": { name: "Fasting Insulin", code: "FI", category: "diabetes" },
-  "homa-ir": { name: "HOMA-IR", code: "HOMA_IR", category: "diabetes" },
-  "pp glucose": { name: "PP Glucose", code: "PPG", category: "diabetes" },
-  "post prandial glucose": { name: "PP Glucose", code: "PPG", category: "diabetes" },
-  "post-prandial glucose": { name: "PP Glucose", code: "PPG", category: "diabetes" },
-  "random glucose": { name: "Random Glucose", code: "RG", category: "diabetes" },
-  "average blood glucose": { name: "Average Blood Glucose", code: "ABG", category: "diabetes" },
-
-  // Thyroid
-  "tsh": { name: "TSH", code: "TSH", category: "thyroid" },
-  "thyroid stimulating hormone": { name: "TSH", code: "TSH", category: "thyroid" },
-  "t3": { name: "T3", code: "T3", category: "thyroid" },
-  "total t3": { name: "T3", code: "T3", category: "thyroid" },
-  "free t3": { name: "Free T3", code: "FT3", category: "thyroid" },
-  "ft3": { name: "Free T3", code: "FT3", category: "thyroid" },
-  "t4": { name: "T4", code: "T4", category: "thyroid" },
-  "total t4": { name: "T4", code: "T4", category: "thyroid" },
-  "free t4": { name: "Free T4", code: "FT4", category: "thyroid" },
-  "ft4": { name: "Free T4", code: "FT4", category: "thyroid" },
-
-  // Liver
-  "sgot": { name: "SGOT (AST)", code: "AST", category: "liver" },
-  "sgot (ast)": { name: "SGOT (AST)", code: "AST", category: "liver" },
-  "ast": { name: "SGOT (AST)", code: "AST", category: "liver" },
-  "sgpt": { name: "SGPT (ALT)", code: "ALT", category: "liver" },
-  "sgpt (alt)": { name: "SGPT (ALT)", code: "ALT", category: "liver" },
-  "alt": { name: "SGPT (ALT)", code: "ALT", category: "liver" },
-  "alkaline phosphatase": { name: "Alkaline Phosphatase", code: "ALP", category: "liver" },
-  "alp": { name: "Alkaline Phosphatase", code: "ALP", category: "liver" },
-  "ggt": { name: "GGT", code: "GGT", category: "liver" },
-  "gamma gt": { name: "GGT", code: "GGT", category: "liver" },
-  "ggtp": { name: "GGT", code: "GGT", category: "liver" },
-  "total bilirubin": { name: "Total Bilirubin", code: "TBIL", category: "liver" },
-  "direct bilirubin": { name: "Direct Bilirubin", code: "DBIL", category: "liver" },
-  "indirect bilirubin": { name: "Indirect Bilirubin", code: "IBIL", category: "liver" },
-  "total protein": { name: "Total Protein", code: "TP", category: "liver" },
-  "albumin": { name: "Albumin", code: "ALB", category: "liver" },
-  "globulin": { name: "Globulin", code: "GLOB", category: "liver" },
-  "a/g ratio": { name: "A/G Ratio", code: "AG", category: "liver" },
-  "albumin/globulin ratio": { name: "A/G Ratio", code: "AG", category: "liver" },
-
-  // Kidney
-  "creatinine": { name: "Creatinine", code: "CREAT", category: "kidney" },
-  "serum creatinine": { name: "Creatinine", code: "CREAT", category: "kidney" },
-  "blood urea": { name: "Blood Urea", code: "UREA", category: "kidney" },
-  "bun": { name: "BUN", code: "BUN", category: "kidney" },
-  "blood urea nitrogen": { name: "BUN", code: "BUN", category: "kidney" },
-  "uric acid": { name: "Uric Acid", code: "UA", category: "kidney" },
-  "egfr": { name: "eGFR", code: "EGFR", category: "kidney" },
-
-  // Vitamins & Minerals
-  "vitamin d": { name: "Vitamin D", code: "VIT_D", category: "vitamin" },
-  "vitamin d (25-oh)": { name: "Vitamin D", code: "VIT_D", category: "vitamin" },
-  "25-oh vitamin d": { name: "Vitamin D", code: "VIT_D", category: "vitamin" },
-  "25 hydroxy vitamin d": { name: "Vitamin D", code: "VIT_D", category: "vitamin" },
-  "vitamin d total": { name: "Vitamin D", code: "VIT_D", category: "vitamin" },
-  "vitamin b12": { name: "Vitamin B12", code: "VIT_B12", category: "vitamin" },
-  "b12": { name: "Vitamin B12", code: "VIT_B12", category: "vitamin" },
-  "folate": { name: "Folate", code: "FOLATE", category: "vitamin" },
-  "folic acid": { name: "Folate", code: "FOLATE", category: "vitamin" },
-  "iron": { name: "Iron", code: "IRON", category: "vitamin" },
-  "serum iron": { name: "Iron", code: "IRON", category: "vitamin" },
-  "ferritin": { name: "Ferritin", code: "FERRITIN", category: "vitamin" },
-  "tibc": { name: "TIBC", code: "TIBC", category: "vitamin" },
-  "total iron binding capacity": { name: "TIBC", code: "TIBC", category: "vitamin" },
-  "transferrin saturation": { name: "Transferrin Saturation", code: "TSAT", category: "vitamin" },
-  "calcium": { name: "Calcium", code: "CA", category: "vitamin" },
-  "serum calcium": { name: "Calcium", code: "CA", category: "vitamin" },
-  "magnesium": { name: "Magnesium", code: "MG", category: "vitamin" },
-  "serum magnesium": { name: "Magnesium", code: "MG", category: "vitamin" },
-  "phosphorus": { name: "Phosphorus", code: "PHOS", category: "vitamin" },
-  "serum phosphorus": { name: "Phosphorus", code: "PHOS", category: "vitamin" },
-  "sodium": { name: "Sodium", code: "NA", category: "vitamin" },
-  "potassium": { name: "Potassium", code: "K", category: "vitamin" },
-  "chloride": { name: "Chloride", code: "CL", category: "vitamin" },
-
-  // Blood Count
-  "hemoglobin": { name: "Hemoglobin", code: "HB", category: "blood_count" },
-  "haemoglobin": { name: "Hemoglobin", code: "HB", category: "blood_count" },
-  "hb": { name: "Hemoglobin", code: "HB", category: "blood_count" },
-  "rbc count": { name: "RBC Count", code: "RBC", category: "blood_count" },
-  "total rbc": { name: "RBC Count", code: "RBC", category: "blood_count" },
-  "wbc count": { name: "WBC Count", code: "WBC", category: "blood_count" },
-  "total leucocyte count": { name: "WBC Count", code: "WBC", category: "blood_count" },
-  "tlc": { name: "WBC Count", code: "WBC", category: "blood_count" },
-  "platelet count": { name: "Platelet Count", code: "PLT", category: "blood_count" },
-  "platelets": { name: "Platelet Count", code: "PLT", category: "blood_count" },
-  "pcv": { name: "PCV (Hematocrit)", code: "HCT", category: "blood_count" },
-  "hematocrit": { name: "PCV (Hematocrit)", code: "HCT", category: "blood_count" },
-  "hct": { name: "PCV (Hematocrit)", code: "HCT", category: "blood_count" },
-  "mcv": { name: "MCV", code: "MCV", category: "blood_count" },
-  "mch": { name: "MCH", code: "MCH", category: "blood_count" },
-  "mchc": { name: "MCHC", code: "MCHC", category: "blood_count" },
-  "rdw": { name: "RDW", code: "RDW", category: "blood_count" },
-  "rdw-cv": { name: "RDW", code: "RDW", category: "blood_count" },
-  "esr": { name: "ESR", code: "ESR", category: "blood_count" },
-  "erythrocyte sedimentation rate": { name: "ESR", code: "ESR", category: "blood_count" },
-  "neutrophils": { name: "Neutrophils", code: "NEUT", category: "blood_count" },
-  "lymphocytes": { name: "Lymphocytes", code: "LYMPH", category: "blood_count" },
-  "monocytes": { name: "Monocytes", code: "MONO", category: "blood_count" },
-  "eosinophils": { name: "Eosinophils", code: "EOS", category: "blood_count" },
-  "basophils": { name: "Basophils", code: "BASO", category: "blood_count" },
-  "mpv": { name: "MPV", code: "MPV", category: "blood_count" },
-  "mean platelet volume": { name: "MPV", code: "MPV", category: "blood_count" },
-
-  // Inflammation
-  "crp": { name: "CRP", code: "CRP", category: "inflammation" },
-  "hs-crp": { name: "hs-CRP", code: "HSCRP", category: "inflammation" },
-  "c-reactive protein": { name: "CRP", code: "CRP", category: "inflammation" },
-  "high sensitivity crp": { name: "hs-CRP", code: "HSCRP", category: "inflammation" },
-
-  // Hormones
-  "testosterone": { name: "Testosterone", code: "TESTO", category: "hormone" },
-  "free testosterone": { name: "Free Testosterone", code: "FTESTO", category: "hormone" },
-  "dhea-s": { name: "DHEA-S", code: "DHEAS", category: "hormone" },
-  "cortisol": { name: "Cortisol", code: "CORTISOL", category: "hormone" },
-  "prolactin": { name: "Prolactin", code: "PRL", category: "hormone" },
-  "lh": { name: "LH", code: "LH", category: "hormone" },
-  "fsh": { name: "FSH", code: "FSH", category: "hormone" },
-  "estradiol": { name: "Estradiol", code: "E2", category: "hormone" },
-  "progesterone": { name: "Progesterone", code: "PROG", category: "hormone" },
-  "psa": { name: "PSA", code: "PSA", category: "hormone" },
-  "prostate specific antigen": { name: "PSA", code: "PSA", category: "hormone" },
+const CATEGORY_MAP: Record<string, string> = {
+  "lipid profile": "lipid",
+  "blood sugar": "diabetes",
+  "thyroid": "thyroid",
+  "liver function": "liver",
+  "kidney function": "kidney",
+  "vitamins": "vitamin",
+  "complete blood count": "blood_count",
+  "cardiac markers": "cardiac",
+  "hormones": "hormone",
+  "urine analysis": "urine",
+  "inflammatory markers": "inflammation",
+  "hormone panel": "hormone",
+  "iron studies": "vitamin",
+  "vital signs": "other",
+  "electrolytes": "kidney",
+  "other": "other",
 };
 
 /**
- * Normalize a test name to its canonical biomarker name/code/category.
- * Returns null if the test is not a trackable numeric biomarker.
+ * Map a test_catalog category (e.g., "Lipid Profile") to an internal
+ * category code (e.g., "lipid"). Falls back to "other" if unknown.
  */
-function normalizeBiomarker(testName: string): { name: string; code: string; category: string } | null {
+function mapCategory(catalogCategory: string): string {
+  return CATEGORY_MAP[catalogCategory.toLowerCase()] || "other";
+}
+
+/**
+ * Generate a short alphanumeric code from a standardized name.
+ * e.g. "CA 72.4" → "CA72_4", "Apolipoprotein B" → "APOB"
+ */
+function generateCode(name: string): string {
+  return name
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, "_")
+    .replace(/_+/g, "_")
+    .replace(/^_|_$/g, "")
+    .substring(0, 20);
+}
+
+// ============================================================
+// Dynamic Alias Lookup — built from test_catalog at runtime
+// ============================================================
+
+interface BiomarkerInfo {
+  name: string;
+  code: string;
+  category: string;
+}
+
+/**
+ * Normalize a name for fuzzy matching:
+ * - lowercase, strip hyphens/dots/brackets, collapse whitespace
+ * e.g., "CA-72.4" → "ca 72 4", "CA 72.4" → "ca 72 4"
+ */
+function normalizeForMatch(name: string): string {
+  return name
+    .toLowerCase()
+    .trim()
+    .replace(/[-–—]/g, " ")     // hyphens → spaces
+    .replace(/\./g, " ")         // dots → spaces
+    .replace(/[()[\]{}]/g, "")   // remove brackets
+    .replace(/\s+/g, " ")       // collapse whitespace
+    .trim();
+}
+
+/**
+ * Load the full test_catalog from Supabase and build a lookup map.
+ * Keys are BOTH lowercase AND normalized (fuzzy) forms.
+ * This replaces the old hardcoded BIOMARKER_ALIASES dictionary.
+ */
+async function buildAliasLookup(
+  supabaseAdmin: ReturnType<typeof createClient>,
+): Promise<Record<string, BiomarkerInfo>> {
+  const { data: catalog, error } = await supabaseAdmin
+    .from("test_catalog")
+    .select("standardized_name, aliases, category");
+
+  if (error) {
+    console.error("[backfill-biomarkers] Failed to load test_catalog:", error.message);
+    throw new Error(`Failed to load test_catalog: ${error.message}`);
+  }
+
+  const lookup: Record<string, BiomarkerInfo> = {};
+
+  for (const entry of catalog || []) {
+    const stdName = entry.standardized_name as string;
+    const category = mapCategory(entry.category as string);
+    const code = generateCode(stdName);
+
+    const info: BiomarkerInfo = { name: stdName, code, category };
+
+    // Add exact lowercase AND normalized form
+    lookup[stdName.toLowerCase()] = info;
+    lookup[normalizeForMatch(stdName)] = info;
+
+    // Add all aliases (exact lowercase AND normalized)
+    const aliases = entry.aliases as string[];
+    if (Array.isArray(aliases)) {
+      for (const alias of aliases) {
+        if (alias && typeof alias === "string") {
+          lookup[alias.toLowerCase().trim()] = info;
+          lookup[normalizeForMatch(alias)] = info;
+        }
+      }
+    }
+  }
+
+  console.log(`[backfill-biomarkers] Loaded ${catalog?.length ?? 0} catalog entries → ${Object.keys(lookup).length} aliases`);
+  return lookup;
+}
+
+/**
+ * Normalize a test name to its canonical biomarker using the dynamic lookup.
+ * Tries exact match, then normalized match, then stripped prefix/suffix variants.
+ * Returns null if the test is not found in the catalog.
+ */
+function normalizeBiomarker(
+  testName: string,
+  lookup: Record<string, BiomarkerInfo>,
+): BiomarkerInfo | null {
   const key = testName.toLowerCase().trim();
 
-  // Direct match
-  if (BIOMARKER_ALIASES[key]) return BIOMARKER_ALIASES[key];
+  // 1. Direct exact match
+  if (lookup[key]) return lookup[key];
 
-  // Partial match — try stripping common prefixes/suffixes
+  // 2. Normalized match (strips hyphens, dots, brackets)
+  const normalized = normalizeForMatch(testName);
+  if (lookup[normalized]) return lookup[normalized];
+
+  // 3. Strip common prefixes/suffixes and try both exact + normalized
   const stripped = key
     .replace(/^serum\s+/i, "")
     .replace(/^s\.\s*/i, "")
@@ -194,12 +158,13 @@ function normalizeBiomarker(testName: string): { name: string; code: string; cat
     .replace(/\s*\(.*\)\s*$/, "") // remove parenthetical like "(Direct)"
     .trim();
 
-  if (BIOMARKER_ALIASES[stripped]) return BIOMARKER_ALIASES[stripped];
+  if (lookup[stripped]) return lookup[stripped];
+  const strippedNorm = normalizeForMatch(stripped);
+  if (lookup[strippedNorm]) return lookup[strippedNorm];
 
-  // Check if any alias key is contained in the test name
-  for (const [alias, info] of Object.entries(BIOMARKER_ALIASES)) {
-    if (key === alias || stripped === alias) return info;
-  }
+  // 4. Try removing "serum" from end
+  const stripped2 = key.replace(/\s+serum$/i, "").trim();
+  if (lookup[stripped2]) return lookup[stripped2];
 
   return null;
 }
@@ -243,11 +208,33 @@ Deno.serve(async (req: Request) => {
     return new Response("ok", { headers: corsHeaders });
   }
 
+  // Auth gate — reject unauthenticated requests
+  const authHeader = req.headers.get('Authorization');
+  if (!authHeader) {
+    return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+      status: 401,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+    });
+  }
+  const supabaseClient = createClient(
+    Deno.env.get('SUPABASE_URL')!,
+    Deno.env.get('SUPABASE_ANON_KEY')!
+  );
+  const { data: { user }, error: authError } = await supabaseClient.auth.getUser(
+    authHeader.replace('Bearer ', '')
+  );
+  if (authError || !user) {
+    return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+      status: 401,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+    });
+  }
+
   const supabaseAdmin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 
   try {
     const body = await req.json();
-    const { user_id, report_id } = body;
+    const { user_id, report_id, profile_id } = body;
 
     if (!user_id) {
       return new Response(
@@ -256,9 +243,124 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    console.log(`[backfill-biomarkers] Starting for user=${user_id}, report_id=${report_id ?? "ALL"}`);
+    // Profile fallback: get default profile if not provided
+    let effectiveProfileId = profile_id;
+    if (!effectiveProfileId && user_id) {
+      const { data: defaultProfile } = await supabaseAdmin
+        .from('health_profiles')
+        .select('id')
+        .eq('auth_user_id', user_id)
+        .eq('is_default', true)
+        .maybeSingle();
+      effectiveProfileId = defaultProfile?.id || '';
+    }
+
+    console.log(`[backfill-biomarkers] Starting for user=${user_id}, report_id=${report_id ?? "ALL"}, profile_id=${effectiveProfileId}`);
+
+    // 0a. Self-heal: Ensure commonly missing catalog entries exist
+    // These inserts use upsert with onConflict to avoid duplicates
+    const missingEntries = [
+      { standardized_name: "GFR Category", aliases: ["GFR Stage", "CKD Stage", "eGFR Category", "eGFR Stage", "Kidney Stage"], category: "Kidney Function", unit: "", reference_range: {} },
+      { standardized_name: "Urine Specific Gravity", aliases: ["Specific Gravity (Urine)", "SG (Urine)", "Urine SG", "Specific Gravity"], category: "Urine Analysis", unit: "", reference_range: { default: { low: 1.005, high: 1.030 } } },
+      { standardized_name: "Urine pH", aliases: ["pH (Urine)"], category: "Urine Analysis", unit: "", reference_range: { default: { low: 4.5, high: 8.0 } } },
+      { standardized_name: "Urine Protein", aliases: ["Protein (Urine)", "Proteinuria"], category: "Urine Analysis", unit: "", reference_range: {} },
+      { standardized_name: "Urine Glucose", aliases: ["Glucose (Urine)", "Sugar (Urine)", "Urine Sugar"], category: "Urine Analysis", unit: "", reference_range: {} },
+      { standardized_name: "AST/ALT Ratio", aliases: ["De Ritis Ratio", "SGOT/SGPT Ratio", "AST ALT Ratio"], category: "Liver Function", unit: "", reference_range: { default: { low: 0.7, high: 1.5 } } },
+      { standardized_name: "CK-MB", aliases: ["Creatine Kinase MB", "CK MB", "CKMB"], category: "Cardiac Markers", unit: "U/L", reference_range: { default: { low: 0, high: 25 } } },
+      { standardized_name: "Troponin I", aliases: ["Troponin", "cTnI", "Cardiac Troponin I", "High Sensitivity Troponin"], category: "Cardiac Markers", unit: "ng/mL", reference_range: { default: { low: 0, high: 0.04 } } },
+      { standardized_name: "D-Dimer", aliases: ["D Dimer", "DDimer", "Fibrin Degradation Products"], category: "Cardiac Markers", unit: "ng/mL", reference_range: { default: { low: 0, high: 500 } } },
+      { standardized_name: "Urine Others", aliases: ["Others (Urine)", "Other Findings (Urine)"], category: "Urine Analysis", unit: "", reference_range: {} },
+      { standardized_name: "Random Blood Sugar", aliases: ["Random Glucose", "RBS", "Random Blood Glucose", "Blood Sugar Random"], category: "Blood Sugar", unit: "mg/dL", reference_range: { default: { low: 70, high: 140 } } },
+      { standardized_name: "PDW", aliases: ["Platelet Distribution Width"], category: "Complete Blood Count", unit: "fL", reference_range: { default: { low: 9.0, high: 17.0 } } },
+      { standardized_name: "Plateletcrit", aliases: ["PCT", "Platelet Crit"], category: "Complete Blood Count", unit: "%", reference_range: { default: { low: 0.15, high: 0.40 } } },
+      { standardized_name: "P-LCR", aliases: ["Platelet Large Cell Ratio", "PLCR"], category: "Complete Blood Count", unit: "%", reference_range: { default: { low: 15, high: 35 } } },
+      { standardized_name: "Average Blood Glucose", aliases: ["ABG", "Mean Blood Glucose", "Average Glucose", "Average Estimated Glucose", "Estimated Average Glucose", "eAG"], category: "Blood Sugar", unit: "mg/dL", reference_range: { default: { low: 70, high: 126 } } },
+      // Newly discovered unmatched tests
+      { standardized_name: "SHBG", aliases: ["Sex Hormone Binding Globulin", "Sex Hormone-Binding Globulin"], category: "Hormone Panel", unit: "nmol/L", reference_range: { default: { low: 10, high: 57 } } },
+      { standardized_name: "Rheumatoid Factor", aliases: ["RF", "RA Factor", "Rheumatoid Factor Quantitative"], category: "Inflammatory Markers", unit: "IU/mL", reference_range: { default: { low: 0, high: 14 } } },
+      { standardized_name: "RDW-SD", aliases: ["Red Cell Distribution Width SD", "RDW SD"], category: "Complete Blood Count", unit: "fL", reference_range: { default: { low: 35, high: 56 } } },
+      { standardized_name: "Total IgE", aliases: ["Immunoglobulin E", "IgE Total", "Serum IgE"], category: "Inflammatory Markers", unit: "IU/mL", reference_range: { default: { low: 0, high: 100 } } },
+      { standardized_name: "Total Cholesterol/HDL Ratio", aliases: ["Total Cholesterol / HDL Ratio", "Cholesterol/HDL Ratio", "TC/HDL Ratio", "TC/HDL"], category: "Lipid Panel", unit: "", reference_range: { default: { low: 0, high: 5 } } },
+      { standardized_name: "HDL/LDL Ratio", aliases: ["HDL / LDL Ratio", "HDL LDL Ratio"], category: "Lipid Panel", unit: "", reference_range: { default: { low: 0.3, high: 1.0 } } },
+      { standardized_name: "LDL/HDL Ratio", aliases: ["LDL / HDL Ratio", "LDL HDL Ratio"], category: "Lipid Panel", unit: "", reference_range: { default: { low: 0, high: 3.5 } } },
+      { standardized_name: "UIBC", aliases: ["Unsaturated Iron Binding Capacity", "Unsaturated IBC"], category: "Iron Studies", unit: "ug/dL", reference_range: { default: { low: 150, high: 375 } } },
+      { standardized_name: "Urine Volume", aliases: ["Volume (Urine)"], category: "Urine Analysis", unit: "mL", reference_range: {} },
+      { standardized_name: "Systolic Blood Pressure", aliases: ["SBP", "Systolic BP"], category: "Vital Signs", unit: "mmHg", reference_range: { default: { low: 90, high: 120 } } },
+      { standardized_name: "Urea/Creatinine Ratio", aliases: ["BUN/Creatinine Ratio", "Urea Creatinine Ratio"], category: "Kidney Function", unit: "", reference_range: { default: { low: 10, high: 20 } } },
+      // Important clinical tests found as unmatched
+      { standardized_name: "Fasting Insulin", aliases: ["Insulin, Fasting", "Insulin Fasting", "Serum Insulin"], category: "Blood Sugar", unit: "uU/mL", reference_range: { default: { low: 2.6, high: 24.9 } } },
+      { standardized_name: "FIB-4 Index", aliases: ["FIB4 Index", "FIB-4", "Fibrosis-4 Index"], category: "Liver Function", unit: "", reference_range: { default: { low: 0, high: 1.3 } } },
+      { standardized_name: "HOMA-S", aliases: ["Insulin Sensitivity HOMA", "HOMA Sensitivity"], category: "Blood Sugar", unit: "%", reference_range: { default: { low: 50, high: 150 } } },
+      { standardized_name: "Liver Stiffness", aliases: ["Liver Stiffness Measurement (E)", "Liver Stiffness (Median)", "Fibroscan Liver Stiffness", "LSM"], category: "Liver Function", unit: "kPa", reference_range: { default: { low: 0, high: 7 } } },
+      { standardized_name: "CAP Score", aliases: ["Controlled Attenuation Parameter (CAP)", "Controlled Attenuation Parameter (Median)", "CAP", "Fibroscan CAP"], category: "Liver Function", unit: "dB/m", reference_range: { default: { low: 0, high: 238 } } },
+      { standardized_name: "Active B12", aliases: ["Holotranscobalamin", "Active Vitamin B12"], category: "Vitamins", unit: "pmol/L", reference_range: { default: { low: 37.5, high: 188 } } },
+      { standardized_name: "Methylmalonic Acid", aliases: ["MMA", "Serum MMA"], category: "Vitamins", unit: "nmol/L", reference_range: { default: { low: 0, high: 378 } } },
+      { standardized_name: "Microalbumin", aliases: ["Urine Microalbumin", "MAU"], category: "Kidney Function", unit: "mg/L", reference_range: { default: { low: 0, high: 30 } } },
+      { standardized_name: "Albumin/Creatinine Ratio", aliases: ["ACR", "Microalbumin/Creatinine Ratio", "Urine ACR"], category: "Kidney Function", unit: "mg/g creatinine", reference_range: { default: { low: 0, high: 30 } } },
+      { standardized_name: "Apo B/Apo A1 Ratio", aliases: ["Apo B / Apo A1 Ratio", "ApoB/ApoA1 Ratio"], category: "Lipid Panel", unit: "", reference_range: { default: { low: 0, high: 0.9 } } },
+      { standardized_name: "RBC Folate", aliases: ["Red Cell Folate", "Erythrocyte Folate"], category: "Vitamins", unit: "ng/mL", reference_range: { default: { low: 280, high: 791 } } },
+      { standardized_name: "IgE", aliases: ["Immunoglobulin E", "Serum IgE"], category: "Inflammatory Markers", unit: "IU/mL", reference_range: { default: { low: 0, high: 100 } } },
+    ];
+    for (const entry of missingEntries) {
+      await supabaseAdmin.from("test_catalog").upsert(
+        {
+          standardized_name: entry.standardized_name,
+          aliases: entry.aliases,
+          category: entry.category,
+          related_tests: [],
+          interpretation_context: {},
+          unit: entry.unit,
+          reference_range: entry.reference_range,
+          conditions_affected_by: [],
+        },
+        { onConflict: "standardized_name" },
+      );
+    }
+
+    // 0a2. Add missing aliases to existing catalog entries
+    // Some entries exist but are missing certain alias variants
+    const aliasUpdates: { name: string; newAliases: string[] }[] = [
+      { name: "PSA", newAliases: ["Prostate Specific Antigen", "Total PSA", "PSA Total", "S. PSA"] },
+      { name: "CA 72.4", newAliases: ["Cancer Antigen 72.4", "CA72.4", "CA 72-4", "CA72-4", "CA-72.4", "Tumor Associated Glycoprotein 72", "TAG-72"] },
+      { name: "CA 19.9", newAliases: ["Cancer Antigen 19-9", "CA19.9", "CA 19-9", "CA-19.9", "CA19-9", "Carbohydrate Antigen 19-9"] },
+    ];
+    for (const update of aliasUpdates) {
+      await supabaseAdmin.from("test_catalog")
+        .update({ aliases: update.newAliases })
+        .eq("standardized_name", update.name);
+    }
+
+    // 0b. Fix orphaned results: set profile_id for records with null profile_id
+    // This happens for data processed before the profile_id feature was added
+    const { data: orphanFix, error: orphanError } = await supabaseAdmin
+      .from("medical_record_results")
+      .update({ profile_id: effectiveProfileId })
+      .eq("user_id", user_id)
+      .is("profile_id", null);
+    if (orphanError) {
+      console.warn(`[backfill-biomarkers] Could not fix orphan profile_ids: ${orphanError.message}`);
+    } else {
+      console.log(`[backfill-biomarkers] Fixed orphan results with null profile_id`);
+    }
+
+    // 0c. Also fix orphaned medical_records with null profile_id
+    const { error: orphanRecError } = await supabaseAdmin
+      .from("medical_records")
+      .update({ profile_id: effectiveProfileId })
+      .eq("user_id", user_id)
+      .is("profile_id", null);
+    if (orphanRecError) {
+      console.warn(`[backfill-biomarkers] Could not fix orphan medical_records: ${orphanRecError.message}`);
+    }
+
+    // 0d. Load the test_catalog and build dynamic alias lookup
+    const aliasLookup = await buildAliasLookup(supabaseAdmin);
+
+    const debugMode = body.debug === true;
 
     // 1. Fetch medical_record_results (with parent medical_record for metadata)
+    // NOTE: We fetch ALL rows (not just numeric) so we can recover numeric values
+    // that were mistakenly stored in value_text by the AI extraction.
     let query = supabaseAdmin
       .from("medical_record_results")
       .select(`
@@ -266,6 +368,7 @@ Deno.serve(async (req: Request) => {
         medical_record_id,
         user_id,
         test_name_standardized,
+        test_name_original,
         value,
         value_text,
         unit,
@@ -276,7 +379,8 @@ Deno.serve(async (req: Request) => {
         medical_records!inner(id, report_date, lab_name, report_type)
       `)
       .eq("user_id", user_id)
-      .not("value", "is", null); // Only numeric values for trending
+      // Include results with matching profile_id OR null profile_id (legacy data)
+      .or(`profile_id.eq.${effectiveProfileId},profile_id.is.null`);
 
     if (report_id) {
       // report_id here is the medical_record_id
@@ -304,18 +408,60 @@ Deno.serve(async (req: Request) => {
     const rows: Record<string, unknown>[] = [];
     let normalized = 0;
     let skipped = 0;
+    let recoveredFromText = 0;
+    const unmatchedTests = new Set<string>();
+    const debugInfo: Record<string, unknown>[] = [];
+    // Track medical_record_results rows where we recovered value from value_text
+    // so we can fix the source data too
+    const sourceRowsToFix: { id: string; value: number }[] = [];
 
     for (const result of results) {
-      const testName = result.test_name_standardized;
-      if (!testName || result.value == null) {
+      const testName = result.test_name_standardized || result.test_name_original;
+      if (!testName) {
         skipped++;
         continue;
       }
 
-      // Normalize the biomarker name
-      const bio = normalizeBiomarker(testName);
+      // Try to get a numeric value. Priority:
+      // 1. result.value (already numeric)
+      // 2. Parse from result.value_text (AI sometimes puts numbers in text field)
+      let numericValue: number | null = result.value;
+      if (numericValue == null && result.value_text) {
+        // Try to extract a number from value_text
+        // Handle formats like "31.94", "< 6.9", ">200", "3-4", "1.02", etc.
+        const cleaned = result.value_text.trim()
+          .replace(/^[<>≤≥]+\s*/, "")  // strip comparison operators
+          .replace(/,/g, "");           // strip commas from "1,000"
+        const parsed = parseFloat(cleaned);
+        if (!isNaN(parsed) && isFinite(parsed)) {
+          numericValue = parsed;
+          recoveredFromText++;
+          // Track for source data fix
+          sourceRowsToFix.push({ id: result.id, value: parsed });
+        }
+      }
+
+      if (numericValue == null) {
+        // Truly non-numeric (e.g., "Negative", "None seen", "G1")
+        skipped++;
+        continue;
+      }
+
+      // Normalize the biomarker name using dynamic lookup
+      const bio = normalizeBiomarker(testName, aliasLookup);
       if (!bio) {
-        // Not a recognized biomarker — skip (e.g., qualitative tests, obscure markers)
+        // Not found in test_catalog — log for debugging
+        unmatchedTests.add(testName);
+        if (debugMode) {
+          debugInfo.push({
+            test_name: testName,
+            value: numericValue,
+            value_text: result.value_text,
+            unit: result.unit,
+            report_date: result.report_date,
+            reason: "no_catalog_match",
+          });
+        }
         skipped++;
         continue;
       }
@@ -328,15 +474,31 @@ Deno.serve(async (req: Request) => {
         continue;
       }
 
-      const status = determineStatus(
-        result.value,
+      // Normalize units to standard form
+      const normResult = normalizeBiomarkerValue(
+        bio.code,
+        numericValue,
+        result.unit,
+      );
+
+      // CRITICAL: Convert reference ranges using the SAME conversion factor
+      const convertedRefs = convertRefRange(
+        bio.code,
         result.reference_range_low,
         result.reference_range_high,
+        result.unit,
+      );
+
+      const status = determineStatus(
+        normResult.normalizedValue,
+        convertedRefs.ref_min,
+        convertedRefs.ref_max,
         result.status_flag,
       );
 
       rows.push({
         user_id: user_id,
+        profile_id: effectiveProfileId,
         report_id: result.medical_record_id,
         report_date: reportDate,
         report_name: record?.report_type ?? null,
@@ -344,47 +506,114 @@ Deno.serve(async (req: Request) => {
         biomarker_name: bio.name,
         biomarker_code: bio.code,
         category: bio.category,
-        value: result.value,
-        unit: result.unit,
-        ref_min: result.reference_range_low,
-        ref_max: result.reference_range_high,
+        value: normResult.normalizedValue,
+        unit: normResult.standardUnit,
+        ref_min: convertedRefs.ref_min,
+        ref_max: convertedRefs.ref_max,
         status: status,
+        original_value: normResult.wasConverted ? normResult.originalValue : null,
+        original_unit: normResult.wasConverted ? normResult.originalUnit : null,
+        was_converted: normResult.wasConverted,
       });
       normalized++;
+      if (normResult.wasConverted) {
+        console.log(`[backfill-biomarkers] Converted ${bio.name}: ${normResult.originalValue} ${normResult.originalUnit} → ${normResult.normalizedValue} ${normResult.standardUnit}`);
+      }
+    }
+
+    // Log unmatched tests for debugging
+    if (unmatchedTests.size > 0) {
+      console.log(`[backfill-biomarkers] Unmatched tests (${unmatchedTests.size}): ${[...unmatchedTests].join(", ")}`);
     }
 
     console.log(`[backfill-biomarkers] Normalized: ${normalized}, Skipped: ${skipped}`);
 
-    // 3. Upsert into biomarker_history (batch)
-    if (rows.length > 0) {
-      // Process in batches of 100
+    // 3. Deduplicate rows before upsert
+    // The same (profile_id, report_id, biomarker_name) can appear multiple times
+    // when the same report was processed twice or contains duplicate tests.
+    // Keep the last occurrence (most recent extraction) for each combo.
+    const deduped = new Map<string, Record<string, unknown>>();
+    for (const row of rows) {
+      const key = `${row.profile_id}|${row.report_id}|${row.biomarker_name}`;
+      deduped.set(key, row); // last wins
+    }
+    const dedupedRows = [...deduped.values()];
+    const duplicatesRemoved = rows.length - dedupedRows.length;
+    if (duplicatesRemoved > 0) {
+      console.log(`[backfill-biomarkers] Removed ${duplicatesRemoved} duplicate rows (${rows.length} → ${dedupedRows.length})`);
+    }
+
+    // 4. Upsert into biomarker_history (batch)
+    const upsertErrors: string[] = [];
+    if (dedupedRows.length > 0) {
       const batchSize = 100;
       let totalUpserted = 0;
 
-      for (let i = 0; i < rows.length; i += batchSize) {
-        const batch = rows.slice(i, i + batchSize);
-        const { error: upsertError } = await supabaseAdmin
+      for (let i = 0; i < dedupedRows.length; i += batchSize) {
+        const batch = dedupedRows.slice(i, i + batchSize);
+        const { data: upsertData, error: upsertError } = await supabaseAdmin
           .from("biomarker_history")
-          .upsert(batch, { onConflict: "user_id,report_id,biomarker_name" });
+          .upsert(batch, { onConflict: "profile_id,report_id,biomarker_name" })
+          .select("id");
 
         if (upsertError) {
-          console.error(`[backfill-biomarkers] Upsert batch error (offset ${i}):`, upsertError.message);
+          const errMsg = `Batch ${i}: ${upsertError.message} (code: ${upsertError.code}, details: ${upsertError.details})`;
+          console.error(`[backfill-biomarkers] Upsert batch error:`, errMsg);
+          upsertErrors.push(errMsg);
         } else {
-          totalUpserted += batch.length;
+          totalUpserted += (upsertData?.length ?? batch.length);
         }
       }
 
       console.log(`[backfill-biomarkers] Upserted ${totalUpserted} biomarker records`);
     }
 
+    // 4. Fix source medical_record_results: set value for rows where we recovered from value_text
+    // This ensures future queries don't have the same issue
+    let sourceFixed = 0;
+    if (sourceRowsToFix.length > 0) {
+      console.log(`[backfill-biomarkers] Fixing ${sourceRowsToFix.length} source records (value_text → value)`);
+      for (const fix of sourceRowsToFix) {
+        const { error: fixError } = await supabaseAdmin
+          .from("medical_record_results")
+          .update({ value: fix.value })
+          .eq("id", fix.id);
+        if (fixError) {
+          console.warn(`[backfill-biomarkers] Could not fix source row ${fix.id}: ${fixError.message}`);
+        } else {
+          sourceFixed++;
+        }
+      }
+      console.log(`[backfill-biomarkers] Fixed ${sourceFixed}/${sourceRowsToFix.length} source records`);
+    }
+
+    // Verify final count
+    const { count: finalCount } = await supabaseAdmin
+      .from("biomarker_history")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", user_id)
+      .eq("profile_id", effectiveProfileId);
+
+    const response: Record<string, unknown> = {
+      success: true,
+      total_results: results.length,
+      normalized: normalized,
+      skipped: skipped,
+      recovered_from_text: recoveredFromText,
+      source_records_fixed: sourceFixed,
+      upserted: dedupedRows.length,
+      duplicates_removed: duplicatesRemoved,
+      verified_bh_count: finalCount,
+      upsert_errors: upsertErrors.length > 0 ? upsertErrors : undefined,
+      unmatched_tests: [...unmatchedTests],
+      sample_row: dedupedRows.length > 0 ? dedupedRows[0] : null,
+    };
+    if (debugMode) {
+      response.debug_unmatched = debugInfo;
+    }
+
     return new Response(
-      JSON.stringify({
-        success: true,
-        total_results: results.length,
-        normalized: normalized,
-        skipped: skipped,
-        upserted: rows.length,
-      }),
+      JSON.stringify(response),
       { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 200 },
     );
   } catch (err) {

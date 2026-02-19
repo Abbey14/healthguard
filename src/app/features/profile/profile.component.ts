@@ -10,7 +10,6 @@ import { SurgicalHistoryStepComponent } from './steps/surgical-history-step.comp
 import { FamilyHistoryStepComponent } from './steps/family-history-step.component';
 import { LifestyleStepComponent } from './steps/lifestyle-step.component';
 import { WomensHealthStepComponent } from './steps/womens-health-step.component';
-import { MedicationsStepComponent } from './steps/medications-step.component';
 import { AllergiesStepComponent } from './steps/allergies-step.component';
 import { ReviewStepComponent } from './steps/review-step.component';
 
@@ -30,7 +29,6 @@ export interface WizardStep {
     FamilyHistoryStepComponent,
     LifestyleStepComponent,
     WomensHealthStepComponent,
-    MedicationsStepComponent,
     AllergiesStepComponent,
     ReviewStepComponent,
   ],
@@ -175,9 +173,8 @@ export interface WizardStep {
             @case (4) { <app-family-history-step (saved)="onStepSaved()" /> }
             @case (5) { <app-lifestyle-step (saved)="onStepSaved()" /> }
             @case (6) { <app-womens-health-step (saved)="onStepSaved()" /> }
-            @case (7) { <app-medications-step (saved)="onStepSaved()" /> }
-            @case (8) { <app-allergies-step (saved)="onStepSaved()" /> }
-            @case (9) { <app-review-step (editStep)="jumpToStep($event)" /> }
+            @case (7) { <app-allergies-step (saved)="onStepSaved()" /> }
+            @case (8) { <app-review-step (editStep)="jumpToStep($event)" /> }
           }
         }
       </div>
@@ -240,9 +237,8 @@ export class ProfileComponent implements OnInit {
     { id: 4, label: 'Family History', key: 'family' },
     { id: 5, label: 'Lifestyle', key: 'lifestyle' },
     { id: 6, label: "Women's Health", key: 'womens' },
-    { id: 7, label: 'Medicines & Supplements', key: 'medications' },
-    { id: 8, label: 'Allergies', key: 'allergies' },
-    { id: 9, label: 'Review', key: 'review' },
+    { id: 7, label: 'Allergies', key: 'allergies' },
+    { id: 8, label: 'Review', key: 'review' },
   ];
 
   visibleSteps = computed(() => {
@@ -364,7 +360,7 @@ export class ProfileComponent implements OnInit {
   async completeWizard() {
     this.saving.set(true);
     try {
-      await this.profileService.saveProfile({ profile_completed: true, wizard_current_step: 9 });
+      await this.profileService.saveProfile({ profile_completed: true, wizard_current_step: 8 });
       this.notifications.success('Health profile completed!');
       this.router.navigate(['/dashboard']);
     } catch {

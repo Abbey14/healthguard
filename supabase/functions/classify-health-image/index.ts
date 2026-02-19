@@ -7,18 +7,20 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { handleCors, jsonResponse, errorResponse } from "../_shared/cors.ts";
 import { extractJSON } from "../_shared/json-parser.ts";
+import { VISION_MODEL, estimateModelCost } from "../_shared/model-config.ts";
 
 const OPENROUTER_API_KEY = Deno.env.get("OPENROUTER_API_KEY");
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
-// Claude Sonnet for reliable vision classification + extraction
-const MODEL = "anthropic/claude-sonnet-4";
+// Gemini Flash for fast, cheap vision classification + extraction
+const MODEL = VISION_MODEL;
 
 interface ClassifyRequest {
   image_data_url: string;       // data:image/jpeg;base64,...
   context_hint?: string;        // 'wearable' | 'body_composition' | 'medical_report' | etc.
   user_id: string;
+  profile_id?: string;
 }
 
 interface ClassifyResponse {
@@ -271,7 +273,7 @@ Deno.serve(async (req: Request) => {
     }
 
     const body: ClassifyRequest = await req.json();
-    const { image_data_url, context_hint, user_id } = body;
+    const { image_data_url, context_hint, user_id, profile_id } = body;
 
     if (!user_id) {
       return errorResponse("user_id is required", 400);
@@ -280,37 +282,67 @@ Deno.serve(async (req: Request) => {
       return errorResponse("image_data_url is required", 400);
     }
 
+    // Profile fallback: get default profile if not provided
+    const supabaseFallback = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
+    let effectiveProfileId = profile_id || '';
+    if (!effectiveProfileId && user_id) {
+      const { data: defaultProfile } = await supabaseFallback
+        .from('health_profiles')
+        .select('id')
+        .eq('auth_user_id', user_id)
+        .eq('is_default', true)
+        .maybeSingle();
+      effectiveProfileId = defaultProfile?.id || '';
+    }
+
     console.log("=== CLASSIFY HEALTH IMAGE ===");
     console.log(`[classify] User: ${user_id}, hint: ${context_hint || 'none'}, image size: ~${Math.round(image_data_url.length / 1024)}KB`);
 
     // --------------------------------------------------------
     // Call AI Vision — single call for classify + extract
+    // Timeout: 50 seconds to prevent stuck "Processing" state
     // --------------------------------------------------------
     const prompt = buildPrompt(context_hint);
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 50_000);
 
-    const aiResponse = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${OPENROUTER_API_KEY}`,
-        "HTTP-Referer": "https://healthguard.app",
-        "X-Title": "HealthGuard Image Classifier",
-      },
-      body: JSON.stringify({
-        model: MODEL,
-        messages: [
-          {
-            role: "user",
-            content: [
-              { type: "image_url", image_url: { url: image_data_url } },
-              { type: "text", text: prompt },
-            ],
-          },
-        ],
-        max_tokens: 3000,
-        temperature: 0.1,
-      }),
-    });
+    let aiResponse: Response;
+    try {
+      aiResponse = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${OPENROUTER_API_KEY}`,
+          "HTTP-Referer": "https://healthguard.app",
+          "X-Title": "HealthGuard Image Classifier",
+        },
+        body: JSON.stringify({
+          model: MODEL,
+          messages: [
+            {
+              role: "user",
+              content: [
+                { type: "image_url", image_url: { url: image_data_url } },
+                { type: "text", text: prompt },
+              ],
+            },
+          ],
+          max_tokens: 3000,
+          temperature: 0.1,
+        }),
+        signal: controller.signal,
+      });
+    } catch (fetchErr) {
+      clearTimeout(timeoutId);
+      const isTimeout = fetchErr instanceof DOMException && fetchErr.name === "AbortError";
+      console.error(`[classify] ${isTimeout ? 'TIMEOUT' : 'Fetch error'}:`, fetchErr);
+      return errorResponse(
+        isTimeout ? "Classification timed out. Please try again." : `AI request failed: ${(fetchErr as Error).message}`,
+        isTimeout ? 504 : 502,
+      );
+    } finally {
+      clearTimeout(timeoutId);
+    }
 
     if (!aiResponse.ok) {
       const errText = await aiResponse.text();
@@ -344,9 +376,7 @@ Deno.serve(async (req: Request) => {
     // --------------------------------------------------------
     // Estimate cost
     // --------------------------------------------------------
-    const inputCost = ((usage.prompt_tokens || 0) / 1_000_000) * 3.0;   // Claude Sonnet input
-    const outputCost = ((usage.completion_tokens || 0) / 1_000_000) * 15.0; // Claude Sonnet output
-    const totalCost = Math.round((inputCost + outputCost) * 1_000_000) / 1_000_000;
+    const totalCost = estimateModelCost(MODEL, usage);
     const processingTime = Date.now() - startTime;
 
     // --------------------------------------------------------
@@ -358,6 +388,7 @@ Deno.serve(async (req: Request) => {
       .from("health_image_captures")
       .insert({
         user_id,
+        profile_id: effectiveProfileId,
         image_url: image_data_url.substring(0, 100) + "...", // Don't store full base64 in DB
         image_type: parsed.image_type,
         classification_confidence: parsed.classification_confidence,

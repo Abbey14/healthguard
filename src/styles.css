@@ -45,7 +45,76 @@
   --color-danger-700: #b91c1c;
   --color-danger-800: #991b1b;
 
-  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-sans: 'DM Sans', 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+/* ============================
+   Design System — Phase 4
+   ============================ */
+:root {
+  /* Background */
+  --hg-bg-primary: #f8fafc;
+  --hg-bg-secondary: #ffffff;
+  --hg-bg-tertiary: #f1f5f9;
+  --hg-border-light: #e9ecf1;
+  --hg-border-subtle: #f1f5f9;
+
+  /* Text */
+  --hg-text-primary: #0f172a;
+  --hg-text-secondary: #475569;
+  --hg-text-tertiary: #94a3b8;
+  --hg-text-muted: #cbd5e1;
+
+  /* Brand */
+  --hg-brand: #16a34a;
+  --hg-brand-light: #dcfce7;
+  --hg-brand-bg: #f0fdf4;
+
+  /* Score colors */
+  --hg-score-excellent: #16a34a;
+  --hg-score-good: #2563eb;
+  --hg-score-fair: #d97706;
+  --hg-score-poor: #ea580c;
+  --hg-score-critical: #dc2626;
+
+  /* Pillar gradients */
+  --hg-pillar-cardio-bg: linear-gradient(135deg, #fff1f2, #fecdd3);
+  --hg-pillar-cardio-accent: #e11d48;
+  --hg-pillar-cardio-text: #9f1239;
+
+  --hg-pillar-recovery-bg: linear-gradient(135deg, #eef2ff, #e0e7ff);
+  --hg-pillar-recovery-accent: #7c3aed;
+  --hg-pillar-recovery-text: #4c1d95;
+
+  --hg-pillar-fitness-bg: linear-gradient(135deg, #f0fdf4, #dcfce7);
+  --hg-pillar-fitness-accent: #16a34a;
+  --hg-pillar-fitness-text: #14532d;
+
+  --hg-pillar-stress-bg: linear-gradient(135deg, #fffbeb, #fef3c7);
+  --hg-pillar-stress-accent: #d97706;
+  --hg-pillar-stress-text: #78350f;
+
+  --hg-pillar-body-bg: linear-gradient(135deg, #eff6ff, #dbeafe);
+  --hg-pillar-body-accent: #2563eb;
+  --hg-pillar-body-text: #1e3a5f;
+
+  /* Shadows */
+  --hg-shadow-sm: 0 1px 3px rgba(0,0,0,0.03);
+  --hg-shadow-md: 0 4px 6px rgba(0,0,0,0.04);
+
+  /* Radius */
+  --hg-radius-sm: 8px;
+  --hg-radius-md: 12px;
+  --hg-radius-lg: 16px;
+  --hg-radius-xl: 20px;
+
+  /* Sidebar */
+  --hg-sidebar-width: 224px;
+}
+
+/* Display font for scores and headings */
+.font-display {
+  font-family: 'Fraunces', Georgia, serif;
 }
 
 /* Base resets */
@@ -53,10 +122,65 @@ body {
   @apply bg-gray-50 text-gray-800 antialiased;
   font-family: var(--font-sans);
   font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  -webkit-text-size-adjust: 100%;
+  overflow-x: hidden;
+}
+
+html {
+  overflow-x: hidden;
+  /* Prevent double-tap zoom on interactive elements */
+  touch-action: manipulation;
 }
 
 * {
   @apply border-gray-200;
+}
+
+/* ============================
+   Mobile Touch + Interaction
+   ============================ */
+
+/* Fix text size in inputs on iOS (prevents zoom on focus) */
+@media (max-width: 767px) {
+  input, textarea, select {
+    font-size: 16px !important;
+  }
+
+  /* Prevent text selection on interactive elements */
+  button, a, [role="button"] {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  /* Smooth momentum scrolling on iOS */
+  .overflow-y-auto, .overflow-auto, .overflow-x-auto {
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Reduce decorative animations on mobile for performance */
+  .animate-fade-in-up {
+    animation-duration: 0.2s;
+  }
+
+  /* Tab bars scroll horizontally on mobile */
+  .tab-bar {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .tab-bar::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* ============================
+   Safe Area (notched devices)
+   ============================ */
+@supports (padding: env(safe-area-inset-bottom)) {
+  body {
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
 }
 
 /* ============================
@@ -76,6 +200,14 @@ body {
   @apply bg-gray-400;
 }
 
+/* Hide scrollbars on mobile */
+@media (max-width: 767px) {
+  ::-webkit-scrollbar {
+    width: 0;
+    height: 0;
+  }
+}
+
 /* ============================
    Global Card Styles
    ============================ */
@@ -91,19 +223,19 @@ body {
    Button Base Styles
    ============================ */
 .btn-primary {
-  @apply inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-primary-600 text-white text-sm font-medium rounded-lg hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed;
+  @apply inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-primary-600 text-white text-sm font-medium rounded-lg hover:bg-primary-700 active:bg-primary-800 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed;
 }
 
 .btn-secondary {
-  @apply inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-white text-gray-700 text-sm font-medium rounded-lg border border-gray-200 hover:bg-gray-50 hover:border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 transition-all duration-150;
+  @apply inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-white text-gray-700 text-sm font-medium rounded-lg border border-gray-200 hover:bg-gray-50 hover:border-gray-300 active:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 transition-all duration-150;
 }
 
 .btn-ghost {
-  @apply inline-flex items-center justify-center gap-2 px-3 py-2 text-gray-600 text-sm font-medium rounded-lg hover:bg-gray-100 hover:text-gray-800 transition-colors duration-150;
+  @apply inline-flex items-center justify-center gap-2 px-3 py-2 text-gray-600 text-sm font-medium rounded-lg hover:bg-gray-100 hover:text-gray-800 active:bg-gray-200 transition-colors duration-150;
 }
 
 .btn-danger {
-  @apply inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-danger-600 text-white text-sm font-medium rounded-lg hover:bg-danger-700 focus:outline-none focus:ring-2 focus:ring-danger-500 focus:ring-offset-2 transition-all duration-150;
+  @apply inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-danger-600 text-white text-sm font-medium rounded-lg hover:bg-danger-700 active:bg-danger-800 focus:outline-none focus:ring-2 focus:ring-danger-500 focus:ring-offset-2 transition-all duration-150;
 }
 
 /* ============================
@@ -129,7 +261,7 @@ body {
 }
 
 .tab-item {
-  @apply flex items-center gap-2 px-5 py-3 text-sm font-medium border-b-2 -mb-px transition-colors cursor-pointer;
+  @apply flex items-center gap-2 px-5 py-3 text-sm font-medium border-b-2 -mb-px transition-colors cursor-pointer whitespace-nowrap;
 }
 
 .tab-active {
@@ -138,6 +270,13 @@ body {
 
 .tab-inactive {
   @apply border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300;
+}
+
+/* Mobile tab sizing */
+@media (max-width: 767px) {
+  .tab-item {
+    @apply px-3 py-2.5 text-xs;
+  }
 }
 
 /* ============================
@@ -236,6 +375,17 @@ body {
   background: linear-gradient(90deg, #e5e7eb 25%, #f3f4f6 50%, #e5e7eb 75%);
   background-size: 200% 100%;
   animation: shimmer 1.5s infinite;
+}
+
+/* ============================
+   Mobile Responsive Utilities
+   ============================ */
+@media (max-width: 767px) {
+  /* Smaller page titles on mobile */
+  h1 {
+    font-size: 1.125rem !important;
+    line-height: 1.5rem !important;
+  }
 }
 
 /* ============================

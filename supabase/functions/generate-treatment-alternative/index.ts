@@ -9,6 +9,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { callOpenRouter, getModelJsonInstruction } from "../_shared/openrouter.ts";
 import { extractJSON } from "../_shared/json-parser.ts";
+import { buildFullPatientBodyContext } from "../_shared/build-patient-context.ts";
 
 // ========== CORS ==========
 const CORS_HEADERS = {
@@ -32,7 +33,7 @@ function corsError(message: string, status = 500): Response {
 // ========== CONFIG ==========
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const SINGLE_MODEL = "anthropic/claude-sonnet-4"; // Cheaper/faster for alternatives
+const SINGLE_MODEL = "anthropic/claude-sonnet-4.6"; // Cheaper/faster for alternatives
 
 // ========== DECLINE REASON CONTEXT ==========
 const DECLINE_REASON_CONTEXT: Record<string, string> = {
@@ -54,7 +55,7 @@ Deno.serve(async (req: Request) => {
 
   try {
     const body = await req.json();
-    const { treatment_plan_id, finding_name, original_item, item_type, decline_reason } = body;
+    const { treatment_plan_id, finding_name, original_item, item_type, decline_reason, profile_id } = body;
 
     if (!treatment_plan_id || !finding_name || !original_item || !item_type) {
       return corsError("Missing required fields: treatment_plan_id, finding_name, original_item, item_type", 400);
@@ -71,11 +72,26 @@ Deno.serve(async (req: Request) => {
     // Load treatment plan for context
     const { data: plan, error: planError } = await supabase
       .from("treatment_plans")
-      .select("tier_assessments, specialist_recommendations")
+      .select("user_id, tier_assessments, specialist_recommendations")
       .eq("id", treatment_plan_id)
       .single();
 
     if (planError || !plan) return corsError("Treatment plan not found", 404);
+
+    // Resolve effective profile for multi-profile data isolation
+    let effectiveProfileId = profile_id || '';
+    if (!effectiveProfileId && plan.user_id) {
+      const { data: defaultProfile } = await supabase
+        .from('health_profiles')
+        .select('id')
+        .eq('auth_user_id', plan.user_id)
+        .eq('is_default', true)
+        .maybeSingle();
+      effectiveProfileId = defaultProfile?.id || '';
+    }
+
+    // Build full patient context for better alternatives
+    const fullPatientContext = await buildFullPatientBodyContext(supabase, plan.user_id, effectiveProfileId).catch(() => "");
 
     // Find the tier assessment for this finding
     const tierAssessment = (plan.tier_assessments ?? []).find(
@@ -142,6 +158,7 @@ DECLINED ${item_type.toUpperCase()}:
 ${originalJson}
 
 ${decline_reason ? `DECLINE REASON: ${decline_reason}` : ""}
+${fullPatientContext ? `\nPATIENT CONTEXT:\n${fullPatientContext}` : ""}
 
 Return ONLY this JSON:
 ${outputSchema}`;

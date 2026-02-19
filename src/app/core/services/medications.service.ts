@@ -1,5 +1,7 @@
-import { Injectable } from '@angular/core';
+import { Injectable, Injector } from '@angular/core';
 import { SupabaseService } from './supabase.service';
+import { HealthProfileService } from './health-profile.service';
+import { todayIST } from '../../shared/utils/date.utils';
 import {
   MedicationRecord,
   MedicationInteraction,
@@ -21,6 +23,8 @@ export class MedicationsService {
   constructor(
     private supabase: SupabaseService,
     private medicinesDb: MedicinesDatabaseService,
+    private healthProfileService: HealthProfileService,
+    private injector: Injector,
   ) {}
 
   private async getUserId(): Promise<string> {
@@ -28,18 +32,26 @@ export class MedicationsService {
     return data.session?.user?.id ?? '';
   }
 
+  private getProfileId(): string {
+    return this.healthProfileService.activeProfileId() || '';
+  }
+
   // ============================
   // CRUD Operations
   // ============================
 
   async loadMedications(filters?: MedicationFilters): Promise<MedicationRecord[]> {
+    const profileId = this.getProfileId();
+    if (!profileId) return [];
+
     const userId = await this.getUserId();
     if (!userId) return [];
 
     let query = this.supabase
       .from('medications_tracker')
       .select('*, medicines(*)')
-      .eq('user_id', userId);
+      .eq('user_id', userId)
+      .eq('profile_id', profileId);
 
     if (filters?.status && filters.status !== 'all') {
       query = query.eq('status', filters.status);
@@ -65,6 +77,9 @@ export class MedicationsService {
   }
 
   async loadMedicationHistory(): Promise<MedicationRecord[]> {
+    const profileId = this.getProfileId();
+    if (!profileId) return [];
+
     const userId = await this.getUserId();
     if (!userId) return [];
 
@@ -72,6 +87,7 @@ export class MedicationsService {
       .from('medications_tracker')
       .select('*')
       .eq('user_id', userId)
+      .eq('profile_id', profileId)
       .in('status', ['completed', 'discontinued', 'paused'])
       .order('end_date', { ascending: false, nullsFirst: false });
 
@@ -83,11 +99,15 @@ export class MedicationsService {
   }
 
   async addMedication(med: Partial<MedicationRecord>): Promise<MedicationRecord> {
+    const profileId = this.getProfileId();
+    if (!profileId) throw new Error('No active profile');
+
     const userId = await this.getUserId();
     if (!userId) throw new Error('Not authenticated');
 
     const insertData = {
       user_id: userId,
+      profile_id: profileId,
       medication_name: med.medication_name,
       generic_name: med.generic_name || null,
       medication_type: med.medication_type || 'medication',
@@ -97,7 +117,7 @@ export class MedicationsService {
       route: med.route || 'oral',
       timing_instructions: med.timing_instructions || null,
       status: med.status || 'current',
-      start_date: med.start_date || new Date().toISOString().split('T')[0],
+      start_date: med.start_date || todayIST(),
       end_date: med.end_date || null,
       prescribed_by_doctor: med.prescribed_by_doctor ?? false,
       prescribing_doctor_name: med.prescribing_doctor_name || null,
@@ -124,6 +144,9 @@ export class MedicationsService {
   }
 
   async updateMedication(id: string, updates: Partial<MedicationRecord>): Promise<void> {
+    const profileId = this.getProfileId();
+    if (!profileId) return;
+
     const userId = await this.getUserId();
     if (!userId) return;
 
@@ -149,7 +172,8 @@ export class MedicationsService {
       .from('medications_tracker')
       .update(safeUpdates)
       .eq('id', id)
-      .eq('user_id', userId);
+      .eq('user_id', userId)
+      .eq('profile_id', profileId);
 
     if (error) {
       console.error('[MedicationsService] updateMedication error:', error.message);
@@ -158,6 +182,9 @@ export class MedicationsService {
   }
 
   async discontinueMedication(id: string, reason: string, endDate?: string): Promise<void> {
+    const profileId = this.getProfileId();
+    if (!profileId) return;
+
     const userId = await this.getUserId();
     if (!userId) return;
 
@@ -166,15 +193,19 @@ export class MedicationsService {
       .update({
         status: 'discontinued',
         discontinuation_reason: reason,
-        end_date: endDate || new Date().toISOString().split('T')[0],
+        end_date: endDate || todayIST(),
       })
       .eq('id', id)
-      .eq('user_id', userId);
+      .eq('user_id', userId)
+      .eq('profile_id', profileId);
 
     if (error) {
       console.error('[MedicationsService] discontinueMedication error:', error.message);
       throw error;
     }
+
+    // Sync routine: remove discontinued medication from auto-log slots (fire-and-forget)
+    this.onMedicationRemoved(id).catch(() => {});
   }
 
   async pauseMedication(id: string): Promise<void> {
@@ -186,6 +217,9 @@ export class MedicationsService {
   }
 
   async deleteMedication(id: string): Promise<void> {
+    const profileId = this.getProfileId();
+    if (!profileId) return;
+
     const userId = await this.getUserId();
     if (!userId) return;
 
@@ -193,11 +227,59 @@ export class MedicationsService {
       .from('medications_tracker')
       .delete()
       .eq('id', id)
-      .eq('user_id', userId);
+      .eq('user_id', userId)
+      .eq('profile_id', profileId);
 
     if (error) {
       console.error('[MedicationsService] deleteMedication error:', error.message);
       throw error;
+    }
+
+    // Sync routine: remove deleted medication from auto-log slots (fire-and-forget)
+    this.onMedicationRemoved(id).catch(() => {});
+  }
+
+  // ============================
+  // Routine Auto-Log Sync
+  // ============================
+
+  async onMedicationRemoved(medicationId: string): Promise<void> {
+    try {
+      // Lazy import to avoid circular dependency
+      const { RoutineService } = await import('./routine.service');
+      const routineService = this.injector.get(RoutineService);
+
+      const blueprint = await routineService.getActiveBlueprint();
+      if (!blueprint?.time_slots) return;
+
+      let updated = false;
+      const updatedSlots = blueprint.time_slots.map(slot => {
+        if (!slot.auto_log_config?.diary_entries) return slot;
+
+        const hasRemovedMed = slot.auto_log_config.diary_entries.some(
+          (e: any) => e.type === 'supplement' && e.medication_id === medicationId
+        );
+
+        if (hasRemovedMed) {
+          updated = true;
+          const filtered = slot.auto_log_config.diary_entries.filter(
+            (e: any) => !(e.type === 'supplement' && e.medication_id === medicationId)
+          );
+          return {
+            ...slot,
+            auto_log_config: { ...slot.auto_log_config, diary_entries: filtered },
+            is_auto_log: filtered.length > 0 ? slot.is_auto_log : false,
+          };
+        }
+        return slot;
+      });
+
+      if (updated) {
+        await routineService.updateBlueprint(blueprint.id, { time_slots: updatedSlots });
+        console.log('[MedicationsService] Routine updated — removed discontinued medication from auto-log');
+      }
+    } catch (err) {
+      console.warn('[MedicationsService] onMedicationRemoved failed:', err);
     }
   }
 

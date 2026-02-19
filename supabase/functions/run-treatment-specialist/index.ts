@@ -31,7 +31,7 @@ function corsError(message: string, status = 500): Response {
 // ========== CONFIG ==========
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const SINGLE_MODEL = "anthropic/claude-sonnet-4";
+const SINGLE_MODEL = "anthropic/claude-sonnet-4.6";
 
 // ========== MAIN ==========
 Deno.serve(async (req: Request) => {
@@ -43,7 +43,7 @@ Deno.serve(async (req: Request) => {
 
   try {
     const body = await req.json();
-    const { treatment_plan_id } = body;
+    const { treatment_plan_id, profile_id } = body;
 
     if (!treatment_plan_id) {
       return corsError("Missing treatment_plan_id", 400);
@@ -61,6 +61,18 @@ Deno.serve(async (req: Request) => {
 
     if (planError || !plan) return corsError("Treatment plan not found", 404);
 
+    // Resolve effective profile for multi-profile data isolation
+    let effectiveProfileId = profile_id || '';
+    if (!effectiveProfileId && plan.user_id) {
+      const { data: defaultProfile } = await supabase
+        .from('health_profiles')
+        .select('id')
+        .eq('auth_user_id', plan.user_id)
+        .eq('is_default', true)
+        .maybeSingle();
+      effectiveProfileId = defaultProfile?.id || '';
+    }
+
     const tierAssessments = plan.tier_assessments ?? [];
     if (tierAssessments.length === 0) {
       return corsError("No tier assessments found. Run tier assessment first.", 400);
@@ -72,8 +84,9 @@ Deno.serve(async (req: Request) => {
         .from("medications_tracker")
         .select("medication_name, generic_name, dosage, frequency, medicines(generic_composition, drug_class, brand_name)")
         .eq("user_id", plan.user_id)
+        .eq("profile_id", effectiveProfileId)
         .eq("is_active", true),
-      buildFullPatientBodyContext(supabase, plan.user_id).catch(() => ""),
+      buildFullPatientBodyContext(supabase, plan.user_id, effectiveProfileId).catch(() => ""),
     ]);
 
     // Load formulary for reference
@@ -118,8 +131,14 @@ CURRENT VALUE: ${assessment.current_value} ${assessment.unit}
 NORMAL RANGE: ${assessment.normal_range}
 TIER RATIONALE: ${assessment.rationale}
 
-PATIENT MEDICATIONS:
+PATIENT'S CURRENT MEDICATIONS & SUPPLEMENTS (DO NOT RECOMMEND THESE AGAIN):
   - ${medsText}
+
+CRITICAL: Review the patient's current medications list above.
+- Do NOT recommend supplements or medications the patient is already taking.
+- If a current medication needs a dosage change, mark it as "ADJUST EXISTING: [medication name]" with rationale — do NOT list it as a new recommendation.
+- Only recommend NEW additions that complement the current regimen.
+- Flag any potential interactions between existing medications and new recommendations.
 
 PRIOR FORMULARY DATA:
   ${formularyText}
@@ -299,7 +318,8 @@ Return ONLY this JSON:
         total_cost: Math.round(totalCost * 10000) / 10000,
         updated_at: new Date().toISOString(),
       })
-      .eq("id", treatment_plan_id);
+      .eq("id", treatment_plan_id)
+      .eq("profile_id", effectiveProfileId);
 
     const totalSupplements = recommendations.reduce((sum: number, r: any) => sum + (r.supplements?.length ?? 0), 0);
     const totalLifestyle = recommendations.reduce((sum: number, r: any) => sum + (r.lifestyle?.length ?? 0), 0);

@@ -3,6 +3,7 @@ import {
   OnInit, OnDestroy, effect,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { todayIST } from '../../shared/utils/date.utils';
 import { Router } from '@angular/router';
 import { Chart, registerables } from 'chart.js';
 import { WearableService } from '../../core/services/wearable.service';
@@ -26,14 +27,14 @@ type ViewState = 'dashboard' | 'form';
   imports: [FormsModule, HealthCameraComponent],
   template: `
     <!-- Page Header -->
-    <div class="flex items-center justify-between mb-6">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
       <div>
         <h1 class="text-2xl font-bold text-gray-900">Wearable & Daily Health Data</h1>
-        <p class="text-sm text-gray-500 mt-1">Track sleep, heart, activity, stress from your smartwatch or manually</p>
+        <p class="text-xs sm:text-sm text-gray-500 mt-1">Track sleep, heart, activity, stress from your smartwatch or manually</p>
       </div>
       @if (viewState() === 'dashboard') {
-        <div class="flex items-center gap-2">
-          <button (click)="showScanCamera.set(!showScanCamera())" class="px-3 py-2 border border-primary-200 text-primary-700 rounded-lg text-sm font-medium hover:bg-primary-50 transition-colors flex items-center gap-1.5"
+        <div class="flex items-center gap-2 w-full sm:w-auto shrink-0">
+          <button (click)="showScanCamera.set(!showScanCamera())" class="shrink-0 px-3 py-2 border border-primary-200 text-primary-700 rounded-lg text-sm font-medium hover:bg-primary-50 transition-colors flex items-center gap-1.5"
                   [class.bg-primary-50]="showScanCamera()" [class.border-primary-400]="showScanCamera()">
             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316z"/><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0z"/></svg>
             Scan Screenshot
@@ -504,7 +505,7 @@ export class WearableDataComponent implements OnInit, OnDestroy {
 
   // Computed: today's entry
   todayEntry = computed(() => {
-    const today = new Date().toISOString().split('T')[0];
+    const today = todayIST();
     return this.entries().find(e => e.date === today) ?? null;
   });
 
@@ -609,7 +610,7 @@ export class WearableDataComponent implements OnInit, OnDestroy {
     } catch { /* proceed to new entry */ }
 
     this.editingId = null;
-    this.formDate = new Date().toISOString().split('T')[0];
+    this.formDate = todayIST();
     this.formSource = 'manual';
     this.formDeviceName = '';
     this.formNotes = '';

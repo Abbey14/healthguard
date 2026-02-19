@@ -43,7 +43,7 @@ Deno.serve(async (req: Request) => {
 
   try {
     const body = await req.json();
-    const { treatment_plan_id } = body;
+    const { treatment_plan_id, profile_id } = body;
 
     if (!treatment_plan_id) {
       return corsError("Missing treatment_plan_id", 400);
@@ -61,6 +61,18 @@ Deno.serve(async (req: Request) => {
 
     if (planError || !plan) return corsError("Treatment plan not found", 404);
 
+    // Resolve effective profile for multi-profile data isolation
+    let effectiveProfileId = profile_id || '';
+    if (!effectiveProfileId && plan.user_id) {
+      const { data: defaultProfile } = await supabase
+        .from('health_profiles')
+        .select('id')
+        .eq('auth_user_id', plan.user_id)
+        .eq('is_default', true)
+        .maybeSingle();
+      effectiveProfileId = defaultProfile?.id || '';
+    }
+
     const tierAssessments = plan.tier_assessments ?? [];
     const specialistRecs = plan.specialist_recommendations ?? [];
     const pharmacologistReview = plan.pharmacologist_review ?? {};
@@ -73,9 +85,9 @@ Deno.serve(async (req: Request) => {
     let currentHealthScore = 0;
     const [healthScoreResult, bodyContext] = await Promise.all([
       plan.report_id
-        ? supabase.from("diagnostic_reports").select("d2_cmo_summary").eq("id", plan.report_id).single()
+        ? supabase.from("diagnostic_reports").select("d2_cmo_summary").eq("id", plan.report_id).eq("profile_id", effectiveProfileId).single()
         : Promise.resolve({ data: null }),
-      buildFullPatientBodyContext(supabase, plan.user_id).catch(() => ""),
+      buildFullPatientBodyContext(supabase, plan.user_id, effectiveProfileId).catch(() => ""),
     ]);
     currentHealthScore = healthScoreResult?.data?.d2_cmo_summary?.health_score ?? 0;
 
@@ -213,7 +225,8 @@ Return ONLY this JSON:
         generation_time_seconds: elapsed,
         updated_at: new Date().toISOString(),
       })
-      .eq("id", treatment_plan_id);
+      .eq("id", treatment_plan_id)
+      .eq("profile_id", effectiveProfileId);
 
     // Upsert supplement suggestions to formulary (fire-and-forget)
     try {

@@ -1,6 +1,8 @@
 import { Injectable } from '@angular/core';
 import { SupabaseService } from './supabase.service';
 import { ProfileService } from './profile.service';
+import { HealthProfileService } from './health-profile.service';
+import { todayIST } from '../../shared/utils/date.utils';
 import {
   WearableData,
   WearableReference,
@@ -14,7 +16,12 @@ export class WearableService {
   constructor(
     private supabase: SupabaseService,
     private profileService: ProfileService,
+    private healthProfileService: HealthProfileService,
   ) {}
+
+  private getProfileId(): string {
+    return this.healthProfileService.activeProfileId() || '';
+  }
 
   private async getUserId(): Promise<string> {
     const { data } = await this.supabase.getSession();
@@ -26,6 +33,9 @@ export class WearableService {
   // ============================
 
   async getEntries(days = 30): Promise<WearableData[]> {
+    const profileId = this.getProfileId();
+    if (!profileId) return [];
+
     const userId = await this.getUserId();
     if (!userId) return [];
 
@@ -36,6 +46,7 @@ export class WearableService {
       .from('wearable_data')
       .select('*')
       .eq('user_id', userId)
+      .eq('profile_id', profileId)
       .gte('date', cutoff.toISOString().split('T')[0])
       .order('date', { ascending: false });
 
@@ -47,6 +58,9 @@ export class WearableService {
   }
 
   async getLatestEntry(): Promise<WearableData | null> {
+    const profileId = this.getProfileId();
+    if (!profileId) return null;
+
     const userId = await this.getUserId();
     if (!userId) return null;
 
@@ -54,6 +68,7 @@ export class WearableService {
       .from('wearable_data')
       .select('*')
       .eq('user_id', userId)
+      .eq('profile_id', profileId)
       .order('date', { ascending: false })
       .limit(1)
       .maybeSingle();
@@ -66,15 +81,19 @@ export class WearableService {
   }
 
   async getTodayEntry(): Promise<WearableData | null> {
+    const profileId = this.getProfileId();
+    if (!profileId) return null;
+
     const userId = await this.getUserId();
     if (!userId) return null;
 
-    const today = new Date().toISOString().split('T')[0];
+    const today = todayIST();
 
     const { data, error } = await this.supabase
       .from('wearable_data')
       .select('*')
       .eq('user_id', userId)
+      .eq('profile_id', profileId)
       .eq('date', today)
       .eq('source', 'manual')
       .maybeSingle();
@@ -87,12 +106,16 @@ export class WearableService {
   }
 
   async addEntry(entry: Partial<WearableData>): Promise<WearableData> {
+    const profileId = this.getProfileId();
+    if (!profileId) throw new Error('No active profile');
+
     const userId = await this.getUserId();
     if (!userId) throw new Error('Not authenticated');
 
     const insertData: Record<string, unknown> = {
       user_id: userId,
-      date: entry.date || new Date().toISOString().split('T')[0],
+      profile_id: profileId,
+      date: entry.date || todayIST(),
       source: entry.source || 'manual',
       device_name: entry.device_name || null,
 
@@ -165,6 +188,9 @@ export class WearableService {
   }
 
   async updateEntry(id: string, updates: Partial<WearableData>): Promise<void> {
+    const profileId = this.getProfileId();
+    if (!profileId) return;
+
     const userId = await this.getUserId();
     if (!userId) return;
 
@@ -195,7 +221,8 @@ export class WearableService {
       .from('wearable_data')
       .update(safeUpdates)
       .eq('id', id)
-      .eq('user_id', userId);
+      .eq('user_id', userId)
+      .eq('profile_id', profileId);
 
     if (error) {
       console.error('[WearableService] updateEntry error:', error.message);
@@ -204,6 +231,9 @@ export class WearableService {
   }
 
   async deleteEntry(id: string): Promise<void> {
+    const profileId = this.getProfileId();
+    if (!profileId) return;
+
     const userId = await this.getUserId();
     if (!userId) return;
 
@@ -211,7 +241,8 @@ export class WearableService {
       .from('wearable_data')
       .delete()
       .eq('id', id)
-      .eq('user_id', userId);
+      .eq('user_id', userId)
+      .eq('profile_id', profileId);
 
     if (error) {
       console.error('[WearableService] deleteEntry error:', error.message);

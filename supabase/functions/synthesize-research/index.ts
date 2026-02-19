@@ -28,7 +28,7 @@ function corsError(message: string, status = 500): Response {
 }
 
 // ========== CONFIG ==========
-const MODEL = "anthropic/claude-sonnet-4";
+const MODEL = "anthropic/claude-sonnet-4.6";
 
 // ========== Types ==========
 interface PubMedPaper {

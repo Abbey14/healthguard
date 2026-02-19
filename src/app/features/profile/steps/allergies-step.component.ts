@@ -2,11 +2,13 @@ import { Component, OnInit, output } from '@angular/core';
 import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { ProfileService } from '../../../core/services/profile.service';
 import { NotificationService } from '../../../core/services/notification.service';
+import { SearchableSelectComponent } from '../../../shared/components/searchable-select/searchable-select.component';
+import { ALL_ALLERGENS, suggestAllergenType } from '../../../core/data/common-health-options';
 
 @Component({
   selector: 'app-allergies-step',
   standalone: true,
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, SearchableSelectComponent],
   template: `
     <div>
       <h2 class="text-lg font-semibold text-gray-900 mb-1">Allergies</h2>
@@ -35,8 +37,12 @@ import { NotificationService } from '../../../core/services/notification.service
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pr-8">
               <div>
                 <label class="block text-xs font-medium text-gray-500 mb-1">Allergen</label>
-                <input formControlName="allergen" type="text" placeholder="e.g. Penicillin, Peanuts"
-                  class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none" />
+                <app-searchable-select
+                  [options]="allergenOptions"
+                  [value]="getAllergenName(i)"
+                  placeholder="Search or type allergen..."
+                  (selected)="onAllergenSelected(i, $event)"
+                />
               </div>
               <div>
                 <label class="block text-xs font-medium text-gray-500 mb-1">Type</label>
@@ -83,6 +89,7 @@ export class AllergiesStepComponent implements OnInit {
   saved = output();
 
   form!: FormGroup;
+  allergenOptions = ALL_ALLERGENS;
   private loaded = false;
 
   get allergies(): FormArray {
@@ -109,6 +116,23 @@ export class AllergiesStepComponent implements OnInit {
 
   asAllergyGroup(control: any): FormGroup {
     return control as FormGroup;
+  }
+
+  getAllergenName(index: number): string {
+    return this.allergies.at(index)?.get('allergen')?.value || '';
+  }
+
+  onAllergenSelected(index: number, value: string) {
+    const group = this.allergies.at(index);
+    group.get('allergen')?.setValue(value);
+    // Auto-suggest type based on selected allergen
+    const currentType = group.get('allergy_type')?.value;
+    if (!currentType) {
+      const suggested = suggestAllergenType(value);
+      if (suggested) {
+        group.get('allergy_type')?.setValue(suggested);
+      }
+    }
   }
 
   private createAllergyGroup(data?: any): FormGroup {

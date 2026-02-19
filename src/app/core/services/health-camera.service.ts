@@ -7,6 +7,8 @@ import { Injectable, signal } from '@angular/core';
 import { SupabaseService } from './supabase.service';
 import { CameraService } from './camera.service';
 import { WearableService } from './wearable.service';
+import { HealthProfileService } from './health-profile.service';
+import { todayIST } from '../../shared/utils/date.utils';
 import { DiaryService } from './diary.service';
 import { WearableData } from '../models/wearable.model';
 
@@ -97,7 +99,12 @@ export class HealthCameraService {
     private cameraService: CameraService,
     private wearableService: WearableService,
     private diaryService: DiaryService,
+    private healthProfileService: HealthProfileService,
   ) {}
+
+  private getProfileId(): string {
+    return this.healthProfileService.activeProfileId() || '';
+  }
 
   private async getUserId(): Promise<string> {
     const { data } = await this.supabase.getSession();
@@ -143,6 +150,9 @@ export class HealthCameraService {
    * Returns the full classification result.
    */
   async classifyImage(imageDataUrl: string, contextHint?: string): Promise<ClassificationResult> {
+    const profileId = this.getProfileId();
+    if (!profileId) throw new Error('No active profile');
+
     this.processing.set(true);
     try {
       const userId = await this.getUserId();
@@ -151,20 +161,27 @@ export class HealthCameraService {
       // Compress before sending
       const compressed = await this.compressForAI(imageDataUrl);
 
-      // Invoke edge function
-      const { data, error } = await this.supabase
+      // Invoke edge function with timeout protection (60s)
+      const classifyPromise = this.supabase
         .functions()
         .invoke('classify-health-image', {
           body: {
             image_data_url: compressed,
             context_hint: contextHint || null,
             user_id: userId,
+            profile_id: profileId,
           },
         });
 
+      const timeoutPromise = new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error('Classification timed out. Please try again.')), 60_000)
+      );
+
+      const { data, error } = await Promise.race([classifyPromise, timeoutPromise]);
+
       if (error) {
         console.error('[HealthCameraService] classify error:', error.message);
-        throw error;
+        throw new Error(error.message || 'Classification failed');
       }
 
       // Handle string or object response
@@ -276,7 +293,7 @@ export class HealthCameraService {
 
     // Build WearableData partial from extracted data
     const entry: Partial<WearableData> = {
-      date: (data['date'] as string) || new Date().toISOString().split('T')[0],
+      date: (data['date'] as string) || todayIST(),
       source: (data['source'] as WearableData['source']) || 'other',
       device_name: (data['device_name'] as string) || null as any,
     };
@@ -345,11 +362,15 @@ export class HealthCameraService {
   }
 
   private async saveToBodyComp(data: Record<string, unknown>, summary: string): Promise<RoutingResult> {
+    const profileId = this.getProfileId();
+    if (!profileId) return { success: false, target: 'body_composition', error: 'No active profile' };
+
     const userId = await this.getUserId();
     if (!userId) throw new Error('Not authenticated');
 
     const insertData: Record<string, unknown> = {
       user_id: userId,
+      profile_id: profileId,
       measured_at: data['measured_at'] || new Date().toISOString(),
       source: 'photo_scan',
       device_model: data['device_model'] || null,
@@ -403,6 +424,8 @@ export class HealthCameraService {
     summary: string,
     imageThumbnail?: string,
   ): Promise<RoutingResult> {
+    const profileId = this.getProfileId();
+    if (!profileId) return { success: false, target: 'diary_entries', error: 'No active profile' };
     // Build natural diary text from food photo extraction
     let diaryText = '';
     let totalCalories: number | null = null;
@@ -433,11 +456,14 @@ export class HealthCameraService {
       photoMeta['_photo_type'] = 'Food Photo';
       photoMeta['_photo_type_key'] = 'food_photo';
 
+      const userId = await this.getUserId();
       Promise.resolve(
         this.supabase
           .from('lifestyle_diary')
           .update({ extracted_data: photoMeta })
           .eq('id', saved.id)
+          .eq('user_id', userId)
+          .eq('profile_id', profileId)
       ).catch((err: any) => console.warn('[HealthCameraService] photo meta attach failed:', err));
     }
 
@@ -538,6 +564,9 @@ export class HealthCameraService {
     status: 'saved' | 'discarded' | 'error',
     routedRecordId?: string,
   ): Promise<void> {
+    const profileId = this.getProfileId();
+    if (!profileId) return;
+
     const userId = await this.getUserId();
     if (!userId || !captureId) return;
 
@@ -549,6 +578,7 @@ export class HealthCameraService {
         user_confirmed: status === 'saved',
       })
       .eq('user_id', userId)
+      .eq('profile_id', profileId)
       .eq('id', captureId);
   }
 }

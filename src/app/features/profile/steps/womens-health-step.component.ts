@@ -1,7 +1,8 @@
-import { Component, OnInit, output } from '@angular/core';
+import { Component, OnInit, output, signal } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { ProfileService } from '../../../core/services/profile.service';
 import { NotificationService } from '../../../core/services/notification.service';
+import { CycleTrackingService } from '../../../core/services/cycle-tracking.service';
 
 @Component({
   selector: 'app-womens-health-step',
@@ -11,6 +12,51 @@ import { NotificationService } from '../../../core/services/notification.service
     <div>
       <h2 class="text-lg font-semibold text-gray-900 mb-1">Women's Health</h2>
       <p class="text-sm text-gray-500 mb-6">Reproductive and gynecological health information</p>
+
+      <!-- Cycle Tracking Toggle -->
+      <div class="mb-6 border rounded-lg p-4" [class]="cycleTrackingEnabled() ? 'border-rose-200 bg-rose-50' : 'border-gray-200 bg-gray-50'">
+        <div class="flex items-center justify-between">
+          <div class="flex items-start gap-3">
+            <span class="text-xl mt-0.5">&#x1F338;</span>
+            <div>
+              <h3 class="text-sm font-semibold text-gray-900">Enable Cycle Tracking</h3>
+              <p class="text-xs text-gray-500 mt-0.5">Track menstrual cycles, symptoms, and hormonal health</p>
+            </div>
+          </div>
+          <button type="button" (click)="toggleCycleTracking()"
+            [class]="cycleTrackingEnabled()
+              ? 'relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-rose-500 transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-rose-500 focus:ring-offset-2'
+              : 'relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-gray-300 transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-gray-400 focus:ring-offset-2'"
+            role="switch"
+            [attr.aria-checked]="cycleTrackingEnabled()">
+            <span
+              [class]="cycleTrackingEnabled()
+                ? 'pointer-events-none inline-block h-5 w-5 translate-x-5 rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out'
+                : 'pointer-events-none inline-block h-5 w-5 translate-x-0 rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out'">
+            </span>
+          </button>
+        </div>
+        @if (cycleTrackingEnabled()) {
+          <p class="text-xs text-rose-600 mt-2 ml-8">
+            The <strong>Women's Health</strong> module is now available in the sidebar.
+          </p>
+        }
+        @if (showDisableConfirm()) {
+          <div class="mt-3 ml-8 p-3 bg-white border border-amber-200 rounded-lg">
+            <p class="text-xs text-amber-800 font-medium">This will hide the Women's Health section. Your data won't be deleted.</p>
+            <div class="flex gap-2 mt-2">
+              <button type="button" (click)="confirmDisable()"
+                class="text-xs px-3 py-1 bg-amber-100 text-amber-800 rounded-md hover:bg-amber-200 font-medium transition-colors">
+                Turn Off
+              </button>
+              <button type="button" (click)="showDisableConfirm.set(false)"
+                class="text-xs px-3 py-1 bg-gray-100 text-gray-600 rounded-md hover:bg-gray-200 font-medium transition-colors">
+                Cancel
+              </button>
+            </div>
+          </div>
+        }
+      </div>
 
       <form [formGroup]="form" class="space-y-6">
         <!-- Menstrual History -->
@@ -114,10 +160,15 @@ export class WomensHealthStepComponent implements OnInit {
   form!: FormGroup;
   private loaded = false;
 
+  // Cycle tracking toggle
+  cycleTrackingEnabled = signal(false);
+  showDisableConfirm = signal(false);
+
   constructor(
     private fb: FormBuilder,
     private profileService: ProfileService,
     private notifications: NotificationService,
+    private cycleTrackingService: CycleTrackingService,
   ) {}
 
   ngOnInit() {
@@ -136,6 +187,45 @@ export class WomensHealthStepComponent implements OnInit {
     });
 
     this.loadData();
+    this.loadCycleTrackingState();
+  }
+
+  private async loadCycleTrackingState() {
+    try {
+      const enabled = await this.cycleTrackingService.isCycleTrackingEnabled();
+      this.cycleTrackingEnabled.set(enabled);
+    } catch {
+      // Silent
+    }
+  }
+
+  toggleCycleTracking() {
+    if (this.cycleTrackingEnabled()) {
+      // Show confirmation before disabling
+      this.showDisableConfirm.set(true);
+    } else {
+      // Enable directly
+      this.enableCycleTracking();
+    }
+  }
+
+  private async enableCycleTracking() {
+    try {
+      await this.cycleTrackingService.setCycleTrackingEnabled(true);
+      this.cycleTrackingEnabled.set(true);
+    } catch {
+      this.notifications.error('Failed to enable cycle tracking');
+    }
+  }
+
+  async confirmDisable() {
+    try {
+      await this.cycleTrackingService.setCycleTrackingEnabled(false);
+      this.cycleTrackingEnabled.set(false);
+      this.showDisableConfirm.set(false);
+    } catch {
+      this.notifications.error('Failed to disable cycle tracking');
+    }
   }
 
   private async loadData() {

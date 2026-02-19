@@ -1,13 +1,20 @@
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, OnInit, signal, computed } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 import { SupabaseService } from '../../core/services/supabase.service';
 import { SettingsService, UserSettings, DashboardWidgetPrefs, ApiKeyInfo, DataSummary } from '../../core/services/settings.service';
 import { ProfileService } from '../../core/services/profile.service';
+import { HealthProfileService } from '../../core/services/health-profile.service';
 import { UserProfile } from '../../core/models/user-profile.model';
 import { NotificationService } from '../../core/services/notification.service';
+import { InAppNotificationService, NotificationPreferences } from '../../core/services/in-app-notification.service';
+import { AIConfigService, AI_FUNCTIONS, ModelInfo, FunctionMapping } from '../../core/services/ai-config.service';
+import { SparklineComponent } from '../../shared/components/sparkline/sparkline.component';
+import { ScreenService } from '../../core/services/screen.service';
+import { FeatureModulesService, FeatureModules, MODULE_REGISTRY, ModuleInfo } from '../../core/services/feature-modules.service';
 
-type SettingsTab = 'api_keys' | 'profile' | 'preferences' | 'data';
+type SettingsTab = 'api_keys' | 'profile' | 'preferences' | 'modules' | 'data';
 
 interface AIModel {
   id: string;
@@ -43,15 +50,17 @@ interface ApiKeyState {
 }
 
 const API_KEY_CONFIGS: { keyName: string; label: string; icon: string; description: string; helpUrl: string }[] = [
-  { keyName: 'openrouter', label: 'OpenRouter', icon: '🤖', description: 'Powers all AI features: diagnosis, treatment, chat, image classification, research, trend analysis', helpUrl: 'https://openrouter.ai/keys' },
-  { keyName: 'deepgram', label: 'Deepgram', icon: '🎤', description: 'Speech-to-text for voice diary entries and Dr. Arjun voice input', helpUrl: 'https://console.deepgram.com' },
-  { keyName: 'elevenlabs', label: 'ElevenLabs', icon: '🔊', description: 'Text-to-speech for Dr. Arjun voice responses and voice transcription', helpUrl: 'https://elevenlabs.io' },
+  { keyName: 'openrouter', label: 'OpenRouter', icon: '\uD83C\uDF10', description: 'Access Claude, GPT, Gemini, Llama & 100+ models via one API', helpUrl: 'https://openrouter.ai/keys' },
+  { keyName: 'google_ai', label: 'Google AI (Gemini)', icon: '\uD83D\uDD37', description: 'Direct access to Gemini models \u2014 often cheaper than OpenRouter', helpUrl: 'https://aistudio.google.com/apikey' },
+  { keyName: 'anthropic', label: 'Anthropic (Direct)', icon: '\uD83D\uDFE0', description: 'Direct Claude access \u2014 optional, also works via OpenRouter', helpUrl: 'https://console.anthropic.com/settings/keys' },
+  { keyName: 'deepgram', label: 'Deepgram', icon: '\uD83C\uDFA4', description: 'Speech-to-text for voice diary entries', helpUrl: 'https://console.deepgram.com' },
+  { keyName: 'elevenlabs', label: 'ElevenLabs', icon: '\uD83D\uDD0A', description: 'Text-to-speech for Dr. Arjun voice responses', helpUrl: 'https://elevenlabs.io' },
 ];
 
 @Component({
   selector: 'app-settings',
   standalone: true,
-  imports: [DatePipe, FormsModule],
+  imports: [DatePipe, FormsModule, SparklineComponent],
   template: `
     <div class="space-y-6 animate-fade-in">
 
@@ -83,6 +92,11 @@ const API_KEY_CONFIGS: { keyName: string; label: string; icon: string; descripti
           class="px-4 py-2.5 text-xs font-medium whitespace-nowrap border-b-2 transition-colors"
           [class]="activeTab() === 'preferences' ? 'border-primary-600 text-primary-700' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'">
           ⚙️ Preferences
+        </button>
+        <button (click)="activeTab.set('modules')"
+          class="px-4 py-2.5 text-xs font-medium whitespace-nowrap border-b-2 transition-colors"
+          [class]="activeTab() === 'modules' ? 'border-primary-600 text-primary-700' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'">
+          🧩 Modules
         </button>
         <button (click)="activeTab.set('data')"
           class="px-4 py-2.5 text-xs font-medium whitespace-nowrap border-b-2 transition-colors"
@@ -324,6 +338,284 @@ const API_KEY_CONFIGS: { keyName: string; label: string; icon: string; descripti
               </div>
             }
           </div>
+
+          <!-- ============================================ -->
+          <!-- PART 2: MODEL REGISTRY                       -->
+          <!-- ============================================ -->
+          <div class="space-y-3 mt-6">
+            <div class="flex items-center justify-between">
+              <div>
+                <h2 class="text-sm font-bold text-gray-800 flex items-center gap-2">
+                  <svg class="w-4 h-4 text-primary-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/>
+                  </svg>
+                  Model Registry
+                </h2>
+                <p class="text-[10px] text-gray-500 mt-0.5">Discover and enable models from your API providers</p>
+              </div>
+              <button (click)="discoverModels()" [disabled]="aiConfig.fetchingModels()"
+                class="btn-primary text-xs flex items-center gap-1.5" [class.opacity-50]="aiConfig.fetchingModels()">
+                @if (aiConfig.fetchingModels()) {
+                  <div class="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                  Discovering...
+                } @else {
+                  <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                  Discover Models
+                }
+              </button>
+            </div>
+
+            <!-- Search / Filter -->
+            @if (aiConfig.availableModels().length > 0) {
+              <div class="flex gap-2">
+                <input type="text" [(ngModel)]="modelSearchQuery" placeholder="Search models..."
+                  class="flex-1 px-3 py-2 border border-gray-200 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-primary-400 focus:border-transparent">
+                <select [(ngModel)]="modelFilterProvider" class="px-3 py-2 border border-gray-200 rounded-lg text-xs bg-white focus:outline-none focus:ring-2 focus:ring-primary-400">
+                  <option value="">All Providers</option>
+                  <option value="anthropic">Anthropic</option>
+                  <option value="google">Google</option>
+                  <option value="openai">OpenAI</option>
+                  <option value="meta">Meta</option>
+                  <option value="deepseek">DeepSeek</option>
+                  <option value="mistral">Mistral</option>
+                  <option value="qwen">Qwen</option>
+                  <option value="cohere">Cohere</option>
+                </select>
+              </div>
+
+              <!-- Selected count -->
+              <div class="flex items-center justify-between">
+                <p class="text-[10px] text-gray-500">
+                  {{ aiConfig.selectedModels().length }} models enabled \u00B7 {{ getFilteredModels().length }} of {{ aiConfig.availableModels().length }} shown
+                </p>
+              </div>
+
+              <!-- Model grid -->
+              <div class="grid grid-cols-1 gap-2 max-h-80 overflow-y-auto pr-1">
+                @for (model of getFilteredModels(); track model.model_id) {
+                  <div class="card p-3 flex items-center gap-3 cursor-pointer transition-all hover:shadow-sm"
+                    [class]="aiConfig.isModelSelected(model) ? 'border-primary-300 bg-primary-50/40' : ''"
+                    (click)="toggleModel(model)">
+                    <div class="flex-shrink-0">
+                      <div class="w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold"
+                        [class]="getProviderBg(model.provider)">
+                        {{ getProviderInitial(model.provider) }}
+                      </div>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                      <div class="flex items-center gap-1.5">
+                        <p class="text-xs font-semibold text-gray-800 truncate">{{ model.model_name }}</p>
+                        @if (model.supports_vision) { <span class="text-[8px] px-1 py-0.5 bg-blue-100 text-blue-600 rounded font-bold">\uD83D\uDC41</span> }
+                        @if (model.supports_tools) { <span class="text-[8px] px-1 py-0.5 bg-purple-100 text-purple-600 rounded font-bold">\uD83D\uDD27</span> }
+                      </div>
+                      <p class="text-[10px] text-gray-400 font-mono truncate">{{ model.model_id }}</p>
+                      <div class="flex gap-3 mt-0.5">
+                        @if (model.cost_input_per_m != null) {
+                          <span class="text-[10px] text-gray-400">\u2B06 {{ '$' + model.cost_input_per_m.toFixed(2) }}/M</span>
+                        }
+                        @if (model.cost_output_per_m != null) {
+                          <span class="text-[10px] text-gray-400">\u2B07 {{ '$' + model.cost_output_per_m.toFixed(2) }}/M</span>
+                        }
+                        @if (model.context_window) {
+                          <span class="text-[10px] text-gray-400">{{ (model.context_window / 1000).toFixed(0) }}K ctx</span>
+                        }
+                      </div>
+                    </div>
+                    <div class="flex-shrink-0">
+                      <div class="w-5 h-5 rounded border-2 flex items-center justify-center transition-colors"
+                        [class]="aiConfig.isModelSelected(model) ? 'bg-primary-600 border-primary-600' : 'border-gray-300'">
+                        @if (aiConfig.isModelSelected(model)) {
+                          <svg class="w-3 h-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                        }
+                      </div>
+                    </div>
+                  </div>
+                }
+              </div>
+            } @else if (!aiConfig.fetchingModels()) {
+              <div class="card p-6 text-center">
+                <p class="text-3xl mb-2">\uD83D\uDD0D</p>
+                <p class="text-xs text-gray-500">Click "Discover Models" to fetch available models from your API providers</p>
+                <p class="text-[10px] text-gray-400 mt-1">Requires at least one active API key (OpenRouter or Google AI)</p>
+              </div>
+            }
+          </div>
+
+          <!-- ============================================ -->
+          <!-- PART 3: FUNCTION \u2192 MODEL MAPPING             -->
+          <!-- ============================================ -->
+          <div class="space-y-3 mt-6">
+            <div class="flex items-center justify-between">
+              <div>
+                <h2 class="text-sm font-bold text-gray-800 flex items-center gap-2">
+                  <svg class="w-4 h-4 text-primary-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/>
+                  </svg>
+                  Function \u2192 Model Mapping
+                </h2>
+                <p class="text-[10px] text-gray-500 mt-0.5">Assign which AI model powers each feature</p>
+              </div>
+              <button (click)="resetMappings()"
+                class="px-3 py-1.5 text-[11px] font-medium border border-gray-200 text-gray-600 rounded-lg hover:bg-gray-50">
+                \u21BA Reset Defaults
+              </button>
+            </div>
+
+            @for (category of functionCategories; track category.key) {
+              <div class="space-y-2">
+                <h3 class="text-[11px] font-bold text-gray-600 uppercase tracking-wider flex items-center gap-1.5">
+                  {{ category.icon }} {{ category.label }}
+                </h3>
+
+                @for (fn of getFunctionsForCategory(category.key); track fn.function_name) {
+                  <div class="card p-3">
+                    <div class="flex items-center gap-3">
+                      <span class="text-lg flex-shrink-0">{{ fn.icon }}</span>
+                      <div class="flex-1 min-w-0">
+                        <p class="text-xs font-semibold text-gray-800">{{ fn.label }}</p>
+                        <p class="text-[10px] text-gray-400">{{ fn.description }}</p>
+                      </div>
+                      <div class="flex-shrink-0 w-52">
+                        <select [ngModel]="fn.model_id + '|' + fn.provider_route"
+                          (ngModelChange)="onFunctionModelChange(fn.function_name, $event)"
+                          class="w-full px-2.5 py-2 border border-gray-200 rounded-lg text-[11px] bg-white focus:outline-none focus:ring-2 focus:ring-primary-400 appearance-auto cursor-pointer">
+                          <!-- Default option for this function -->
+                          <option [value]="fn.default_model_id + '|openrouter'">
+                            {{ getShortModelName(fn.default_model_id) }} (default)
+                          </option>
+                          <!-- All available models: built-in defaults + user-selected -->
+                          @for (m of getAllDropdownModels(); track m.model_id + m.provider_route) {
+                            @if (m.model_id !== fn.default_model_id || m.provider_route !== 'openrouter') {
+                              <option [value]="m.model_id + '|' + m.provider_route">
+                                {{ getShortModelName(m.model_id) }}
+                              </option>
+                            }
+                          }
+                        </select>
+                      </div>
+                    </div>
+                    @if (fn.model_id !== fn.default_model_id) {
+                      <div class="mt-1.5 flex items-center gap-1">
+                        <span class="text-[9px] px-1.5 py-0.5 bg-amber-50 text-amber-600 rounded font-medium border border-amber-200">Custom</span>
+                        <span class="text-[9px] text-gray-400">Default: {{ getShortModelName(fn.default_model_id) }}</span>
+                      </div>
+                    }
+                  </div>
+                }
+              </div>
+            }
+          </div>
+
+          <!-- ============================================ -->
+          <!-- PART 4: COST DASHBOARD                       -->
+          <!-- ============================================ -->
+          <div class="space-y-3 mt-6">
+            <div class="flex items-center justify-between">
+              <div>
+                <h2 class="text-sm font-bold text-gray-800 flex items-center gap-2">
+                  <svg class="w-4 h-4 text-primary-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                  </svg>
+                  AI Cost Dashboard
+                </h2>
+                <p class="text-[10px] text-gray-500 mt-0.5">Track your AI usage and costs across all features</p>
+              </div>
+              <button (click)="refreshUsage()" [disabled]="aiConfig.loadingUsage()"
+                class="px-3 py-1.5 text-[11px] font-medium border border-gray-200 text-gray-600 rounded-lg hover:bg-gray-50 disabled:opacity-50">
+                {{ aiConfig.loadingUsage() ? '\uD83D\uDD04...' : '\uD83D\uDD04 Refresh' }}
+              </button>
+            </div>
+
+            @if (aiConfig.loadingUsage()) {
+              <div class="space-y-2">
+                @for (i of [1,2,3]; track i) {
+                  <div class="card p-4"><div class="h-12 bg-gray-100 rounded animate-pulse"></div></div>
+                }
+              </div>
+            } @else if (aiConfig.usageSummary()) {
+              <!-- Cost Summary Cards -->
+              <div class="grid grid-cols-3 gap-2">
+                <div class="card p-3 text-center">
+                  <p class="text-[10px] text-gray-500 mb-0.5">Today</p>
+                  <p class="text-lg font-bold text-gray-900">{{ formatCost(aiConfig.usageSummary()!.total_cost_today) }}</p>
+                  <p class="text-[10px] text-gray-400">{{ aiConfig.usageSummary()!.total_calls_today }} calls</p>
+                </div>
+                <div class="card p-3 text-center">
+                  <p class="text-[10px] text-gray-500 mb-0.5">7 Days</p>
+                  <p class="text-lg font-bold text-gray-900">{{ formatCost(aiConfig.usageSummary()!.total_cost_7d) }}</p>
+                </div>
+                <div class="card p-3 text-center">
+                  <p class="text-[10px] text-gray-500 mb-0.5">30 Days</p>
+                  <p class="text-lg font-bold text-primary-700">{{ formatCost(aiConfig.usageSummary()!.total_cost_30d) }}</p>
+                  <p class="text-[10px] text-gray-400">{{ aiConfig.usageSummary()!.total_calls_30d }} calls</p>
+                </div>
+              </div>
+
+              <!-- Daily Cost Sparkline -->
+              @if (getCostSparklineData().length > 1) {
+                <div class="card p-3">
+                  <div class="flex items-center justify-between mb-2">
+                    <p class="text-[11px] font-semibold text-gray-700">Daily Cost (30d)</p>
+                    <p class="text-[10px] text-gray-400">Max: {{ formatCost(getMaxDailyCost()) }}/day</p>
+                  </div>
+                  <app-sparkline [data]="getCostSparklineData()" [width]="screenService.isMobile() ? 280 : 500" [height]="40" color="#8b5cf6" fillColor="#8b5cf6" />
+                </div>
+              }
+
+              <!-- Usage by Function -->
+              @if (aiConfig.usageByFunction().length > 0) {
+                <div class="card p-3 space-y-2">
+                  <p class="text-[11px] font-semibold text-gray-700">Cost by Function</p>
+                  @for (fn of aiConfig.usageByFunction(); track fn.function_name) {
+                    <div class="flex items-center gap-2">
+                      <span class="text-sm flex-shrink-0">{{ getFunctionIcon(fn.function_name) }}</span>
+                      <div class="flex-1 min-w-0">
+                        <div class="flex items-center justify-between mb-0.5">
+                          <p class="text-[11px] font-medium text-gray-700 truncate">{{ getFunctionLabel(fn.function_name) }}</p>
+                          <span class="text-[11px] font-semibold text-gray-800">{{ formatCost(fn.total_cost) }}</span>
+                        </div>
+                        <div class="w-full bg-gray-100 rounded-full h-1.5">
+                          <div class="bg-primary-500 h-1.5 rounded-full transition-all" [style.width.%]="getCostPercentage(fn.total_cost)"></div>
+                        </div>
+                        <div class="flex justify-between mt-0.5">
+                          <span class="text-[9px] text-gray-400">{{ fn.total_calls }} calls \u00B7 avg {{ formatCost(fn.avg_cost) }}/call</span>
+                          <span class="text-[9px] text-gray-400">{{ fn.avg_latency_ms.toFixed(0) }}ms avg</span>
+                        </div>
+                      </div>
+                    </div>
+                  }
+                </div>
+              }
+
+              <!-- Usage by Model -->
+              @if (aiConfig.usageByModel().length > 0) {
+                <div class="card p-3 space-y-2">
+                  <p class="text-[11px] font-semibold text-gray-700">Cost by Model</p>
+                  @for (m of aiConfig.usageByModel(); track m.model_id) {
+                    <div class="flex items-center gap-2">
+                      <div class="w-6 h-6 rounded flex items-center justify-center text-[9px] font-bold flex-shrink-0"
+                        [class]="getProviderBg(getProviderFromModelId(m.model_id))">
+                        {{ getProviderInitial(getProviderFromModelId(m.model_id)) }}
+                      </div>
+                      <div class="flex-1 min-w-0">
+                        <div class="flex items-center justify-between">
+                          <p class="text-[11px] font-medium text-gray-700 truncate">{{ getShortModelName(m.model_id) }}</p>
+                          <span class="text-[11px] font-semibold text-gray-800">{{ formatCost(m.total_cost) }}</span>
+                        </div>
+                        <span class="text-[9px] text-gray-400">{{ m.total_calls }} calls \u00B7 {{ (m.total_input_tokens / 1000).toFixed(1) }}K in \u00B7 {{ (m.total_output_tokens / 1000).toFixed(1) }}K out</span>
+                      </div>
+                    </div>
+                  }
+                </div>
+              }
+            } @else {
+              <div class="card p-6 text-center">
+                <p class="text-3xl mb-2">\uD83D\uDCB0</p>
+                <p class="text-xs text-gray-500">No usage data yet</p>
+                <p class="text-[10px] text-gray-400 mt-1">AI usage costs will appear here after your first AI-powered action</p>
+              </div>
+            }
+          </div>
         </div>
       }
 
@@ -533,10 +825,133 @@ const API_KEY_CONFIGS: { keyName: string; label: string; icon: string; descripti
             </div>
           </div>
 
+          <!-- Notification Preferences -->
+          <div class="card p-5 space-y-3">
+            <h3 class="text-xs font-bold text-gray-700 flex items-center gap-1.5">🔔 Notification Preferences</h3>
+            <p class="text-[10px] text-gray-400">Choose which in-app notifications you receive</p>
+
+            @for (pref of notifPrefList; track pref.key) {
+              <label class="flex items-center justify-between cursor-pointer py-1">
+                <span class="text-xs text-gray-700">{{ pref.icon }} {{ pref.label }}</span>
+                <div class="relative">
+                  <input type="checkbox" [checked]="notifPrefs()[pref.key]"
+                    (change)="toggleNotifPref(pref.key)"
+                    class="sr-only peer">
+                  <div class="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:bg-primary-600 transition-colors"></div>
+                  <div class="absolute left-[2px] top-[2px] bg-white w-4 h-4 rounded-full shadow transition-transform peer-checked:translate-x-4"></div>
+                </div>
+              </label>
+            }
+
+            <!-- Browser Notifications -->
+            <div class="pt-3 border-t border-gray-100">
+              <div class="flex items-center justify-between">
+                <div>
+                  <span class="text-xs text-gray-700 font-medium">🌐 Browser Notifications</span>
+                  <p class="text-[10px] text-gray-400 mt-0.5">Get notified even when the app is in the background</p>
+                </div>
+                @if (inAppNotifService.browserPermission() === 'granted' && notifPrefs().browser_notifications) {
+                  <div class="flex items-center gap-2">
+                    <span class="text-[10px] text-green-600 font-medium">✅ Enabled</span>
+                    <button (click)="toggleNotifPref('browser_notifications')"
+                      class="px-2 py-1 text-[10px] font-medium border border-gray-200 text-gray-500 rounded-lg hover:bg-gray-50">
+                      Disable
+                    </button>
+                  </div>
+                } @else if (inAppNotifService.browserPermission() === 'denied') {
+                  <span class="text-[10px] text-red-500 font-medium">🚫 Blocked by browser</span>
+                } @else {
+                  <button (click)="enableBrowserNotifications()"
+                    class="px-3 py-1.5 text-[11px] font-medium bg-primary-600 text-white rounded-lg hover:bg-primary-700">
+                    Enable
+                  </button>
+                }
+              </div>
+              @if (inAppNotifService.browserPermission() === 'denied') {
+                <p class="text-[10px] text-gray-400 mt-1">To enable, allow notifications for this site in your browser settings.</p>
+              }
+            </div>
+          </div>
+
           <!-- Save indicator -->
           @if (prefsSaved()) {
             <div class="text-xs text-green-600 font-medium text-right">✓ Saved</div>
           }
+        </div>
+      }
+
+      <!-- ============================================ -->
+      <!-- TAB: FEATURE MODULES                           -->
+      <!-- ============================================ -->
+      @if (activeTab() === 'modules') {
+        <div class="space-y-4">
+          <div>
+            <h2 class="text-sm font-bold text-gray-800">Feature Modules</h2>
+            <p class="text-[10px] text-gray-500 mt-0.5">Enable or disable features to customize your experience. Disabled modules are hidden from navigation and dashboard. Your data is never deleted.</p>
+          </div>
+
+          @for (group of moduleGroups; track group.group) {
+            <div class="card p-4">
+              <h3 class="text-xs font-bold text-gray-700 flex items-center gap-1.5 mb-3 uppercase tracking-wider">
+                {{ group.icon }} {{ group.label }}
+              </h3>
+
+              <div class="space-y-1">
+                @for (mod of group.modules; track mod.key) {
+                  <div class="flex items-center justify-between py-2.5 px-3 rounded-xl hover:bg-gray-50 transition-colors">
+                    <div class="flex items-center gap-3 flex-1 min-w-0">
+                      <span class="text-lg">{{ mod.icon }}</span>
+                      <div class="min-w-0">
+                        <p class="text-[12px] font-medium text-gray-800 truncate">{{ mod.label }}</p>
+                        <p class="text-[10px] text-gray-400 truncate">{{ mod.description }}</p>
+                      </div>
+                    </div>
+
+                    <!-- Toggle Switch -->
+                    <div class="relative flex-shrink-0 ml-3">
+                      <input type="checkbox"
+                        [checked]="featureModulesService.modules()[mod.key]"
+                        (change)="onModuleToggle(mod.key, !featureModulesService.modules()[mod.key])"
+                        class="sr-only peer">
+                      <button
+                        (click)="onModuleToggle(mod.key, !featureModulesService.modules()[mod.key])"
+                        class="w-9 h-5 rounded-full transition-colors"
+                        [class]="featureModulesService.modules()[mod.key] ? 'bg-primary-600' : 'bg-gray-200'"
+                        role="switch"
+                        [attr.aria-checked]="featureModulesService.modules()[mod.key]">
+                        <span
+                          class="block w-4 h-4 bg-white rounded-full shadow transition-transform"
+                          [style.transform]="featureModulesService.modules()[mod.key] ? 'translateX(18px)' : 'translateX(2px)'">
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <!-- Dependency warning -->
+                  @if (mod.dependencies?.length) {
+                    @for (dep of mod.dependencies; track dep) {
+                      @if (!featureModulesService.modules()[dep]) {
+                        <p class="text-[10px] text-amber-500 ml-11 -mt-1 mb-1">
+                          ⚠️ Requires {{ featureModulesService.getModuleLabel(dep) }} to be enabled
+                        </p>
+                      }
+                    }
+                  }
+                }
+              </div>
+            </div>
+          }
+
+          <!-- Reset to defaults -->
+          <div class="flex items-center gap-3">
+            <button (click)="resetAllModules()"
+              class="text-[11px] text-gray-400 hover:text-gray-600 transition-colors">
+              ↺ Reset to defaults
+            </button>
+            @if (modulesSaved()) {
+              <span class="text-[11px] text-green-600 font-medium">✅ Saved</span>
+            }
+          </div>
         </div>
       }
 
@@ -548,6 +963,18 @@ const API_KEY_CONFIGS: { keyName: string; label: string; icon: string; descripti
           <div>
             <h2 class="text-sm font-bold text-gray-800">Data Management</h2>
             <p class="text-[10px] text-gray-500 mt-0.5">Manage your health data and cached analyses</p>
+          </div>
+
+          <!-- Samsung Health Import Quick Link -->
+          <div class="card p-4 cursor-pointer hover:shadow-md transition-shadow" (click)="router.navigate(['/samsung-import'])">
+            <div class="flex items-center gap-3">
+              <span class="text-2xl">\uD83D\uDCF1</span>
+              <div class="flex-1">
+                <p class="text-sm font-semibold text-gray-800">Import Samsung Health Data</p>
+                <p class="text-[11px] text-gray-500">Upload your Samsung Health export ZIP file to import historical health data</p>
+              </div>
+              <span class="text-gray-400">\u2192</span>
+            </div>
           </div>
 
           <!-- Reprocess Data -->
@@ -644,8 +1071,10 @@ export class SettingsComponent implements OnInit {
   // AI Model state (existing)
   models = signal<AIModel[]>([
     { id: 'anthropic/claude-opus-4.6', name: 'Claude Opus 4.6', provider: 'Anthropic', icon: '\uD83D\uDFE3', status: 'idle', lastTestTime: null, lastResponseMs: null },
+    { id: 'anthropic/claude-sonnet-4.5', name: 'Claude Sonnet 4.5', provider: 'Anthropic', icon: '\uD83D\uDFE3', status: 'idle', lastTestTime: null, lastResponseMs: null },
     { id: 'openai/gpt-5.2', name: 'GPT-5.2', provider: 'OpenAI', icon: '\uD83D\uDFE2', status: 'idle', lastTestTime: null, lastResponseMs: null },
     { id: 'google/gemini-3-pro-preview', name: 'Gemini 3 Pro', provider: 'Google', icon: '\uD83D\uDD35', status: 'idle', lastTestTime: null, lastResponseMs: null },
+    { id: 'google/gemini-3-flash-preview', name: 'Gemini 3 Flash', provider: 'Google', icon: '\uD83D\uDD35', status: 'idle', lastTestTime: null, lastResponseMs: null },
   ]);
   testingAll = signal(false);
   allTestsComplete = signal(false);
@@ -684,19 +1113,62 @@ export class SettingsComponent implements OnInit {
     { key: 'show_recent_activity', label: '🏃 Recent Activity' },
   ];
 
+  // Notification preferences
+  notifPrefs = signal<NotificationPreferences>({
+    medication_reminder: true, diary_reminder: true, checklist_reminder: true,
+    report_processed: true, adherence_warning: true, abnormal_values: true,
+    review_suggestions: true, browser_notifications: false,
+  });
+
+  notifPrefList: { key: keyof NotificationPreferences; label: string; icon: string }[] = [
+    { key: 'medication_reminder', label: 'Medication Reminders', icon: '💊' },
+    { key: 'diary_reminder', label: 'Diary Reminders', icon: '📝' },
+    { key: 'checklist_reminder', label: 'Checklist Reminders', icon: '✅' },
+    { key: 'report_processed', label: 'Report Processed', icon: '📄' },
+    { key: 'adherence_warning', label: 'Adherence Warnings', icon: '⚠️' },
+    { key: 'abnormal_values', label: 'Abnormal Values', icon: '🔴' },
+    { key: 'review_suggestions', label: 'Review Suggestions', icon: '💡' },
+  ];
+
+  // AI Configuration Hub state
+  modelSearchQuery = '';
+  modelFilterProvider = '';
+  functionCategories = [
+    { key: 'reasoning' as const, label: 'Reasoning (Complex)', icon: '\uD83E\uDDE0' },
+    { key: 'fast' as const, label: 'Fast (High-Volume)', icon: '\u26A1' },
+    { key: 'vision' as const, label: 'Vision (Image)', icon: '\uD83D\uDCF7' },
+  ];
+
   constructor(
     private supabaseService: SupabaseService,
     private settingsService: SettingsService,
     private profileService: ProfileService,
+    private healthProfileService: HealthProfileService,
     private notification: NotificationService,
+    public inAppNotifService: InAppNotificationService,
+    public aiConfig: AIConfigService,
+    public screenService: ScreenService,
+    public router: Router,
+    public featureModulesService: FeatureModulesService,
   ) {}
+
+  // Feature module toggles
+  moduleGroups: { group: string; label: string; icon: string; modules: ModuleInfo[] }[] = [];
+  modulesSaved = signal(false);
 
   ngOnInit(): void {
     this.loadApiKeys();
     this.loadDiagnosticHistory();
     this.loadProfile();
     this.loadPreferences();
+    this.loadNotifPreferences();
     this.loadDataSummary();
+    // AI Configuration Hub
+    this.aiConfig.loadSelectedModels();
+    this.aiConfig.loadFunctionMappings();
+    this.aiConfig.loadUsageData(30);
+    // Feature Modules
+    this.moduleGroups = this.featureModulesService.getGroupedModules();
   }
 
   // ============================
@@ -843,6 +1315,50 @@ export class SettingsComponent implements OnInit {
     this.debounceSavePrefs();
   }
 
+  // ============================
+  // Notification Preferences
+  // ============================
+
+  async loadNotifPreferences(): Promise<void> {
+    try {
+      const settings = await this.settingsService.getSettings();
+      if ((settings as any).notification_preferences) {
+        this.notifPrefs.set({ ...this.notifPrefs(), ...(settings as any).notification_preferences });
+      }
+    } catch {
+      // Use defaults
+    }
+  }
+
+  toggleNotifPref(key: keyof NotificationPreferences): void {
+    const updated = { ...this.notifPrefs(), [key]: !this.notifPrefs()[key] };
+    this.notifPrefs.set(updated);
+    // Save to DB via user_settings.notification_preferences JSONB
+    this.saveNotifPreferences(updated);
+  }
+
+  async enableBrowserNotifications(): Promise<void> {
+    const granted = await this.inAppNotifService.requestBrowserPermission();
+    if (granted) {
+      const updated = { ...this.notifPrefs(), browser_notifications: true };
+      this.notifPrefs.set(updated);
+      this.saveNotifPreferences(updated);
+      this.notification.show('Browser notifications enabled!', 'success');
+    } else {
+      this.notification.show('Browser notification permission was denied', 'error');
+    }
+  }
+
+  private async saveNotifPreferences(prefs: NotificationPreferences): Promise<void> {
+    try {
+      await this.settingsService.saveSettings({ notification_preferences: prefs } as any);
+      this.prefsSaved.set(true);
+      setTimeout(() => this.prefsSaved.set(false), 2000);
+    } catch {
+      // non-fatal
+    }
+  }
+
   private debounceSavePrefs(): void {
     clearTimeout(this.saveDebounceTimer);
     this.saveDebounceTimer = setTimeout(async () => {
@@ -860,6 +1376,43 @@ export class SettingsComponent implements OnInit {
   // Data Management
   // ============================
 
+  // ============================
+  // Feature Modules
+  // ============================
+
+  async onModuleToggle(key: keyof FeatureModules, enabled: boolean): Promise<void> {
+    const mod = MODULE_REGISTRY.find(m => m.key === key);
+
+    // If disabling and has dependents — also disable them
+    if (!enabled && mod?.dependents?.length) {
+      const depNames = mod.dependents
+        .map(d => MODULE_REGISTRY.find(m => m.key === d)?.label)
+        .filter(Boolean)
+        .join(', ');
+      if (!confirm(`Disabling ${mod.label} will also disable: ${depNames}. Continue?`)) {
+        return;
+      }
+    }
+
+    // If disabling and has impact note — show warning
+    if (!enabled && mod?.impactNote) {
+      if (!confirm(`${mod.impactNote}\n\nYou can re-enable it anytime from Settings. Continue?`)) {
+        return;
+      }
+    }
+
+    await this.featureModulesService.toggleModule(key, enabled);
+    this.modulesSaved.set(true);
+    setTimeout(() => this.modulesSaved.set(false), 2000);
+  }
+
+  async resetAllModules(): Promise<void> {
+    if (!confirm('Reset all modules to their default state?')) return;
+    await this.featureModulesService.saveModules(this.featureModulesService.getDefaults());
+    this.modulesSaved.set(true);
+    setTimeout(() => this.modulesSaved.set(false), 2000);
+  }
+
   async loadDataSummary(): Promise<void> {
     this.dataSummaryLoading.set(true);
     try {
@@ -873,12 +1426,23 @@ export class SettingsComponent implements OnInit {
   }
 
   async backfillBiomarkers(): Promise<void> {
+    const profileId = this.healthProfileService.activeProfileId() || '';
+    if (!profileId) { this.notification.show('No active profile selected', 'error'); return; }
     this.backfilling.set(true);
     try {
-      const { data, error } = await this.supabaseService.functions().invoke('backfill-biomarkers', { body: {} });
+      const session = await this.supabaseService.getSession();
+      const userId = session.data.session?.user?.id || '';
+      const { data, error } = await this.supabaseService.functions().invoke('backfill-biomarkers', {
+        body: { user_id: userId, profile_id: profileId },
+      });
       if (error) throw error;
-      const count = data?.processed ?? data?.total ?? 0;
-      this.notification.show(`Backfill complete — ${count} biomarkers processed`, 'success');
+      const count = data?.normalized ?? data?.upserted ?? data?.total ?? 0;
+      const recovered = data?.recovered_from_text ?? 0;
+      const fixed = data?.source_records_fixed ?? 0;
+      let msg = `Backfill complete — ${count} biomarkers processed`;
+      if (recovered > 0) msg += `, ${recovered} values recovered from text`;
+      if (fixed > 0) msg += `, ${fixed} source records fixed`;
+      this.notification.show(msg, 'success');
       this.loadDataSummary();
     } catch (err) {
       this.notification.show(`Backfill failed: ${(err as Error).message}`, 'error');
@@ -976,9 +1540,14 @@ export class SettingsComponent implements OnInit {
   async loadDiagnosticHistory(): Promise<void> {
     this.historyLoading.set(true);
     try {
+      const { data: sessionData } = await this.supabaseService.getSession();
+      const userId = sessionData.session?.user?.id ?? '';
+      const profileId = this.healthProfileService.activeProfileId() || '';
       const { data, error } = await this.supabaseService
         .from('diagnostic_reports')
         .select('id, created_at, d2_status, d2_models_used, d2_total_cost, d2_started_at, d2_completed_at')
+        .eq('user_id', userId)
+        .eq('profile_id', profileId)
         .order('created_at', { ascending: false })
         .limit(5);
       this.diagnosticHistory.set(error ? [] : (data ?? []) as DiagnosticHistoryEntry[]);
@@ -1029,12 +1598,197 @@ export class SettingsComponent implements OnInit {
     return ((new Date(entry.d2_completed_at).getTime() - new Date(entry.d2_started_at).getTime()) / 1000).toFixed(0);
   }
   getModelShortLabel(modelId: string): string {
-    const map: Record<string, string> = { 'anthropic/claude-opus-4.6': 'C', 'anthropic/claude-opus-4.5': 'C', 'openai/gpt-5.2': 'G', 'google/gemini-3-pro-preview': 'O' };
-    return map[modelId] ?? '?';
+    if (modelId.includes('anthropic') || modelId.includes('claude')) return 'C';
+    if (modelId.includes('openai') || modelId.includes('gpt') || modelId.includes('/o3') || modelId.includes('/o4')) return 'G';
+    if (modelId.includes('google') || modelId.includes('gemini')) return 'O';
+    if (modelId.includes('z-ai') || modelId.includes('glm')) return 'Z';
+    return '?';
   }
   getModelBadgeColor(modelId: string): string {
-    const map: Record<string, string> = { 'anthropic/claude-opus-4.6': 'bg-purple-100 text-purple-700', 'anthropic/claude-opus-4.5': 'bg-purple-100 text-purple-700', 'openai/gpt-5.2': 'bg-green-100 text-green-700', 'google/gemini-3-pro-preview': 'bg-blue-100 text-blue-700' };
-    return map[modelId] ?? 'bg-gray-100 text-gray-700';
+    if (modelId.includes('anthropic') || modelId.includes('claude')) return 'bg-purple-100 text-purple-700';
+    if (modelId.includes('openai') || modelId.includes('gpt') || modelId.includes('/o3') || modelId.includes('/o4')) return 'bg-green-100 text-green-700';
+    if (modelId.includes('google') || modelId.includes('gemini')) return 'bg-blue-100 text-blue-700';
+    if (modelId.includes('z-ai') || modelId.includes('glm')) return 'bg-amber-100 text-amber-700';
+    return 'bg-gray-100 text-gray-700';
   }
-  formatCost(cost: number): string { return '$' + cost.toFixed(2); }
+  formatCost(cost: number): string { return cost < 0.01 && cost > 0 ? '<$0.01' : '$' + cost.toFixed(2); }
+
+  // ============================
+  // Model Registry Helpers
+  // ============================
+
+  async discoverModels(): Promise<void> {
+    const keys = this.apiKeyStates();
+    const orKey = keys.find(k => k.keyName === 'openrouter' && k.info.is_set);
+    const gaiKey = keys.find(k => k.keyName === 'google_ai' && k.info.is_set);
+    if (!orKey?.info.is_set && !gaiKey?.info.is_set) {
+      this.notification.show('Add an OpenRouter or Google AI key first', 'error');
+      return;
+    }
+    // We need to fetch the actual key values from DB since we only have metadata
+    let orKeyValue: string | null = null;
+    let gaiKeyValue: string | null = null;
+    try {
+      const { data: sessionData } = await this.supabaseService.getSession();
+      const userId = sessionData.session?.user?.id;
+      if (userId) {
+        if (orKey?.info.is_set) {
+          const { data } = await this.supabaseService.from('user_api_keys').select('key_value').eq('user_id', userId).eq('key_name', 'openrouter').eq('is_active', true).maybeSingle();
+          orKeyValue = data?.key_value || null;
+        }
+        if (gaiKey?.info.is_set) {
+          const { data } = await this.supabaseService.from('user_api_keys').select('key_value').eq('user_id', userId).eq('key_name', 'google_ai').eq('is_active', true).maybeSingle();
+          gaiKeyValue = data?.key_value || null;
+        }
+      }
+    } catch (err) {
+      console.warn('[Settings] Key fetch for discovery failed:', err);
+    }
+    await this.aiConfig.fetchAvailableModels(orKeyValue, gaiKeyValue);
+  }
+
+  getFilteredModels(): ModelInfo[] {
+    let models = this.aiConfig.availableModels();
+    if (this.modelSearchQuery) {
+      const q = this.modelSearchQuery.toLowerCase();
+      models = models.filter(m => m.model_name.toLowerCase().includes(q) || m.model_id.toLowerCase().includes(q));
+    }
+    if (this.modelFilterProvider) {
+      models = models.filter(m => m.provider === this.modelFilterProvider);
+    }
+    return models;
+  }
+
+  async toggleModel(model: ModelInfo): Promise<void> {
+    const isSelected = this.aiConfig.isModelSelected(model);
+    await this.aiConfig.toggleModelSelection(model, !isSelected);
+  }
+
+  getProviderBg(provider: string): string {
+    const map: Record<string, string> = {
+      anthropic: 'bg-purple-100 text-purple-700', google: 'bg-blue-100 text-blue-700',
+      openai: 'bg-green-100 text-green-700', meta: 'bg-indigo-100 text-indigo-700',
+      deepseek: 'bg-cyan-100 text-cyan-700', mistral: 'bg-orange-100 text-orange-700',
+      qwen: 'bg-teal-100 text-teal-700', cohere: 'bg-pink-100 text-pink-700',
+    };
+    return map[provider] || 'bg-gray-100 text-gray-700';
+  }
+
+  getProviderInitial(provider: string): string {
+    const map: Record<string, string> = {
+      anthropic: 'A', google: 'G', openai: 'O', meta: 'M', deepseek: 'D', mistral: 'Mi', qwen: 'Q', cohere: 'C',
+    };
+    return map[provider] || '?';
+  }
+
+  // ============================
+  // Function Mapping Helpers
+  // ============================
+
+  getFunctionsForCategory(category: 'reasoning' | 'fast' | 'vision'): FunctionMapping[] {
+    return this.aiConfig.functionMappings().filter(f => f.category === category);
+  }
+
+  /** All unique default models from AI_FUNCTIONS — always available as dropdown options */
+  getBuiltInModels(): Array<{ model_id: string; provider_route: string }> {
+    const seen = new Set<string>();
+    const models: Array<{ model_id: string; provider_route: string }> = [];
+    for (const fn of AI_FUNCTIONS) {
+      const key = fn.defaultModel + '|' + fn.defaultRoute;
+      if (!seen.has(key)) {
+        seen.add(key);
+        models.push({ model_id: fn.defaultModel, provider_route: fn.defaultRoute });
+      }
+    }
+    return models;
+  }
+
+  /** Combined list of all models available for the dropdown: built-in defaults + user-selected */
+  getAllDropdownModels(): Array<{ model_id: string; provider_route: string }> {
+    const seen = new Set<string>();
+    const models: Array<{ model_id: string; provider_route: string }> = [];
+
+    // Add built-in defaults first
+    for (const m of this.getBuiltInModels()) {
+      const key = m.model_id + '|' + m.provider_route;
+      if (!seen.has(key)) {
+        seen.add(key);
+        models.push(m);
+      }
+    }
+
+    // Add user-selected models
+    for (const sm of this.aiConfig.selectedModels()) {
+      const key = sm.model_id + '|' + sm.provider_route;
+      if (!seen.has(key)) {
+        seen.add(key);
+        models.push({ model_id: sm.model_id, provider_route: sm.provider_route });
+      }
+    }
+
+    return models;
+  }
+
+  async onFunctionModelChange(functionName: string, value: string): Promise<void> {
+    const [modelId, ...routeParts] = value.split('|');
+    const providerRoute = routeParts.join('|');
+    await this.aiConfig.updateFunctionModel(functionName, modelId, providerRoute);
+  }
+
+  async resetMappings(): Promise<void> {
+    if (!confirm('Reset all function mappings to their default models?')) return;
+    await this.aiConfig.resetToDefaults();
+  }
+
+  getShortModelName(modelId: string): string {
+    const name = modelId.split('/').pop() || modelId;
+    // Shorten common prefixes
+    return name.replace('claude-', '').replace('gemini-', 'Gem ').replace('-preview', '');
+  }
+
+  // ============================
+  // Cost Dashboard Helpers
+  // ============================
+
+  async refreshUsage(): Promise<void> {
+    await this.aiConfig.loadUsageData(30);
+  }
+
+  getCostSparklineData(): (number | null)[] {
+    return this.aiConfig.dailyUsage().map(d => d.total_cost);
+  }
+
+  getMaxDailyCost(): number {
+    const costs = this.aiConfig.dailyUsage().map(d => d.total_cost);
+    return costs.length > 0 ? Math.max(...costs) : 0;
+  }
+
+  getCostPercentage(cost: number): number {
+    const usageByFn = this.aiConfig.usageByFunction();
+    if (usageByFn.length === 0) return 0;
+    const maxCost = usageByFn[0]?.total_cost || 1;
+    return Math.min(100, (cost / maxCost) * 100);
+  }
+
+  getFunctionIcon(fnName: string): string {
+    const fn = AI_FUNCTIONS.find(f => f.name === fnName);
+    return fn?.icon || '\uD83E\uDD16';
+  }
+
+  getFunctionLabel(fnName: string): string {
+    const fn = AI_FUNCTIONS.find(f => f.name === fnName);
+    return fn?.label || fnName;
+  }
+
+  getProviderFromModelId(modelId: string): string {
+    if (modelId.includes('claude') || modelId.includes('anthropic')) return 'anthropic';
+    if (modelId.includes('gemini') || modelId.includes('google')) return 'google';
+    if (modelId.includes('gpt') || modelId.includes('openai')) return 'openai';
+    if (modelId.includes('deepseek')) return 'deepseek';
+    if (modelId.includes('llama') || modelId.includes('meta')) return 'meta';
+    if (modelId.includes('mistral')) return 'mistral';
+    if (modelId.includes('qwen')) return 'qwen';
+    if (modelId.includes('command')) return 'cohere';
+    return 'other';
+  }
 }

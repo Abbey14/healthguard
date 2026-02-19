@@ -5,6 +5,7 @@
 
 import { Injectable } from '@angular/core';
 import { SupabaseService } from './supabase.service';
+import { HealthProfileService } from './health-profile.service';
 
 // ============================
 // Interfaces
@@ -24,6 +25,11 @@ export interface UserSettings {
   checklist_reminder_times: string[];
   units_weight: string;
   units_height: string;
+  // Onboarding tracking
+  onboarding_completed?: boolean;
+  onboarding_step?: number;
+  onboarding_skipped?: boolean;
+  onboarding_completed_at?: string;
 }
 
 export interface DashboardWidgetPrefs {
@@ -64,7 +70,14 @@ export interface DataSummary {
 @Injectable({ providedIn: 'root' })
 export class SettingsService {
 
-  constructor(private supabase: SupabaseService) {}
+  constructor(
+    private supabase: SupabaseService,
+    private healthProfileService: HealthProfileService,
+  ) {}
+
+  private getProfileId(): string {
+    return this.healthProfileService.activeProfileId() || '';
+  }
 
   private async getUserId(): Promise<string> {
     const { data } = await this.supabase.getSession();
@@ -217,13 +230,16 @@ export class SettingsService {
   // ============================
 
   async clearCachedAnalyses(): Promise<number> {
+    const profileId = this.getProfileId();
+    if (!profileId) return 0;
+
     const userId = await this.getUserId();
     if (!userId) return 0;
-
     const { data, error } = await this.supabase
       .from('longitudinal_analysis')
       .delete()
       .eq('user_id', userId)
+      .eq('profile_id', profileId)
       .select('id');
 
     if (error) {
@@ -234,17 +250,19 @@ export class SettingsService {
   }
 
   async getDataSummary(): Promise<DataSummary> {
+    const profileId = this.getProfileId();
+    if (!profileId) return { medical_records: 0, biomarkers: 0, diary_entries: 0, checklist_items: 0, wearable_entries: 0, body_comp_scans: 0, photos_captured: 0 };
+
     const userId = await this.getUserId();
     if (!userId) return { medical_records: 0, biomarkers: 0, diary_entries: 0, checklist_items: 0, wearable_entries: 0, body_comp_scans: 0, photos_captured: 0 };
-
     const [records, biomarkers, diary, checklist, wearable, bodyComp, photos] = await Promise.all([
-      this.supabase.from('medical_records').select('id', { count: 'exact', head: true }).eq('user_id', userId),
-      this.supabase.from('biomarker_history').select('id', { count: 'exact', head: true }).eq('user_id', userId),
-      this.supabase.from('lifestyle_diary').select('id', { count: 'exact', head: true }).eq('user_id', userId),
-      this.supabase.from('checklist_items').select('id', { count: 'exact', head: true }).eq('user_id', userId).eq('is_active', true),
-      this.supabase.from('wearable_data').select('id', { count: 'exact', head: true }).eq('user_id', userId),
-      this.supabase.from('body_composition').select('id', { count: 'exact', head: true }).eq('user_id', userId),
-      this.supabase.from('health_image_captures').select('id', { count: 'exact', head: true }).eq('user_id', userId),
+      this.supabase.from('medical_records').select('id', { count: 'exact', head: true }).eq('user_id', userId).eq('profile_id', profileId),
+      this.supabase.from('biomarker_history').select('id', { count: 'exact', head: true }).eq('user_id', userId).eq('profile_id', profileId),
+      this.supabase.from('lifestyle_diary').select('id', { count: 'exact', head: true }).eq('user_id', userId).eq('profile_id', profileId),
+      this.supabase.from('checklist_items').select('id', { count: 'exact', head: true }).eq('user_id', userId).eq('profile_id', profileId).eq('is_active', true),
+      this.supabase.from('wearable_data').select('id', { count: 'exact', head: true }).eq('user_id', userId).eq('profile_id', profileId),
+      this.supabase.from('body_composition').select('id', { count: 'exact', head: true }).eq('user_id', userId).eq('profile_id', profileId),
+      this.supabase.from('health_image_captures').select('id', { count: 'exact', head: true }).eq('user_id', userId).eq('profile_id', profileId),
     ]);
 
     return {

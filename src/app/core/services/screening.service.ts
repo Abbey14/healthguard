@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import { SupabaseService } from './supabase.service';
+import { HealthProfileService } from './health-profile.service';
 import { ProfileService, FullProfile } from './profile.service';
 import { ScreeningEngineService } from './screening-engine.service';
 import {
@@ -9,6 +10,8 @@ import {
   AISummaryRequest,
   AISummaryResponse,
   ProfileSummaryForAI,
+  BiomarkerContextForAI,
+  ScreeningHealthData,
 } from '../models/screening.model';
 import { SCREENING_TEST_CATALOG } from '../constants/screening-tests';
 
@@ -16,9 +19,14 @@ import { SCREENING_TEST_CATALOG } from '../constants/screening-tests';
 export class ScreeningService {
   constructor(
     private supabase: SupabaseService,
+    private healthProfileService: HealthProfileService,
     private profileService: ProfileService,
     private engine: ScreeningEngineService,
   ) {}
+
+  private getProfileId(): string {
+    return this.healthProfileService.activeProfileId() || '';
+  }
 
   private async getUserId(): Promise<string> {
     const { data } = await this.supabase.getSession();
@@ -34,6 +42,9 @@ export class ScreeningService {
   // ============================
 
   async loadLatestPlan(): Promise<ScreeningPlan | null> {
+    const profileId = this.getProfileId();
+    if (!profileId) return null;
+
     const userId = await this.getUserId();
     if (!userId) return null;
 
@@ -41,12 +52,12 @@ export class ScreeningService {
       .from('screening_plans')
       .select('*')
       .eq('user_id', userId)
+      .eq('profile_id', profileId)
       .order('created_at', { ascending: false })
       .limit(1)
       .maybeSingle();
 
     if (error) {
-      // Handle table not existing (migration not yet run)
       if (error.code === '42P01' || error.code === 'PGRST205' || error.message?.includes('Could not find the table')) {
         console.warn('[ScreeningService] screening_plans table does not exist yet — run migration');
         return null;
@@ -58,6 +69,9 @@ export class ScreeningService {
   }
 
   async loadPlanTests(planId: string): Promise<ScreeningPlanTest[]> {
+    const profileId = this.getProfileId();
+    if (!profileId) return [];
+
     const userId = await this.getUserId();
     if (!userId) return [];
 
@@ -66,6 +80,7 @@ export class ScreeningService {
       .select('*')
       .eq('plan_id', planId)
       .eq('user_id', userId)
+      .eq('profile_id', profileId)
       .order('sort_order');
 
     if (error) {
@@ -77,12 +92,15 @@ export class ScreeningService {
 
   /**
    * Create a new screening plan from rule engine recommendations.
-   * Inserts the plan + all test rows in a single flow.
+   * Persists plan + all test rows including new data-driven fields.
    */
   async createPlan(
     recommendation: TieredRecommendation,
     profile: FullProfile,
   ): Promise<{ plan: ScreeningPlan; tests: ScreeningPlanTest[] }> {
+    const profileId = this.getProfileId();
+    if (!profileId) throw new Error('No active profile');
+
     const userId = await this.getUserId();
     if (!userId) throw new Error('Not authenticated');
 
@@ -91,6 +109,7 @@ export class ScreeningService {
       .from('screening_plans')
       .insert({
         user_id: userId,
+        profile_id: profileId,
         status: 'draft',
         profile_snapshot_hash: recommendation.profileHash,
       })
@@ -107,8 +126,8 @@ export class ScreeningService {
     let sortOrder = 0;
 
     const addTests = (
-      tests: { testKey: string; triggerReasons: string[] }[],
-      tier: 'essential' | 'recommended' | 'optional',
+      tests: { testKey: string; triggerReasons: string[]; urgency?: string; lastTestedDate?: string | null; lastTestedValue?: string | null; lastTestedStatus?: string | null; isOverdue?: boolean }[],
+      tier: 'essential' | 'recommended' | 'optional' | 'covered',
     ) => {
       for (const t of tests) {
         const catalog = SCREENING_TEST_CATALOG[t.testKey];
@@ -116,6 +135,7 @@ export class ScreeningService {
         testRows.push({
           plan_id: plan.id,
           user_id: userId,
+          profile_id: profileId,
           test_key: t.testKey,
           test_name: catalog.name,
           test_category: catalog.category,
@@ -123,9 +143,14 @@ export class ScreeningService {
           trigger_reasons: t.triggerReasons,
           description: catalog.description,
           frequency_suggestion: catalog.defaultFrequency,
-          is_selected: tier !== 'optional', // Essential + Recommended selected by default
+          is_selected: tier === 'essential' || tier === 'recommended',
           completion_status: 'pending',
           sort_order: sortOrder++,
+          urgency: (t.urgency as 'high' | 'medium' | 'low') ?? 'low',
+          last_tested_date: t.lastTestedDate ?? null,
+          last_tested_value: t.lastTestedValue ?? null,
+          last_tested_status: t.lastTestedStatus ?? null,
+          is_overdue: t.isOverdue ?? false,
         });
       }
     };
@@ -133,6 +158,7 @@ export class ScreeningService {
     addTests(recommendation.essential, 'essential');
     addTests(recommendation.recommended, 'recommended');
     addTests(recommendation.optional, 'optional');
+    addTests(recommendation.covered, 'covered');
 
     // 3. Insert all tests
     const { data: tests, error: testError } = await this.supabase
@@ -149,24 +175,28 @@ export class ScreeningService {
   }
 
   /**
-   * Delete an existing plan and its tests (cascade handled by DB FK).
+   * Delete an existing plan and its tests.
    */
   async deletePlan(planId: string): Promise<void> {
+    const profileId = this.getProfileId();
+    if (!profileId) return;
+
     const userId = await this.getUserId();
     if (!userId) return;
 
-    // Delete tests first (in case FK isn't set to CASCADE)
     await this.supabase
       .from('screening_plan_tests')
       .delete()
       .eq('plan_id', planId)
-      .eq('user_id', userId);
+      .eq('user_id', userId)
+      .eq('profile_id', profileId);
 
     const { error } = await this.supabase
       .from('screening_plans')
       .delete()
       .eq('id', planId)
-      .eq('user_id', userId);
+      .eq('user_id', userId)
+      .eq('profile_id', profileId);
 
     if (error) {
       console.error('[ScreeningService] deletePlan error:', error.message);
@@ -179,6 +209,9 @@ export class ScreeningService {
   // ============================
 
   async toggleTestSelection(testId: string, isSelected: boolean): Promise<void> {
+    const profileId = this.getProfileId();
+    if (!profileId) return;
+
     const userId = await this.getUserId();
     if (!userId) return;
 
@@ -186,7 +219,8 @@ export class ScreeningService {
       .from('screening_plan_tests')
       .update({ is_selected: isSelected })
       .eq('id', testId)
-      .eq('user_id', userId);
+      .eq('user_id', userId)
+      .eq('profile_id', profileId);
 
     if (error) {
       console.error('[ScreeningService] toggleTestSelection error:', error.message);
@@ -198,6 +232,9 @@ export class ScreeningService {
     testId: string,
     status: 'pending' | 'scheduled' | 'completed' | 'skipped',
   ): Promise<void> {
+    const profileId = this.getProfileId();
+    if (!profileId) return;
+
     const userId = await this.getUserId();
     if (!userId) return;
 
@@ -210,7 +247,8 @@ export class ScreeningService {
       .from('screening_plan_tests')
       .update(update)
       .eq('id', testId)
-      .eq('user_id', userId);
+      .eq('user_id', userId)
+      .eq('profile_id', profileId);
 
     if (error) {
       console.error('[ScreeningService] updateTestStatus error:', error.message);
@@ -223,6 +261,9 @@ export class ScreeningService {
   // ============================
 
   async finalizePlan(planId: string): Promise<void> {
+    const profileId = this.getProfileId();
+    if (!profileId) return;
+
     const userId = await this.getUserId();
     if (!userId) return;
 
@@ -230,7 +271,8 @@ export class ScreeningService {
       .from('screening_plans')
       .update({ status: 'finalized' })
       .eq('id', planId)
-      .eq('user_id', userId);
+      .eq('user_id', userId)
+      .eq('profile_id', profileId);
 
     if (error) {
       console.error('[ScreeningService] finalizePlan error:', error.message);
@@ -245,9 +287,10 @@ export class ScreeningService {
   async generateAISummary(
     profile: FullProfile,
     recommendation: TieredRecommendation,
+    healthData?: ScreeningHealthData | null,
   ): Promise<AISummaryResponse | null> {
     try {
-      const request = this.buildAISummaryRequest(profile, recommendation);
+      const request = this.buildAISummaryRequest(profile, recommendation, healthData);
 
       const { data, error } = await this.supabase.functions().invoke('ai-health-summary', {
         body: request,
@@ -261,11 +304,14 @@ export class ScreeningService {
       return data as AISummaryResponse;
     } catch (err) {
       console.error('[ScreeningService] AI summary failed:', err);
-      return null; // Graceful degradation — AI is optional
+      return null;
     }
   }
 
   async saveAISummary(planId: string, response: AISummaryResponse): Promise<void> {
+    const profileId = this.getProfileId();
+    if (!profileId) return;
+
     const userId = await this.getUserId();
     if (!userId) return;
 
@@ -278,7 +324,8 @@ export class ScreeningService {
         ai_generated_at: new Date().toISOString(),
       })
       .eq('id', planId)
-      .eq('user_id', userId);
+      .eq('user_id', userId)
+      .eq('profile_id', profileId);
 
     if (error) {
       console.error('[ScreeningService] saveAISummary error:', error.message);
@@ -293,6 +340,7 @@ export class ScreeningService {
   private buildAISummaryRequest(
     profile: FullProfile,
     recommendation: TieredRecommendation,
+    healthData?: ScreeningHealthData | null,
   ): AISummaryRequest {
     const p = profile.profile;
     const ls = profile.lifestyle;
@@ -319,23 +367,81 @@ export class ScreeningService {
       };
     }
 
-    const tests = {
+    const tests: AISummaryRequest['tests'] = {
       essential: recommendation.essential.map(t => ({
         name: SCREENING_TEST_CATALOG[t.testKey]?.name ?? t.testKey,
         key: t.testKey,
+        urgency: t.urgency,
+        lastTested: t.lastTestedDate ?? undefined,
       })),
       recommended: recommendation.recommended.map(t => ({
         name: SCREENING_TEST_CATALOG[t.testKey]?.name ?? t.testKey,
         key: t.testKey,
         reasons: t.triggerReasons,
+        urgency: t.urgency,
+        lastTested: t.lastTestedDate ?? undefined,
       })),
       optional: recommendation.optional.map(t => ({
         name: SCREENING_TEST_CATALOG[t.testKey]?.name ?? t.testKey,
         key: t.testKey,
       })),
+      covered: recommendation.covered.map(t => ({
+        name: SCREENING_TEST_CATALOG[t.testKey]?.name ?? t.testKey,
+        key: t.testKey,
+        lastTested: t.lastTestedDate ?? undefined,
+        lastValue: t.lastTestedValue ?? undefined,
+      })),
     };
 
-    return { profileSummary, tests };
+    // Build biomarker context if health data is available
+    let biomarkerContext: BiomarkerContextForAI | undefined;
+    if (healthData) {
+      const abnormalResults = (healthData.recentBiomarkers ?? [])
+        .filter(b => b.status !== 'normal')
+        .slice(0, 10)
+        .map(b => ({
+          name: b.biomarkerName,
+          value: `${b.value} ${b.unit ?? ''}`.trim(),
+          status: b.status,
+          date: b.reportDate,
+        }));
+
+      const medicationMonitoring = (healthData.activeMedications ?? [])
+        .slice(0, 10)
+        .map(m => ({
+          medication: m.medicationName,
+          requiredTests: [] as string[],
+        }));
+
+      const weakPillars: BiomarkerContextForAI['weakPillars'] = [];
+      if (healthData.latestHealthScores) {
+        const s = healthData.latestHealthScores;
+        const pillars = [
+          { pillar: 'Cardiovascular', score: s.cardiovascularScore },
+          { pillar: 'Recovery & Sleep', score: s.recoverySleepScore },
+          { pillar: 'Physical Fitness', score: s.physicalFitnessScore },
+          { pillar: 'Stress & Mental', score: s.stressMentalScore },
+          { pillar: 'Body & Metabolic', score: s.bodyMetabolicScore },
+        ];
+        for (const pl of pillars) {
+          if (pl.score < 50) weakPillars.push(pl);
+        }
+      }
+
+      const stalledTargets = (healthData.activeTreatmentTargets ?? [])
+        .filter(t => t.status === 'stalled' || t.status === 'worsened')
+        .map(t => ({ biomarker: t.biomarkerName, status: t.status }));
+
+      biomarkerContext = {
+        abnormalResults,
+        medicationMonitoring,
+        weakPillars,
+        stalledTargets,
+        coveredTestCount: recommendation.covered.length,
+      };
+    }
+
+    return { profileSummary, tests, biomarkerContext };
   }
 
   private extractFamilyConditions(profile: FullProfile): string[] {

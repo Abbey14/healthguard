@@ -37,7 +37,7 @@ export type DiscontinuationReason =
   | 'side_effects' | 'condition_resolved' | 'switched_to_alternative'
   | 'doctor_advised' | 'cost' | 'pregnancy' | 'other';
 
-export type MedicationSource = 'manual' | 'conversation_extracted' | 'prescription_upload' | 'profile_migrated';
+export type MedicationSource = 'manual' | 'conversation_extracted' | 'prescription_upload' | 'profile_migrated' | 'photo_scan';
 
 export interface MedicationRecord {
   id?: string;
