@@ -39,141 +39,138 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
   standalone: true,
   imports: [SlicePipe, DecimalPipe, HealthCameraComponent, RouterLink, SparklineComponent],
   template: `
-    <div class="space-y-5 animate-fade-in">
+    <div class="space-y-6 pb-4 animate-fade-in">
 
       <!-- ============================================ -->
-      <!-- MOBILE: Date + Greeting (shown in content)   -->
+      <!-- REACT HEADER: Date + Greeting                -->
       <!-- ============================================ -->
-      <div class="sm:hidden">
-        <div class="text-[11px] mb-1" style="color: var(--hg-text-tertiary);">{{ todayDate() }}</div>
-        <div class="font-display text-xl font-bold" style="color: var(--hg-text-primary);">
-          {{ greeting() }}, {{ (data()?.userName || 'there').split(' ')[0] }}
-        </div>
-      </div>
+      <header class="space-y-1 lg:hidden">
+        <p class="text-xs text-gray-400 font-medium">{{ todayDate() }}</p>
+        <h1 class="font-display text-2xl font-bold text-gray-900">
+          {{ greeting() }}, <span class="text-primary-600">{{ (data()?.userName || 'there').split(' ')[0] }}</span>
+        </h1>
+      </header>
 
       <!-- ============================================ -->
-      <!-- SECTION 1: Health Pillars + Overall Score     -->
+      <!-- REACT HEALTH PILLARS SECTION                 -->
       <!-- ============================================ -->
       @if (loading()) {
-        <div class="space-y-3 animate-pulse">
-          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+        <div class="space-y-4">
+          <!-- Overall Score Skeleton -->
+          <div class="flex items-center gap-4 p-4 rounded-2xl bg-white/50">
+            <div class="w-24 h-24 rounded-full bg-gray-100 animate-pulse"></div>
+            <div class="flex-1 space-y-2">
+              <div class="h-3 w-24 rounded bg-gray-100 animate-pulse"></div>
+              <div class="h-6 w-32 rounded bg-gray-100 animate-pulse"></div>
+              <div class="h-3 w-20 rounded bg-gray-100 animate-pulse"></div>
+            </div>
+          </div>
+          <!-- Pillar Cards Skeleton -->
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
             @for (i of [1,2,3,4,5]; track i) {
-              <div class="h-[160px] rounded-2xl bg-[var(--hg-bg-tertiary)]"></div>
+              <div class="p-4 rounded-2xl bg-white/50 space-y-3">
+                <div class="w-8 h-8 mx-auto rounded-full bg-gray-100 animate-pulse"></div>
+                <div class="w-16 h-16 mx-auto rounded-full bg-gray-100 animate-pulse"></div>
+                <div class="h-3 w-16 mx-auto rounded bg-gray-100 animate-pulse"></div>
+                <div class="h-3 w-12 mx-auto rounded bg-gray-100 animate-pulse"></div>
+              </div>
             }
           </div>
         </div>
       } @else if (pillarCards().length > 0) {
-        <!-- Overall Score — compact inline row -->
-        <div class="flex items-center gap-3 sm:gap-4">
-          <!-- Score Ring (compact) -->
-          @if (computingPillarScore()) {
-            <div class="relative w-14 h-14 shrink-0">
-              <svg class="w-full h-full -rotate-90 animate-pulse" viewBox="0 0 100 100">
-                <circle cx="50" cy="50" r="42" fill="none" stroke="#f1f5f9" stroke-width="8"/>
-              </svg>
-              <div class="absolute inset-0 flex items-center justify-center">
-                <span class="text-[8px] font-medium" style="color: var(--hg-text-muted);">...</span>
-              </div>
-            </div>
-          } @else if (pillarScore()) {
-            <div class="relative w-14 h-14 shrink-0 cursor-default" title="Overall health score based on 5 pillars">
-              <svg class="w-full h-full -rotate-90" viewBox="0 0 100 100">
-                <circle cx="50" cy="50" r="42" fill="none" stroke="#f1f5f9" stroke-width="8"/>
-                <circle cx="50" cy="50" r="42" fill="none"
-                  [attr.stroke]="pillarRingColor()"
-                  stroke-width="8" stroke-linecap="round"
-                  [attr.stroke-dasharray]="pillarRingDash()"
-                  stroke-dashoffset="0"
-                  class="transition-all duration-1000 ease-out"/>
-              </svg>
-              <div class="absolute inset-0 flex flex-col items-center justify-center">
-                <span class="font-display text-[20px] font-bold leading-none" style="color: var(--hg-text-primary);">{{ pillarScore()!.overall_score }}</span>
-              </div>
-            </div>
-          } @else {
-            <div class="relative w-14 h-14 shrink-0">
-              <svg class="w-full h-full -rotate-90" viewBox="0 0 100 100">
-                <circle cx="50" cy="50" r="42" fill="none" stroke="#f1f5f9" stroke-width="8"/>
-              </svg>
-              <div class="absolute inset-0 flex items-center justify-center">
-                <span class="text-sm font-bold" style="color: var(--hg-text-muted);">\u2014</span>
-              </div>
-            </div>
-          }
-
-          <!-- Score label + data sources -->
-          <div class="flex-1 min-w-0">
-            <div class="flex items-center gap-2">
-              <span class="text-[13px] font-semibold" style="color: var(--hg-text-primary);">
-                @if (pillarScore()) {
-                  {{ pillarScoreLabel() }} Health
-                } @else {
-                  Health Score
-                }
-              </span>
-              @if (pillarScore()) {
-                <span class="text-[10px] px-1.5 py-0.5 rounded-md font-medium" style="background: var(--hg-brand-primary-bg); color: var(--hg-brand-primary);">
-                  {{ pillarScore()!.overall_confidence }}% confidence
-                </span>
+        <section class="space-y-4">
+          <!-- Overall Score Card (React: glass card with xl ProgressRing) -->
+          <div class="flex items-center gap-4 p-4 rounded-2xl glass">
+            <!-- ProgressRing xl: 96px, radius=44, strokeWidth=8 -->
+            <div class="relative inline-flex items-center justify-center">
+              @if (computingPillarScore()) {
+                <svg width="96" height="96" class="-rotate-90 transform animate-pulse">
+                  <circle cx="48" cy="48" r="44" fill="none" stroke="currentColor" stroke-width="8" class="text-gray-100" />
+                </svg>
+                <div class="absolute inset-0 flex flex-col items-center justify-center">
+                  <span class="font-display font-bold text-lg text-gray-400">...</span>
+                </div>
+              } @else if (pillarScore()) {
+                <svg width="96" height="96" class="-rotate-90 transform">
+                  <defs>
+                    <linearGradient id="ring-overall" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stop-color="#0d9488" />
+                      <stop offset="100%" stop-color="#3b82f6" />
+                    </linearGradient>
+                  </defs>
+                  <circle cx="48" cy="48" r="44" fill="none" stroke="currentColor" stroke-width="8" class="text-gray-100" />
+                  <circle cx="48" cy="48" r="44" fill="none" stroke="url(#ring-overall)" stroke-width="8" stroke-linecap="round"
+                    [attr.stroke-dasharray]="44 * 2 * 3.14159"
+                    [attr.stroke-dashoffset]="(44 * 2 * 3.14159) - (pillarScore()!.overall_score / 100) * (44 * 2 * 3.14159)"
+                    class="transition-all duration-1000 ease-out" />
+                </svg>
+                <div class="absolute inset-0 flex flex-col items-center justify-center">
+                  <span class="font-display font-bold text-lg text-gray-900">{{ pillarScore()!.overall_score }}</span>
+                </div>
+              } @else {
+                <svg width="96" height="96" class="-rotate-90 transform">
+                  <circle cx="48" cy="48" r="44" fill="none" stroke="currentColor" stroke-width="8" class="text-gray-100" />
+                </svg>
+                <div class="absolute inset-0 flex flex-col items-center justify-center">
+                  <span class="font-display font-bold text-lg text-gray-400">&mdash;</span>
+                </div>
               }
             </div>
-            @if (pillarDataSources().length > 0) {
-              <div class="flex flex-wrap items-center gap-2.5 mt-1">
-                @for (src of pillarDataSources(); track src.key) {
-                  <div class="flex items-center gap-1 text-[10px]" [style.color]="src.available ? '#64748b' : '#cbd5e1'">
-                    <div class="w-1.5 h-1.5 rounded-full" [style.background]="src.available ? '#22c55e' : '#e2e8f0'"></div>
-                    {{ src.label }}
-                  </div>
+            <div class="flex-1">
+              <p class="text-sm text-gray-500 mb-0.5">Overall Health Score</p>
+              <p class="font-display text-2xl font-bold text-gray-900">
+                @if (pillarScore()) {
+                  {{ pillarScoreLabel() }}
+                } @else {
+                  &mdash;
                 }
+              </p>
+              <p class="text-xs text-gray-400 mt-1">Based on 5 health pillars</p>
+            </div>
+          </div>
+
+          <!-- 5 Pillar Cards Grid (React: grid-cols-2 sm:grid-cols-5) -->
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+            @for (p of pillarCards(); track p.key) {
+              <div class="relative p-4 rounded-2xl cursor-pointer transition-shadow shadow-soft hover:shadow-medium"
+                   [class]="'gradient-' + getPillarGradientClass(p.key)"
+                   (click)="togglePillarExpand(p.key)">
+                <!-- Glass overlay -->
+                <div class="absolute inset-0 bg-white/60 backdrop-blur-sm rounded-2xl"></div>
+                <!-- Content -->
+                <div class="relative flex flex-col items-center text-center">
+                  <span class="text-2xl mb-2">{{ p.icon }}</span>
+                  <!-- ProgressRing md: 64px, radius=29.5, strokeWidth=5 -->
+                  <div class="relative inline-flex items-center justify-center">
+                    <svg width="64" height="64" class="-rotate-90 transform">
+                      <defs>
+                        <linearGradient [attr.id]="'ring-' + p.key" x1="0%" y1="0%" x2="100%" y2="100%">
+                          <stop offset="0%" [attr.stop-color]="getPillarRingGradient(p.key)[0]" />
+                          <stop offset="100%" [attr.stop-color]="getPillarRingGradient(p.key)[1]" />
+                        </linearGradient>
+                      </defs>
+                      <circle cx="32" cy="32" r="29.5" fill="none" stroke="currentColor" stroke-width="5" class="text-gray-100" />
+                      <circle cx="32" cy="32" r="29.5" fill="none" [attr.stroke]="'url(#ring-' + p.key + ')'" stroke-width="5" stroke-linecap="round"
+                        [attr.stroke-dasharray]="29.5 * 2 * 3.14159"
+                        [attr.stroke-dashoffset]="(29.5 * 2 * 3.14159) - (p.score / 100) * (29.5 * 2 * 3.14159)"
+                        class="transition-all duration-1000 ease-out" />
+                    </svg>
+                    <div class="absolute inset-0 flex items-center justify-center">
+                      <span class="font-display font-bold text-sm text-gray-900">{{ p.score }}%</span>
+                    </div>
+                  </div>
+                  <p class="mt-2 text-xs font-medium text-gray-700">{{ p.label }}</p>
+                  <p class="text-xs font-semibold mt-0.5"
+                     [class]="p.score >= 80 ? 'text-success-500' : p.score >= 55 ? 'text-warning-600' : 'text-danger-600'">
+                    {{ p.score >= 85 ? 'Excellent' : p.score >= 70 ? 'Good' : p.score >= 55 ? 'Fair' : 'Needs Attention' }}
+                  </p>
+                </div>
               </div>
             }
           </div>
+        </section>
 
-          <!-- Last updated (right side) -->
-          @if (pillarScoreAge()) {
-            <div class="text-[10px] shrink-0 hidden sm:block" style="color: var(--hg-text-tertiary);">Updated {{ pillarScoreAge() }}</div>
-          }
-        </div>
-
-        <!-- 5 Pillar Cards — full-width row -->
-        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-          @for (p of pillarCards(); track p.key) {
-            <div class="rounded-2xl p-4 cursor-pointer transition-all duration-150 hover:scale-[1.02] hover:shadow-md"
-                 [style.background]="getPillarGradient(p.key)"
-                 [style.border]="'1px solid ' + getPillarAccent(p.key) + '15'"
-                 (click)="togglePillarExpand(p.key)">
-              <div class="flex justify-between items-center">
-                <div class="flex items-center gap-2">
-                  <span class="text-xl">{{ p.icon }}</span>
-                  <span class="text-[12px] font-semibold" [style.color]="getPillarTextColor(p.key)">{{ getExpandedPillarName(p.key) }}</span>
-                </div>
-                <span class="text-[11px] font-semibold px-1.5 py-0.5 rounded-md" [style.color]="getPillarTrendColor(p)" [style.background]="getPillarTrendColor(p) + '12'">
-                  {{ getPillarTrendIcon(p) }}{{ getPillarTrendVal(p) }}
-                </span>
-              </div>
-
-              <div class="flex items-end gap-3 mt-3">
-                <div class="font-display text-4xl font-bold leading-none" [style.color]="getPillarTextColor(p.key)">{{ p.score }}</div>
-                <div class="flex-1">
-                  <div class="h-[5px] rounded-[3px]" [style.background]="getPillarAccent(p.key) + '20'">
-                    <div class="h-full rounded-[3px] transition-all duration-700" [style.width.%]="p.score" [style.background]="getPillarAccent(p.key)"></div>
-                  </div>
-                  <div class="flex justify-between mt-1">
-                    <span class="text-[10px] opacity-60" [style.color]="getPillarTextColor(p.key)">
-                      {{ p.confidence >= 75 ? '\u2705' : p.confidence < 50 ? '\u26A0\uFE0F' : '' }} {{ p.confidence }}% confidence
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              @if (p.tip) {
-                <div class="text-[11px] mt-2.5 leading-snug opacity-65 line-clamp-2" [style.color]="getPillarTextColor(p.key)">{{ p.tip }}</div>
-              }
-            </div>
-          }
-        </div>
-
-        <!-- Expanded Pillar Detail -->
+        <!-- Expanded Pillar Detail (Angular-only feature, kept) -->
         @if (expandedPillar() && expandedPillarDetail()) {
           <div class="card card-p-md animate-fade-in">
             <div class="flex items-center justify-between mb-2">
@@ -211,7 +208,155 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
         }
       }
 
-      <!-- Profile context banner (when viewing non-default profile) -->
+      <!-- ============================================ -->
+      <!-- REACT QUICK ACTIONS: Horizontal scroll row   -->
+      <!-- ============================================ -->
+      @if (!loading()) {
+        <section>
+          <div class="flex gap-2 overflow-x-auto pb-2 -mx-4 px-4 scrollbar-hide">
+            <button (click)="navigateTo('/records')"
+              class="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white shadow-soft border border-gray-100 whitespace-nowrap">
+              <div class="w-8 h-8 rounded-lg bg-blue-500 flex items-center justify-center">
+                <svg class="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/>
+                </svg>
+              </div>
+              <span class="text-sm font-medium text-gray-700">Upload Report</span>
+            </button>
+            <button (click)="navigateTo('/chat')"
+              class="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white shadow-soft border border-gray-100 whitespace-nowrap">
+              <div class="w-8 h-8 rounded-lg bg-emerald-500 flex items-center justify-center">
+                <svg class="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M8.625 12a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H8.25m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H12m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0h-.375M21 12c0 4.556-4.03 8.25-9 8.25a9.764 9.764 0 01-2.555-.337A5.972 5.972 0 015.41 20.97a5.969 5.969 0 01-.474-.065 4.48 4.48 0 00.978-2.025c.09-.457-.133-.901-.467-1.226C3.93 16.178 3 14.189 3 12c0-4.556 4.03-8.25 9-8.25s9 3.694 9 8.25z"/>
+                </svg>
+              </div>
+              <span class="text-sm font-medium text-gray-700">Ask Doctor</span>
+            </button>
+            <button (click)="navigateTo('/medications')"
+              class="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white shadow-soft border border-gray-100 whitespace-nowrap">
+              <div class="w-8 h-8 rounded-lg bg-purple-500 flex items-center justify-center">
+                <svg class="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 3.104v5.714a2.25 2.25 0 01-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 014.5 0m0 0v5.714c0 .597.237 1.17.659 1.591L19.8 15.3M14.25 3.104c.251.023.501.05.75.082M19.8 15.3l-1.57.393A9.065 9.065 0 0112 15a9.065 9.065 0 00-6.23.693L5 14.5m14.8.8l1.402 1.402c1.232 1.232.65 3.318-1.067 3.611A48.309 48.309 0 0112 21c-2.773 0-5.491-.235-8.135-.687-1.718-.293-2.3-2.379-1.067-3.61L5 14.5"/>
+                </svg>
+              </div>
+              <span class="text-sm font-medium text-gray-700">Log Meds</span>
+            </button>
+          </div>
+        </section>
+      }
+
+      <!-- ============================================ -->
+      <!-- REACT AI INSIGHTS CARD (glass variant)       -->
+      <!-- ============================================ -->
+      @if (!loading()) {
+        <section>
+          <div class="rounded-2xl shadow-soft glass p-4">
+            <!-- Header -->
+            <div class="flex items-center justify-between mb-3">
+              <div class="flex items-center gap-2">
+                <div class="w-8 h-8 rounded-lg gradient-primary flex items-center justify-center">
+                  <svg class="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.455 2.456L21.75 6l-1.036.259a3.375 3.375 0 00-2.455 2.456zM16.894 20.567L16.5 21.75l-.394-1.183a2.25 2.25 0 00-1.423-1.423L13.5 18.75l1.183-.394a2.25 2.25 0 001.423-1.423l.394-1.183.394 1.183a2.25 2.25 0 001.423 1.423l1.183.394-1.183.394a2.25 2.25 0 00-1.423 1.423z"/>
+                  </svg>
+                </div>
+                <h3 class="font-display font-semibold text-gray-900">AI Health Insights</h3>
+              </div>
+              <span class="badge badge-blue text-[10px]">&#10024; AI Generated</span>
+            </div>
+
+            <!-- Body -->
+            @if (latestAiInsight()) {
+              <div class="space-y-3">
+                <!-- Summary -->
+                <p class="text-sm text-gray-600 leading-relaxed">{{ latestAiInsight()!.summary }}</p>
+
+                <!-- Risk alerts as insight rows -->
+                @if (latestAiInsight()!.risk_alerts?.length) {
+                  @for (alert of latestAiInsight()!.risk_alerts!.slice(0, 3); track $index) {
+                    <div class="flex items-start gap-3 p-3 rounded-xl border"
+                         [class]="alert.severity === 'high' ? 'bg-danger-50 border-danger-100' : alert.severity === 'medium' ? 'bg-warning-50 border-warning-100' : 'bg-primary-50 border-primary-100'">
+                      <div class="mt-0.5"
+                           [class]="alert.severity === 'high' ? 'text-danger-500' : alert.severity === 'medium' ? 'text-warning-500' : 'text-primary-500'">
+                        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                          @if (alert.severity === 'high') {
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18L9 11.25l4.306 4.307a11.95 11.95 0 015.814-5.519l2.74-1.22m0 0l-5.94-2.28m5.94 2.28l-2.28 5.941"/>
+                          } @else if (alert.severity === 'medium') {
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/>
+                          } @else {
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z"/>
+                          }
+                        </svg>
+                      </div>
+                      <div class="flex-1 min-w-0">
+                        <p class="text-sm font-medium text-gray-900">{{ alert.title }}</p>
+                        @if (alert.detail) {
+                          <p class="text-xs text-gray-500 mt-0.5 line-clamp-2">{{ alert.detail }}</p>
+                        }
+                      </div>
+                    </div>
+                  }
+                }
+
+                <!-- Weekly Goals -->
+                @if (latestAiInsight()!.weekly_goals?.length) {
+                  <div class="pt-3 border-t border-gray-100">
+                    <div class="text-xs font-semibold text-gray-900 mb-2">This Week's Goals</div>
+                    <div class="flex flex-col gap-1.5">
+                      @for (g of latestAiInsight()!.weekly_goals!.slice(0, 3); track $index) {
+                        <div class="flex items-center gap-2 text-xs text-gray-600">
+                          <div class="w-4 h-4 rounded border-[1.5px] border-gray-200 shrink-0"></div>
+                          <span>{{ g.goal }}</span>
+                          @if (g.pillar) {
+                            <span class="ml-auto text-[9px] font-semibold px-1.5 py-0.5 rounded shrink-0"
+                                  [style.background]="g.pillar === 'stress_mental' ? '#fef3c7' : g.pillar === 'physical_fitness' ? '#dcfce7' : '#dbeafe'">
+                              {{ g.pillar === 'stress_mental' ? 'Stress' : g.pillar === 'physical_fitness' ? 'Fitness' : g.pillar === 'cardiovascular' ? 'Cardio' : g.pillar === 'recovery_sleep' ? 'Recovery' : 'Body' }}
+                            </span>
+                          }
+                        </div>
+                      }
+                    </div>
+                  </div>
+                }
+
+                <!-- View all link -->
+                <button (click)="navigateTo('/insights')"
+                  class="w-full flex items-center justify-center gap-1 text-sm text-primary-600 font-medium py-2 hover:text-primary-700 transition-colors">
+                  View all insights
+                  <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/>
+                  </svg>
+                </button>
+              </div>
+            } @else {
+              <div class="text-center py-6 text-gray-400">
+                <svg class="w-8 h-8 mx-auto mb-2 opacity-50" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z"/>
+                </svg>
+                <p class="text-sm">No insights available yet</p>
+                <p class="text-xs mt-1">Upload a health report to get personalized insights</p>
+                <button (click)="navigateTo('/insights')"
+                  class="mt-3 px-4 py-2 text-white rounded-lg text-xs font-semibold transition-colors hover:opacity-90 gradient-primary">
+                  Get Started
+                </button>
+              </div>
+            }
+          </div>
+        </section>
+      }
+
+      <!-- ============================================ -->
+      <!-- REACT FAB: Floating Action Button (mobile)   -->
+      <!-- ============================================ -->
+      <button (click)="openDiaryFab()"
+        class="fixed right-4 bottom-24 lg:hidden w-14 h-14 rounded-full gradient-primary shadow-elevated flex items-center justify-center z-40">
+        <svg class="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/>
+        </svg>
+      </button>
+
+      <!-- ============================================ -->
+      <!-- ANGULAR-ONLY: Profile context banner          -->
+      <!-- ============================================ -->
       @if (profileService.activeProfile() && !profileService.activeProfile()!.is_default) {
         <div
           class="flex items-center gap-3 px-4 py-3 rounded-xl"
@@ -227,7 +372,7 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
       }
 
       <!-- ============================================ -->
-      <!-- SECTION 1B: Onboarding Completion Card       -->
+      <!-- ANGULAR-ONLY: Onboarding Completion Card     -->
       <!-- ============================================ -->
       @if (showOnboardingCard()) {
         <div class="bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 rounded-2xl p-4 sm:p-5">
@@ -258,122 +403,56 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
         </div>
       }
 
-      <!-- (Section 2 removed — pillar cards merged into Section 1 above) -->
-
       <!-- ============================================ -->
-      <!-- SECTION 3: AI Insights + Pending (2-col)     -->
+      <!-- ANGULAR-ONLY: Pending + Quick Log             -->
       <!-- ============================================ -->
       @if (!loading()) {
-        <div class="grid grid-cols-1 lg:grid-cols-5 gap-4">
-          <!-- AI Insights (3/5 width on desktop) -->
-          <div class="lg:col-span-3 card card-p-lg">
-            @if (latestAiInsight()) {
-              <div class="flex justify-between items-center mb-3.5">
-                <div class="flex items-center gap-2">
-                  <div class="w-[30px] h-[30px] rounded-lg flex items-center justify-center text-[16px]" style="background: var(--hg-brand-primary-bg);">🧠</div>
-                  <div>
-                    <div class="text-[14px] font-semibold" style="color: var(--hg-text-primary);">AI Health Insights</div>
-                    <div class="text-[10px]" style="color: var(--hg-text-tertiary);">{{ aiInsightsAge() || 'Generated today' }}</div>
-                  </div>
-                </div>
-                <button (click)="navigateTo('/insights')" class="section-header-action cursor-pointer">View all →</button>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <!-- Pending -->
+          @if (notifService.unreadCount() > 0) {
+            <div class="card card-p-lg">
+              <div class="section-header mb-3">
+                <span class="section-header-title text-[14px]">&#x23F0; Pending</span>
+                <button (click)="notifService.panelOpen.set(true)" class="section-header-action cursor-pointer">View all &#x2192;</button>
               </div>
-              <div class="text-[13px] leading-relaxed mb-3.5" style="color: var(--hg-text-secondary);">{{ latestAiInsight()!.summary }}</div>
-              <!-- Risk alerts + badges -->
-              <div class="flex gap-2 flex-wrap mb-4">
-                @if (latestAiInsight()!.risk_alerts?.length) {
-                  @for (alert of latestAiInsight()!.risk_alerts!.slice(0, 2); track $index) {
-                    <div class="px-2.5 py-1.5 rounded-lg text-[11px] border"
-                         [class]="alert.severity === 'high' ? 'bg-red-50 border-red-200 text-red-800' : alert.severity === 'medium' ? 'bg-amber-50 border-amber-200 text-amber-800' : 'bg-blue-50 border-blue-200 text-blue-800'">
-                      {{ alert.severity === 'high' ? '🔴' : '⚠️' }} {{ alert.title }}
+              <div class="flex flex-col gap-2">
+                @for (group of notifService.notifications().slice(0, 3); track group.group_key) {
+                  @if (group.unreadCount > 0 && !group.items[0]?.acted_on) {
+                    <div class="flex justify-between items-center p-2.5 rounded-[10px]" style="background: var(--hg-bg-primary);">
+                      <div>
+                        <div class="text-[12px] font-medium" style="color: var(--hg-text-primary);">{{ group.icon }} {{ group.itemSummary }}</div>
+                        <div class="text-[10px]" style="color: var(--hg-text-tertiary);">{{ group.dayLabel }}</div>
+                      </div>
+                      @if (group.action_type === 'batch_log_meds') {
+                        <button (click)="notifService.batchLogMedicationsTaken(group.action_data.medication_ids, group.action_data.date)"
+                                class="px-2.5 py-1 rounded-md text-[10px] font-semibold text-white shrink-0"
+                                style="background: var(--hg-brand-primary);">
+                          All Taken
+                        </button>
+                      }
                     </div>
                   }
                 }
               </div>
-              <!-- Weekly Goals -->
-              @if (latestAiInsight()!.weekly_goals?.length) {
-                <div class="pt-3.5 border-t" style="border-color: var(--hg-border-subtle);">
-                  <div class="text-[12px] font-semibold mb-2" style="color: var(--hg-text-primary);">🎯 This Week's Goals</div>
-                  <div class="flex flex-col gap-1.5">
-                    @for (g of latestAiInsight()!.weekly_goals!.slice(0, 3); track $index) {
-                      <div class="flex items-center gap-2 text-[12px]" style="color: var(--hg-text-secondary);">
-                        <div class="w-4 h-4 rounded border-[1.5px] border-[var(--hg-border-light)] shrink-0"></div>
-                        <span>{{ g.goal }}</span>
-                        @if (g.pillar) {
-                          <span class="ml-auto text-[9px] font-semibold px-1.5 py-0.5 rounded shrink-0"
-                                [style.background]="g.pillar === 'stress_mental' ? '#fef3c7' : g.pillar === 'physical_fitness' ? '#dcfce7' : '#dbeafe'">
-                            {{ g.pillar === 'stress_mental' ? 'Stress' : g.pillar === 'physical_fitness' ? 'Fitness' : g.pillar === 'cardiovascular' ? 'Cardio' : g.pillar === 'recovery_sleep' ? 'Recovery' : 'Body' }}
-                          </span>
-                        }
-                      </div>
-                    }
-                  </div>
-                </div>
-              }
-            } @else {
-              <div class="flex items-center gap-2 mb-3">
-                <div class="w-[30px] h-[30px] rounded-lg flex items-center justify-center text-[16px]" style="background: var(--hg-brand-primary-bg);">🧠</div>
-                <span class="text-[14px] font-semibold" style="color: var(--hg-text-primary);">AI Health Insights</span>
-              </div>
-              <div class="text-center py-6">
-                <div class="text-xs mb-3" style="color: var(--hg-text-tertiary);">Generate your first AI health insights</div>
-                <button (click)="navigateTo('/insights')"
-                        class="px-4 py-2 text-white rounded-lg text-xs font-semibold transition-colors hover:opacity-90"
-                        style="background: var(--hg-brand-primary);">
-                  Get Started
-                </button>
-              </div>
-            }
-          </div>
+            </div>
+          }
 
-          <!-- Pending + Quick Log (2/5 width on desktop) -->
-          <div class="lg:col-span-2 flex flex-col gap-4">
-            <!-- Pending -->
-            @if (notifService.unreadCount() > 0) {
-              <div class="card card-p-lg">
-                <div class="section-header mb-3">
-                  <span class="section-header-title text-[14px]">⏰ Pending</span>
-                  <button (click)="notifService.panelOpen.set(true)" class="section-header-action cursor-pointer">View all →</button>
-                </div>
-                <div class="flex flex-col gap-2">
-                  @for (group of notifService.notifications().slice(0, 3); track group.group_key) {
-                    @if (group.unreadCount > 0 && !group.items[0]?.acted_on) {
-                      <div class="flex justify-between items-center p-2.5 rounded-[10px]" style="background: var(--hg-bg-primary);">
-                        <div>
-                          <div class="text-[12px] font-medium" style="color: var(--hg-text-primary);">{{ group.icon }} {{ group.itemSummary }}</div>
-                          <div class="text-[10px]" style="color: var(--hg-text-tertiary);">{{ group.dayLabel }}</div>
-                        </div>
-                        @if (group.action_type === 'batch_log_meds') {
-                          <button (click)="notifService.batchLogMedicationsTaken(group.action_data.medication_ids, group.action_data.date)"
-                                  class="px-2.5 py-1 rounded-md text-[10px] font-semibold text-white shrink-0"
-                                  style="background: var(--hg-brand-primary);">
-                            All Taken
-                          </button>
-                        }
-                      </div>
-                    }
-                  }
-                </div>
-              </div>
-            }
-
-            <!-- Quick Log -->
-            <div class="card card-p-md">
-              <div class="text-[12px] font-semibold mb-2.5" style="color: var(--hg-text-primary);">⚡ Quick Log</div>
-              <div class="grid grid-cols-2 gap-2">
-                <button (click)="openDiaryFab()" class="flex items-center gap-2 p-2.5 rounded-[10px] text-[12px] font-medium cursor-pointer transition-colors hover:opacity-80" style="background: #fef3c7; color: var(--hg-text-primary);">
-                  <span class="text-[16px]">📝</span> Diary Entry
-                </button>
-                <button (click)="navigateTo('/samsung-health')" class="flex items-center gap-2 p-2.5 rounded-[10px] text-[12px] font-medium cursor-pointer transition-colors hover:opacity-80" style="background: #f3e8ff; color: var(--hg-text-primary);">
-                  <span class="text-[16px]">⌚</span> Sync Watch
-                </button>
-                <button (click)="navigateTo('/records')" class="flex items-center gap-2 p-2.5 rounded-[10px] text-[12px] font-medium cursor-pointer transition-colors hover:opacity-80" style="background: #dbeafe; color: var(--hg-text-primary);">
-                  <span class="text-[16px]">🔬</span> Upload Report
-                </button>
-                <button (click)="navigateTo('/medications')" class="flex items-center gap-2 p-2.5 rounded-[10px] text-[12px] font-medium cursor-pointer transition-colors hover:opacity-80" style="background: #dcfce7; color: var(--hg-text-primary);">
-                  <span class="text-[16px]">💊</span> Log Meds
-                </button>
-              </div>
+          <!-- Quick Log -->
+          <div class="card card-p-md">
+            <div class="text-[12px] font-semibold mb-2.5" style="color: var(--hg-text-primary);">&#x26A1; Quick Log</div>
+            <div class="grid grid-cols-2 gap-2">
+              <button (click)="openDiaryFab()" class="flex items-center gap-2 p-2.5 rounded-[10px] text-[12px] font-medium cursor-pointer transition-colors hover:opacity-80" style="background: #fef3c7; color: var(--hg-text-primary);">
+                <span class="text-[16px]">&#x1F4DD;</span> Diary Entry
+              </button>
+              <button (click)="navigateTo('/samsung-health')" class="flex items-center gap-2 p-2.5 rounded-[10px] text-[12px] font-medium cursor-pointer transition-colors hover:opacity-80" style="background: #f3e8ff; color: var(--hg-text-primary);">
+                <span class="text-[16px]">&#x231A;</span> Sync Watch
+              </button>
+              <button (click)="navigateTo('/records')" class="flex items-center gap-2 p-2.5 rounded-[10px] text-[12px] font-medium cursor-pointer transition-colors hover:opacity-80" style="background: #dbeafe; color: var(--hg-text-primary);">
+                <span class="text-[16px]">&#x1F52C;</span> Upload Report
+              </button>
+              <button (click)="navigateTo('/medications')" class="flex items-center gap-2 p-2.5 rounded-[10px] text-[12px] font-medium cursor-pointer transition-colors hover:opacity-80" style="background: #dcfce7; color: var(--hg-text-primary);">
+                <span class="text-[16px]">&#x1F48A;</span> Log Meds
+              </button>
             </div>
           </div>
         </div>
@@ -2322,6 +2401,30 @@ export class DashboardComponent implements OnInit {
 
   getPillarTrendColor(p: { score: number }): string {
     return '#94a3b8';
+  }
+
+  /** Maps pillar key to Tailwind gradient class suffix (e.g. 'cardio', 'recovery'). */
+  getPillarGradientClass(key: string): string {
+    const map: Record<string, string> = {
+      cardiovascular: 'cardio',
+      recovery_sleep: 'recovery',
+      physical_fitness: 'fitness',
+      stress_mental: 'stress',
+      body_metabolic: 'body',
+    };
+    return map[key] || 'primary';
+  }
+
+  /** Returns [startColor, endColor] for the ProgressRing SVG gradient per pillar. */
+  getPillarRingGradient(key: string): [string, string] {
+    const gradients: Record<string, [string, string]> = {
+      cardiovascular: ['#e11d48', '#f97316'],
+      recovery_sleep: ['#7c3aed', '#a855f7'],
+      physical_fitness: ['#10b981', '#22c55e'],
+      stress_mental: ['#f59e0b', '#fbbf24'],
+      body_metabolic: ['#3b82f6', '#6366f1'],
+    };
+    return gradients[key] || ['#0d9488', '#3b82f6'];
   }
 
   navigateTo(route: string) {
