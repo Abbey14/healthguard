@@ -27,18 +27,22 @@ type ReportsView = 'list' | 'upload' | 'detail';
     AllResultsComponent, TrendsComponent, ManualEntryComponent,
   ],
   template: `
-    <div class="space-y-5 animate-fade-in">
-      <!-- Page Header -->
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div class="space-y-5 pb-8 animate-fade-in">
+
+      <!-- ============================================ -->
+      <!-- Header                                        -->
+      <!-- ============================================ -->
+      <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 class="text-xl font-bold font-display" style="color: var(--hg-text-primary);">Medical Records</h1>
-          <p class="text-xs sm:text-sm mt-0.5" style="color: var(--hg-text-secondary);">Upload reports, track results, and monitor trends across all your lab tests.</p>
+          <h1 class="font-display text-2xl font-bold text-gray-900">Medical Records</h1>
+          <p class="text-sm text-gray-500 mt-1">Upload reports, track results, and monitor trends across all your lab tests.</p>
         </div>
         <button
           (click)="runStatusAudit()"
           [disabled]="auditRunning()"
           class="btn-secondary btn-sm w-full sm:w-auto shrink-0"
-          [class]="auditRunning() ? 'opacity-50 cursor-not-allowed' : ''"
+          [class.opacity-50]="auditRunning()"
+          [class.cursor-not-allowed]="auditRunning()"
         >
           @if (auditRunning()) {
             <div class="w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin"></div>
@@ -47,39 +51,46 @@ type ReportsView = 'list' | 'upload' | 'detail';
             <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
               <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
             </svg>
-            Audit Test Statuses
+            Audit Statuses
           }
         </button>
-      </div>
+      </header>
 
-      <!-- Audit Result Banner -->
+      <!-- ============================================ -->
+      <!-- Audit Result Banner                           -->
+      <!-- ============================================ -->
       @if (auditResult(); as result) {
-        <div class="card card-p-md" [class]="result.corrections_count > 0 ? 'border-success-500/30' : 'border-primary-500/30'">
+        <div class="rounded-2xl shadow-soft p-4 border"
+          [class]="result.corrections_count > 0 ? 'bg-success-50 border-success-200' : 'bg-primary-50 border-primary-200'">
           <div class="flex items-center justify-between">
             <div class="flex items-center gap-2">
               @if (result.corrections_count > 0) {
-                <svg class="w-4 h-4 text-success-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                </svg>
-                <span class="text-xs font-semibold text-success-600">{{ result.corrections_count }} status corrections applied</span>
+                <div class="w-8 h-8 rounded-xl bg-success-100 flex items-center justify-center shrink-0">
+                  <svg class="w-4 h-4 text-success-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                  </svg>
+                </div>
+                <span class="text-xs font-semibold text-success-700">{{ result.corrections_count }} status corrections applied</span>
               } @else {
-                <svg class="w-4 h-4" style="color: var(--hg-brand);" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                </svg>
-                <span class="text-xs font-semibold" style="color: var(--hg-brand);">All {{ result.total_results }} test statuses verified correct</span>
+                <div class="w-8 h-8 rounded-xl bg-primary-100 flex items-center justify-center shrink-0">
+                  <svg class="w-4 h-4 text-primary-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                  </svg>
+                </div>
+                <span class="text-xs font-semibold text-primary-700">All {{ result.total_results }} test statuses verified correct</span>
               }
             </div>
-            <button (click)="auditResult.set(null)" style="color: var(--hg-text-tertiary);" class="hover:opacity-70">
-              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <button (click)="auditResult.set(null)" class="text-gray-400 hover:text-gray-600 transition-colors">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
               </svg>
             </button>
           </div>
           @if (result.corrections_count > 0) {
-            <div class="mt-2 space-y-1">
+            <div class="mt-2 space-y-1 pl-10">
               @for (c of result.corrections; track c.test_name) {
                 <p class="text-[10px] text-success-600">
-                  {{ c.test_name }}: <span class="line-through opacity-60">{{ c.from }}</span> → <span class="font-semibold">{{ c.to }}</span>
+                  {{ c.test_name }}: <span class="line-through opacity-60">{{ c.from }}</span> &rarr; <span class="font-semibold">{{ c.to }}</span>
                   <span class="opacity-50 ml-1">{{ c.reasoning }}</span>
                 </p>
               }
@@ -88,34 +99,42 @@ type ReportsView = 'list' | 'upload' | 'detail';
         </div>
       }
 
+      <!-- ============================================ -->
+      <!-- Loading State                                 -->
+      <!-- ============================================ -->
       @if (loading()) {
         <div class="flex items-center justify-center py-24">
           <div class="text-center">
-            <div class="icon-container-lg mx-auto mb-4 bg-[var(--hg-brand-bg)]">
-              <svg class="animate-spin h-6 w-6" style="color: var(--hg-brand);" viewBox="0 0 24 24">
+            <div class="w-14 h-14 rounded-2xl gradient-primary flex items-center justify-center mx-auto mb-4">
+              <svg class="animate-spin h-6 w-6 text-white" viewBox="0 0 24 24">
                 <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" fill="none"></circle>
                 <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
               </svg>
             </div>
-            <p class="text-sm font-medium" style="color: var(--hg-text-secondary);">Loading medical records...</p>
+            <p class="text-sm font-medium text-gray-500">Loading medical records...</p>
           </div>
         </div>
       } @else if (initError()) {
-        <div class="card card-p-xl text-center">
-          <div class="icon-container-lg bg-warning-100 mx-auto mb-4">
+        <!-- ============================================ -->
+        <!-- Error / Setup Required State                  -->
+        <!-- ============================================ -->
+        <div class="rounded-2xl shadow-soft bg-white border border-gray-100 p-8 text-center">
+          <div class="w-14 h-14 rounded-2xl bg-warning-50 flex items-center justify-center mx-auto mb-4">
             <svg class="w-7 h-7 text-warning-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
               <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z" />
             </svg>
           </div>
-          <h3 class="text-lg font-semibold font-display mb-2" style="color: var(--hg-text-primary);">Setup Required</h3>
-          <p class="text-sm mb-5 max-w-md mx-auto" style="color: var(--hg-text-secondary);">Medical records tables haven't been created yet. Please run migrations 004_medical_records.sql and 005_test_catalog.sql in Supabase.</p>
+          <h3 class="text-lg font-semibold font-display text-gray-900 mb-2">Setup Required</h3>
+          <p class="text-sm text-gray-500 mb-5 max-w-md mx-auto">Medical records tables haven't been created yet. Please run migrations 004_medical_records.sql and 005_test_catalog.sql in Supabase.</p>
           <button (click)="initialize()" class="btn-primary btn-md">
             Retry
           </button>
         </div>
       } @else {
-        <!-- Tab Navigation -->
-        <div class="card">
+        <!-- ============================================ -->
+        <!-- Tab Navigation                                -->
+        <!-- ============================================ -->
+        <div class="rounded-2xl shadow-soft bg-white border border-gray-100 overflow-hidden">
           <nav class="tab-bar px-2">
             @for (tab of tabs; track tab.id) {
               <button
@@ -125,14 +144,16 @@ type ReportsView = 'list' | 'upload' | 'detail';
                 <span class="w-4 h-4" [innerHTML]="tab.icon"></span>
                 {{ tab.label }}
                 @if (tab.id === 'all-results' && totalResultsCount() > 0) {
-                  <span class="badge badge-sm badge-gray">{{ totalResultsCount() }}</span>
+                  <span class="inline-flex items-center gap-1 font-medium rounded-full border px-2 py-0.5 text-xs bg-gray-100 text-gray-700 border-gray-200">{{ totalResultsCount() }}</span>
                 }
               </button>
             }
           </nav>
         </div>
 
-        <!-- TAB 1: Reports -->
+        <!-- ============================================ -->
+        <!-- TAB 1: Reports                                -->
+        <!-- ============================================ -->
         @if (activeTab() === 'reports') {
           @if (reportsView() === 'list') {
             <app-records-list
@@ -166,7 +187,9 @@ type ReportsView = 'list' | 'upload' | 'detail';
           }
         }
 
-        <!-- TAB 2: All Results -->
+        <!-- ============================================ -->
+        <!-- TAB 2: All Results                            -->
+        <!-- ============================================ -->
         @if (activeTab() === 'all-results') {
           <app-all-results
             [records]="records()"
@@ -176,7 +199,9 @@ type ReportsView = 'list' | 'upload' | 'detail';
           />
         }
 
-        <!-- TAB 3: Trends -->
+        <!-- ============================================ -->
+        <!-- TAB 3: Trends                                 -->
+        <!-- ============================================ -->
         @if (activeTab() === 'trends') {
           <app-trends
             [records]="records()"
@@ -186,7 +211,9 @@ type ReportsView = 'list' | 'upload' | 'detail';
           />
         }
 
-        <!-- TAB 4: Manual Entry -->
+        <!-- ============================================ -->
+        <!-- TAB 4: Manual Entry                           -->
+        <!-- ============================================ -->
         @if (activeTab() === 'manual-entry') {
           <app-manual-entry
             [testCatalog]="testCatalog()"
