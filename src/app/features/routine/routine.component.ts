@@ -43,19 +43,17 @@ const SKIP_REASONS = ['Rain', 'Busy', 'Forgot', 'Not feeling well', 'Holiday'];
       <!-- Header -->
       <div class="flex items-center justify-between">
         <div>
-          <h1 class="font-display text-xl font-bold" style="color: var(--hg-text-primary);">🔄 My Routine</h1>
-          <p class="text-xs mt-0.5" style="color: var(--hg-text-tertiary);">Build, track, and optimize your daily routine</p>
+          <h1 class="font-display text-2xl font-bold text-gray-900">My Routine</h1>
+          <p class="text-sm text-gray-500 mt-1">Your personalized daily schedule</p>
         </div>
       </div>
 
       <!-- Tab Bar -->
-      <div class="flex gap-1 p-1 rounded-xl" style="background: var(--hg-bg-secondary);">
+      <div class="flex gap-1 p-1 rounded-xl bg-gray-50">
         @for (tab of tabs; track tab.id) {
           <button
             class="flex-1 py-2 px-3 rounded-lg text-xs font-semibold text-center transition-all"
-            [style.background]="activeTab() === tab.id ? 'white' : 'transparent'"
-            [style.color]="activeTab() === tab.id ? 'var(--hg-brand)' : 'var(--hg-text-tertiary)'"
-            [style.box-shadow]="activeTab() === tab.id ? '0 1px 3px rgba(0,0,0,0.1)' : 'none'"
+            [class]="activeTab() === tab.id ? 'flex-1 py-2 px-3 rounded-lg text-xs font-semibold text-center transition-all bg-white text-primary-600 shadow-sm' : 'flex-1 py-2 px-3 rounded-lg text-xs font-semibold text-center transition-all text-gray-400'"
             (click)="activeTab.set(tab.id)"
           >
             {{ tab.emoji }} {{ tab.label }}
@@ -69,14 +67,14 @@ const SKIP_REASONS = ['Rain', 'Busy', 'Forgot', 'Not feeling well', 'Holiday'];
       @if (activeTab() === 'blueprint') {
         @if (loadingBlueprint()) {
           <div class="flex justify-center py-12">
-            <div class="w-6 h-6 border-2 border-t-transparent rounded-full animate-spin" style="border-color: var(--hg-brand); border-top-color: transparent;"></div>
+            <div class="w-6 h-6 border-2 border-primary-500 border-t-transparent rounded-full animate-spin"></div>
           </div>
         } @else if (!blueprint() && !editMode()) {
           <!-- Empty state — no blueprint yet -->
-          <div class="rounded-2xl p-6 text-center" style="background: var(--hg-bg-secondary); border: 1px solid var(--hg-border-light);">
+          <div class="rounded-2xl p-6 text-center bg-gray-50 border border-gray-100">
             <div class="text-4xl mb-3">📋</div>
-            <h3 class="text-sm font-bold mb-1" style="color: var(--hg-text-primary);">No Routine Yet</h3>
-            <p class="text-xs mb-4" style="color: var(--hg-text-tertiary);">Build your daily routine blueprint to start tracking adherence.</p>
+            <h3 class="text-sm font-bold mb-1 text-gray-900">No Routine Yet</h3>
+            <p class="text-xs mb-4 text-gray-400">Build your daily routine blueprint to start tracking adherence.</p>
 
             <!-- AI generate option -->
             <div class="rounded-xl p-4 mb-3" style="background: linear-gradient(135deg, #ede9fe 0%, #dbeafe 100%); border: 1px solid #c4b5fd;">
@@ -99,11 +97,10 @@ const SKIP_REASONS = ['Rain', 'Busy', 'Forgot', 'Not feeling well', 'Holiday'];
               </button>
             </div>
 
-            <div class="text-xs mb-3" style="color: var(--hg-text-muted);">— or —</div>
+            <div class="text-xs mb-3 text-gray-400">— or —</div>
 
             <button
-              class="w-full py-2.5 rounded-xl text-xs font-bold transition-all active:scale-[0.97]"
-              style="background: var(--hg-brand-bg); color: var(--hg-brand);"
+              class="w-full py-2.5 rounded-xl text-xs font-bold transition-all active:scale-[0.97] bg-primary-50 text-primary-600"
               (click)="startManualBuild()"
             >
               📝 Build Manually
@@ -123,26 +120,24 @@ const SKIP_REASONS = ['Rain', 'Busy', 'Forgot', 'Not feeling well', 'Holiday'];
           <!-- Blueprint View / Edit Mode -->
           <div class="space-y-3">
             <!-- Routine name + type -->
-            <div class="rounded-2xl p-4" style="background: var(--hg-bg-secondary); border: 1px solid var(--hg-border-light);">
+            <div class="rounded-2xl p-4 bg-gray-50 border border-gray-100">
               <div class="flex items-center justify-between mb-3">
                 @if (editMode()) {
                   <input
                     type="text"
-                    class="text-sm font-bold border-none outline-none bg-transparent flex-1"
-                    style="color: var(--hg-text-primary);"
+                    class="text-sm font-bold border-none outline-none bg-transparent flex-1 text-gray-900"
                     [ngModel]="blueprintName()"
                     (ngModelChange)="blueprintName.set($event)"
                     placeholder="Routine name..."
                   />
                 } @else {
-                  <div class="text-sm font-bold" style="color: var(--hg-text-primary);">
+                  <div class="text-sm font-bold text-gray-900">
                     {{ blueprint()?.name || 'My Daily Routine' }}
                   </div>
                 }
                 <button
                   class="text-xs font-semibold px-3 py-1 rounded-lg"
-                  [style.background]="editMode() ? 'var(--hg-brand)' : 'var(--hg-brand-bg)'"
-                  [style.color]="editMode() ? 'white' : 'var(--hg-brand)'"
+                  [class]="editMode() ? 'text-xs font-semibold px-3 py-1 rounded-lg bg-primary-500 text-white' : 'text-xs font-semibold px-3 py-1 rounded-lg bg-primary-50 text-primary-600'"
                   (click)="editMode() ? saveBlueprint() : enterEditMode()"
                 >
                   {{ editMode() ? '💾 Save' : '✏️ Edit' }}
@@ -155,9 +150,7 @@ const SKIP_REASONS = ['Rain', 'Busy', 'Forgot', 'Not feeling well', 'Holiday'];
                   @for (rt of routineTypes; track rt.value) {
                     <button
                       class="flex-1 py-1.5 rounded-lg text-xs font-medium text-center transition-all"
-                      [style.background]="blueprintType() === rt.value ? 'var(--hg-brand-bg)' : 'transparent'"
-                      [style.color]="blueprintType() === rt.value ? 'var(--hg-brand)' : 'var(--hg-text-tertiary)'"
-                      [style.border]="'1px solid ' + (blueprintType() === rt.value ? 'var(--hg-brand-light)' : 'var(--hg-border-light)')"
+                      [class]="blueprintType() === rt.value ? 'flex-1 py-1.5 rounded-lg text-xs font-medium text-center transition-all bg-primary-50 text-primary-600 border border-primary-200' : 'flex-1 py-1.5 rounded-lg text-xs font-medium text-center transition-all text-gray-400 border border-gray-100'"
                       (click)="blueprintType.set(rt.value)"
                     >
                       {{ rt.label }}
@@ -170,52 +163,51 @@ const SKIP_REASONS = ['Rain', 'Busy', 'Forgot', 'Not feeling well', 'Holiday'];
             <!-- Timeline -->
             @if (groupedSlots().length > 0) {
               @for (group of groupedSlots(); track group.label) {
-                <div class="text-[10px] font-bold uppercase tracking-wider px-1" style="color: var(--hg-text-muted);">
+                <div class="text-[10px] font-bold uppercase tracking-wider px-1 text-gray-400">
                   ── {{ group.label }} ──
                 </div>
 
                 @for (slot of group.slots; track slot.id) {
                   <div
-                    class="rounded-xl p-3 transition-all"
-                    style="background: var(--hg-bg-secondary); border: 1px solid var(--hg-border-light);"
+                    class="rounded-xl p-3 transition-all bg-gray-50 border border-gray-100"
                   >
                     <div class="flex items-start gap-3">
                       <!-- Time -->
-                      <div class="text-xs font-mono font-bold shrink-0 pt-0.5" style="color: var(--hg-text-secondary); min-width: 42px;">
+                      <div class="text-xs font-mono font-bold shrink-0 pt-0.5 text-gray-500" style="min-width: 42px;">
                         {{ slot.time }}
                       </div>
                       <!-- Icon -->
                       <div class="text-base shrink-0">{{ getCategoryEmoji(slot.category) }}</div>
                       <!-- Content -->
                       <div class="flex-1 min-w-0">
-                        <div class="text-xs font-semibold" style="color: var(--hg-text-primary);">{{ slot.label }}</div>
+                        <div class="text-xs font-semibold text-gray-900">{{ slot.label }}</div>
                         @if (slot.details?.supplements?.length) {
-                          <div class="text-[10px] mt-0.5" style="color: var(--hg-text-tertiary);">
+                          <div class="text-[10px] mt-0.5 text-gray-400">
                             {{ slot.details.supplements?.join(', ') }}
                           </div>
                         }
                         @if (slot.details?.exercise_type) {
-                          <div class="text-[10px] mt-0.5" style="color: var(--hg-text-tertiary);">
+                          <div class="text-[10px] mt-0.5 text-gray-400">
                             {{ slot.details.exercise_type }} — {{ slot.details.exercise_duration || '?' }}min
                             @if (slot.details.exercise_intensity) { · {{ slot.details.exercise_intensity }} }
                           </div>
                         }
                         @if (slot.details?.food_items?.length) {
-                          <div class="text-[10px] mt-0.5" style="color: var(--hg-text-tertiary);">
+                          <div class="text-[10px] mt-0.5 text-gray-400">
                             {{ slot.details.food_items?.join(', ') }}
                           </div>
                         }
                         @if (slot.details?.drink) {
-                          <div class="text-[10px] mt-0.5" style="color: var(--hg-text-tertiary);">💧 {{ slot.details.drink }}</div>
+                          <div class="text-[10px] mt-0.5 text-gray-400">💧 {{ slot.details.drink }}</div>
                         }
                         @if (slot.details?.notes) {
-                          <div class="text-[10px] mt-0.5 italic" style="color: var(--hg-text-muted);">{{ slot.details.notes }}</div>
+                          <div class="text-[10px] mt-0.5 italic text-gray-400">{{ slot.details.notes }}</div>
                         }
                         @if (slot.is_optional) {
-                          <span class="text-[9px] px-1.5 py-0.5 rounded-full mt-1 inline-block" style="background: #fef3c7; color: #92400e;">Optional</span>
+                          <span class="text-[9px] px-1.5 py-0.5 rounded-full mt-1 inline-block bg-amber-50 text-amber-800">Optional</span>
                         }
                         @if (slot.is_auto_log) {
-                          <span class="text-[9px] px-1.5 py-0.5 rounded-full mt-1 inline-block ml-1" style="background: #dcfce7; color: #166534;">🔄 Auto-log</span>
+                          <span class="text-[9px] px-1.5 py-0.5 rounded-full mt-1 inline-block ml-1 bg-green-50 text-green-800">🔄 Auto-log</span>
                         }
                       </div>
                       <!-- Edit actions -->
@@ -238,7 +230,7 @@ const SKIP_REASONS = ['Rain', 'Busy', 'Forgot', 'Not feeling well', 'Holiday'];
                 }
               }
             } @else if (editMode()) {
-              <div class="text-center py-8 text-xs" style="color: var(--hg-text-muted);">
+              <div class="text-center py-8 text-xs text-gray-400">
                 No time slots yet. Add your first slot below!
               </div>
             }
@@ -290,10 +282,10 @@ const SKIP_REASONS = ['Rain', 'Busy', 'Forgot', 'Not feeling well', 'Holiday'];
                   }
                   @for (slot of nlInterpretedSlots(); track slot.id) {
                     <div class="flex items-center gap-2 p-2 rounded-lg bg-white" style="border: 1px solid #bbf7d0;">
-                      <span class="text-xs font-mono font-bold" style="color: var(--hg-text-secondary);">{{ slot.time }}</span>
+                      <span class="text-xs font-mono font-bold text-gray-500">{{ slot.time }}</span>
                       <span class="text-sm">{{ getCategoryEmoji(slot.category) }}</span>
                       <div class="flex-1 min-w-0">
-                        <div class="text-xs font-semibold" style="color: var(--hg-text-primary);">{{ slot.label }}</div>
+                        <div class="text-xs font-semibold text-gray-900">{{ slot.label }}</div>
                         @if (slot.is_auto_log) {
                           <span class="text-[8px] px-1 py-0.5 rounded-full" style="background: #dcfce7; color: #166534;">🔄 Auto-log</span>
                         }
@@ -336,11 +328,10 @@ const SKIP_REASONS = ['Rain', 'Busy', 'Forgot', 'Not feeling well', 'Holiday'];
                 </div>
               }
 
-              <div class="text-[10px] text-center font-medium" style="color: var(--hg-text-muted);">— or add manually —</div>
+              <div class="text-[10px] text-center font-medium text-gray-400">— or add manually —</div>
 
               <button
-                class="w-full py-3 rounded-xl text-xs font-bold border-2 border-dashed transition-all active:scale-[0.98]"
-                style="color: var(--hg-brand); border-color: var(--hg-brand-light); background: var(--hg-brand-bg);"
+                class="w-full py-3 rounded-xl text-xs font-bold border-2 border-dashed transition-all active:scale-[0.98] text-primary-600 border-primary-200 bg-primary-50"
                 (click)="openAddSlot()"
               >
                 + Add Time Slot
@@ -348,24 +339,23 @@ const SKIP_REASONS = ['Rain', 'Busy', 'Forgot', 'Not feeling well', 'Holiday'];
             }
 
             <!-- Daily targets -->
-            <div class="rounded-2xl p-4" style="background: var(--hg-bg-secondary); border: 1px solid var(--hg-border-light);">
-              <div class="text-xs font-bold mb-2" style="color: var(--hg-text-primary);">Daily Targets</div>
+            <div class="rounded-2xl p-4 bg-gray-50 border border-gray-100">
+              <div class="text-xs font-bold mb-2 text-gray-900">Daily Targets</div>
               <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 @for (target of targetsList(); track target.key) {
-                  <div class="flex items-center gap-2 p-2 rounded-lg" style="background: var(--hg-bg-primary);">
+                  <div class="flex items-center gap-2 p-2 rounded-lg bg-white">
                     <span class="text-sm">{{ target.emoji }}</span>
                     <div class="min-w-0">
-                      <div class="text-[10px]" style="color: var(--hg-text-muted);">{{ target.label }}</div>
+                      <div class="text-[10px] text-gray-400">{{ target.label }}</div>
                       @if (editMode()) {
                         <input
                           type="number"
-                          class="text-xs font-bold w-16 border-none outline-none bg-transparent"
-                          style="color: var(--hg-text-primary);"
+                          class="text-xs font-bold w-16 border-none outline-none bg-transparent text-gray-900"
                           [ngModel]="target.value"
                           (ngModelChange)="updateTarget(target.key, $event)"
                         />
                       } @else {
-                        <div class="text-xs font-bold" style="color: var(--hg-text-primary);">{{ target.value }} {{ target.unit }}</div>
+                        <div class="text-xs font-bold text-gray-900">{{ target.value }} {{ target.unit }}</div>
                       }
                     </div>
                   </div>
@@ -376,8 +366,7 @@ const SKIP_REASONS = ['Rain', 'Busy', 'Forgot', 'Not feeling well', 'Holiday'];
             <!-- Save button (edit mode) -->
             @if (editMode()) {
               <button
-                class="w-full py-3 rounded-xl text-sm font-bold text-white transition-all active:scale-[0.97]"
-                style="background: var(--hg-brand);"
+                class="w-full py-3 rounded-xl text-sm font-bold text-white transition-all active:scale-[0.97] bg-primary-500 hover:bg-primary-600"
                 [disabled]="savingBlueprint()"
                 (click)="saveBlueprint()"
               >
@@ -401,15 +390,14 @@ const SKIP_REASONS = ['Rain', 'Busy', 'Forgot', 'Not feeling well', 'Holiday'];
       @if (activeTab() === 'checkin') {
         @if (loadingCheckin()) {
           <div class="flex justify-center py-12">
-            <div class="w-6 h-6 border-2 border-t-transparent rounded-full animate-spin" style="border-color: var(--hg-brand); border-top-color: transparent;"></div>
+            <div class="w-6 h-6 border-2 border-primary-500 border-t-transparent rounded-full animate-spin"></div>
           </div>
         } @else if (!blueprint()) {
-          <div class="rounded-2xl p-6 text-center" style="background: var(--hg-bg-secondary); border: 1px solid var(--hg-border-light);">
+          <div class="rounded-2xl p-6 text-center bg-gray-50 border border-gray-100">
             <div class="text-3xl mb-2">📋</div>
-            <p class="text-xs" style="color: var(--hg-text-tertiary);">Create a routine blueprint first to start checking in.</p>
+            <p class="text-xs text-gray-400">Create a routine blueprint first to start checking in.</p>
             <button
-              class="mt-3 px-4 py-2 rounded-lg text-xs font-bold"
-              style="background: var(--hg-brand-bg); color: var(--hg-brand);"
+              class="mt-3 px-4 py-2 rounded-lg text-xs font-bold bg-primary-50 text-primary-600"
               (click)="activeTab.set('blueprint')"
             >Go to Blueprint</button>
           </div>
@@ -417,10 +405,10 @@ const SKIP_REASONS = ['Rain', 'Busy', 'Forgot', 'Not feeling well', 'Holiday'];
           <div class="space-y-3">
             <!-- Date header -->
             <div class="flex items-center justify-between">
-              <div class="text-sm font-bold" style="color: var(--hg-text-primary);">
+              <div class="text-sm font-bold text-gray-900">
                 📋 Today's Check-in
               </div>
-              <div class="text-xs" style="color: var(--hg-text-tertiary);">{{ todayFormatted() }}</div>
+              <div class="text-xs text-gray-400">{{ todayFormatted() }}</div>
             </div>
 
             <!-- Quick action -->
@@ -443,7 +431,7 @@ const SKIP_REASONS = ['Rain', 'Busy', 'Forgot', 'Not feeling well', 'Holiday'];
 
             <!-- Slot list -->
             @for (group of checkinGroupedSlots(); track group.label) {
-              <div class="text-[10px] font-bold uppercase tracking-wider px-1" style="color: var(--hg-text-muted);">
+              <div class="text-[10px] font-bold uppercase tracking-wider px-1 text-gray-400">
                 ── {{ group.label }} ──
               </div>
 
@@ -466,12 +454,12 @@ const SKIP_REASONS = ['Rain', 'Busy', 'Forgot', 'Not feeling well', 'Holiday'];
                     <!-- Slot info -->
                     <div class="flex-1 min-w-0">
                       <div class="flex items-center gap-2">
-                        <span class="text-xs font-mono" style="color: var(--hg-text-muted);">{{ slot.time }}</span>
+                        <span class="text-xs font-mono text-gray-400">{{ slot.time }}</span>
                         <span class="text-xs">{{ getCategoryEmoji(slot.category) }}</span>
-                        <span class="text-xs font-semibold" style="color: var(--hg-text-primary);">{{ slot.label }}</span>
+                        <span class="text-xs font-semibold text-gray-900">{{ slot.label }}</span>
                       </div>
                       @if (slot.details?.supplements?.length) {
-                        <div class="text-[10px] mt-0.5" style="color: var(--hg-text-tertiary);">
+                        <div class="text-[10px] mt-0.5 text-gray-400">
                           {{ slot.details.supplements?.join(', ') }}
                         </div>
                       }
@@ -524,11 +512,10 @@ const SKIP_REASONS = ['Rain', 'Busy', 'Forgot', 'Not feeling well', 'Holiday'];
                     </div>
                   }
                   @if (getCheckinSlotStatus(slot.id) === 'modified') {
-                    <div class="mt-2 pt-2" style="border-top: 1px solid rgba(0,0,0,0.05);">
+                    <div class="mt-2 pt-2 border-t border-gray-100/50">
                       <input
                         type="text"
-                        class="w-full text-[11px] p-1.5 rounded-lg border outline-none"
-                        style="border-color: var(--hg-border-light); background: white;"
+                        class="w-full text-[11px] p-1.5 rounded-lg border border-gray-100 outline-none bg-white"
                         placeholder="What changed?"
                         [ngModel]="getSlotModification(slot.id)"
                         (ngModelChange)="setSlotModification(slot.id, $event)"
@@ -578,12 +565,12 @@ const SKIP_REASONS = ['Rain', 'Busy', 'Forgot', 'Not feeling well', 'Holiday'];
             }
 
             <!-- Energy & Mood -->
-            <div class="rounded-2xl p-4" style="background: var(--hg-bg-secondary); border: 1px solid var(--hg-border-light);">
-              <div class="text-xs font-bold mb-3" style="color: var(--hg-text-primary);">How's your energy?</div>
+            <div class="rounded-2xl p-4 bg-gray-50 border border-gray-100">
+              <div class="text-xs font-bold mb-3 text-gray-900">How's your energy?</div>
               <div class="space-y-2">
                 @for (period of energyPeriods; track period.key) {
                   <div class="flex items-center gap-3">
-                    <span class="text-[10px] font-medium w-16" style="color: var(--hg-text-secondary);">{{ period.label }}:</span>
+                    <span class="text-[10px] font-medium w-16 text-gray-500">{{ period.label }}:</span>
                     <div class="flex gap-1.5">
                       @for (level of energyLevels; track level) {
                         <button
@@ -597,8 +584,8 @@ const SKIP_REASONS = ['Rain', 'Busy', 'Forgot', 'Not feeling well', 'Holiday'];
                   </div>
                 }
               </div>
-              <div class="mt-3 pt-3" style="border-top: 1px solid var(--hg-border-subtle);">
-                <div class="text-[10px] font-medium mb-1.5" style="color: var(--hg-text-secondary);">Overall mood:</div>
+              <div class="mt-3 pt-3 border-t border-gray-50">
+                <div class="text-[10px] font-medium mb-1.5 text-gray-500">Overall mood:</div>
                 <div class="flex gap-2">
                   @for (mood of moods; track mood.value) {
                     <button
@@ -614,9 +601,9 @@ const SKIP_REASONS = ['Rain', 'Busy', 'Forgot', 'Not feeling well', 'Holiday'];
 
             <!-- Adherence summary -->
             @if (checkinAdherence() > 0) {
-              <div class="rounded-2xl p-4" style="background: var(--hg-bg-secondary); border: 1px solid var(--hg-border-light);">
+              <div class="rounded-2xl p-4 bg-gray-50 border border-gray-100">
                 <div class="flex items-center justify-between mb-2">
-                  <span class="text-xs font-bold" style="color: var(--hg-text-primary);">Today's Adherence</span>
+                  <span class="text-xs font-bold text-gray-900">Today's Adherence</span>
                   <span class="text-lg font-bold" [style.color]="checkinAdherence() >= 80 ? '#16a34a' : checkinAdherence() >= 60 ? '#f59e0b' : '#ef4444'">
                     {{ checkinAdherence() }}%
                   </span>
@@ -627,7 +614,7 @@ const SKIP_REASONS = ['Rain', 'Busy', 'Forgot', 'Not feeling well', 'Holiday'];
                     [style.background]="checkinAdherence() >= 80 ? '#22c55e' : checkinAdherence() >= 60 ? '#f59e0b' : '#ef4444'"
                   ></div>
                 </div>
-                <div class="text-[10px] mt-1" style="color: var(--hg-text-muted);">
+                <div class="text-[10px] mt-1 text-gray-400">
                   {{ checkinCompleted() }}/{{ checkinTotal() }} slots completed
                 </div>
               </div>
@@ -635,8 +622,7 @@ const SKIP_REASONS = ['Rain', 'Busy', 'Forgot', 'Not feeling well', 'Holiday'];
 
             <!-- Save check-in -->
             <button
-              class="w-full py-3 rounded-xl text-sm font-bold text-white transition-all active:scale-[0.97]"
-              style="background: var(--hg-brand);"
+              class="w-full py-3 rounded-xl text-sm font-bold text-white transition-all active:scale-[0.97] bg-primary-500 hover:bg-primary-600"
               [disabled]="savingCheckin()"
               (click)="saveCheckin()"
             >
@@ -659,14 +645,14 @@ const SKIP_REASONS = ['Rain', 'Busy', 'Forgot', 'Not feeling well', 'Holiday'];
       @if (activeTab() === 'review') {
         @if (loadingReview()) {
           <div class="flex justify-center py-12">
-            <div class="w-6 h-6 border-2 border-t-transparent rounded-full animate-spin" style="border-color: var(--hg-brand); border-top-color: transparent;"></div>
+            <div class="w-6 h-6 border-2 border-primary-500 border-t-transparent rounded-full animate-spin"></div>
           </div>
         } @else if (!latestReview()) {
           <!-- Empty state -->
-          <div class="rounded-2xl p-6 text-center" style="background: var(--hg-bg-secondary); border: 1px solid var(--hg-border-light);">
+          <div class="rounded-2xl p-6 text-center bg-gray-50 border border-gray-100">
             <div class="text-4xl mb-3">🧠</div>
-            <h3 class="text-sm font-bold mb-1" style="color: var(--hg-text-primary);">No AI Review Yet</h3>
-            <p class="text-xs mb-4" style="color: var(--hg-text-tertiary);">
+            <h3 class="text-sm font-bold mb-1 text-gray-900">No AI Review Yet</h3>
+            <p class="text-xs mb-4 text-gray-400">
               Generate an AI review to get personalized optimizations based on all your health data.
             </p>
             <button
@@ -701,8 +687,8 @@ const SKIP_REASONS = ['Rain', 'Busy', 'Forgot', 'Not feeling well', 'Holiday'];
 
             <!-- Adherence overview -->
             @if (getAnalysis()?.adherence_score != null) {
-              <div class="rounded-2xl p-4" style="background: var(--hg-bg-secondary); border: 1px solid var(--hg-border-light);">
-                <div class="text-xs font-bold mb-2" style="color: var(--hg-text-primary);">📊 Adherence</div>
+              <div class="rounded-2xl p-4 bg-gray-50 border border-gray-100">
+                <div class="text-xs font-bold mb-2 text-gray-900">📊 Adherence</div>
                 <div class="flex items-center gap-3 mb-2">
                   <div class="text-2xl font-bold" [style.color]="getAnalysis()!.adherence_score >= 80 ? '#16a34a' : getAnalysis()!.adherence_score >= 60 ? '#f59e0b' : '#ef4444'">
                     {{ getAnalysis()!.adherence_score }}%
@@ -715,7 +701,7 @@ const SKIP_REASONS = ['Rain', 'Busy', 'Forgot', 'Not feeling well', 'Holiday'];
                       ></div>
                     </div>
                     @if (getAnalysis()!.adherence_trend) {
-                      <div class="text-[10px] mt-0.5" style="color: var(--hg-text-muted);">
+                      <div class="text-[10px] mt-0.5 text-gray-400">
                         Trend: {{ getAnalysis()!.adherence_trend === 'improving' ? '↑ Improving' : getAnalysis()!.adherence_trend === 'declining' ? '↓ Declining' : '→ Stable' }}
                       </div>
                     }
@@ -751,9 +737,9 @@ const SKIP_REASONS = ['Rain', 'Busy', 'Forgot', 'Not feeling well', 'Holiday'];
 
             <!-- Optimizations -->
             @if (getAnalysis()?.optimizations?.length > 0) {
-              <div class="text-xs font-bold px-1" style="color: var(--hg-text-primary);">🎯 Top Optimizations</div>
+              <div class="text-xs font-bold px-1 text-gray-900">🎯 Top Optimizations</div>
               @for (opt of getAnalysis()!.optimizations; track opt.id || $index) {
-                <div class="rounded-2xl p-4" style="background: var(--hg-bg-secondary); border: 1px solid var(--hg-border-light);">
+                <div class="rounded-2xl p-4 bg-gray-50 border border-gray-100">
                   <div class="flex items-start gap-2 mb-2">
                     <span class="text-xs px-2 py-0.5 rounded-full font-bold shrink-0"
                       [style.background]="opt.priority === 'high' ? '#fee2e2' : opt.priority === 'moderate' ? '#fef3c7' : '#f0fdf4'"
@@ -766,16 +752,16 @@ const SKIP_REASONS = ['Rain', 'Busy', 'Forgot', 'Not feeling well', 'Holiday'];
                     </span>
                   </div>
 
-                  <div class="text-xs font-bold mb-1" style="color: var(--hg-text-primary);">{{ opt.suggestion }}</div>
+                  <div class="text-xs font-bold mb-1 text-gray-900">{{ opt.suggestion }}</div>
 
                   @if (opt.current) {
-                    <div class="text-[10px] mb-1" style="color: var(--hg-text-tertiary);">
+                    <div class="text-[10px] mb-1 text-gray-400">
                       <span class="font-semibold">Currently:</span> {{ opt.current }}
                     </div>
                   }
 
                   @if (opt.reasoning) {
-                    <div class="text-[10px] mb-2 p-2 rounded-lg" style="background: #f8fafc; color: var(--hg-text-secondary);">
+                    <div class="text-[10px] mb-2 p-2 rounded-lg bg-gray-50 text-gray-500">
                       {{ opt.reasoning }}
                     </div>
                   }
@@ -791,8 +777,7 @@ const SKIP_REASONS = ['Rain', 'Busy', 'Forgot', 'Not feeling well', 'Holiday'];
                       </div>
                     }
                     <button
-                      class="text-[10px] font-bold px-3 py-1 rounded-lg transition-all active:scale-95"
-                      style="background: var(--hg-brand-bg); color: var(--hg-brand);"
+                      class="text-[10px] font-bold px-3 py-1 rounded-lg transition-all active:scale-95 bg-primary-50 text-primary-600"
                       (click)="applyOptimization(opt)"
                     >
                       ✅ Apply
@@ -804,11 +789,11 @@ const SKIP_REASONS = ['Rain', 'Busy', 'Forgot', 'Not feeling well', 'Holiday'];
 
             <!-- Health correlations -->
             @if (getAnalysis()?.health_correlations?.length > 0) {
-              <div class="rounded-2xl p-4" style="background: var(--hg-bg-secondary); border: 1px solid var(--hg-border-light);">
-                <div class="text-xs font-bold mb-2" style="color: var(--hg-text-primary);">🔗 Health Correlations</div>
+              <div class="rounded-2xl p-4 bg-gray-50 border border-gray-100">
+                <div class="text-xs font-bold mb-2 text-gray-900">🔗 Health Correlations</div>
                 @for (corr of getAnalysis()!.health_correlations; track $index) {
-                  <div class="p-2 rounded-lg mb-2" style="background: var(--hg-bg-primary);">
-                    <div class="text-[11px] font-medium" style="color: var(--hg-text-primary);">{{ corr.observation }}</div>
+                  <div class="p-2 rounded-lg mb-2 bg-white">
+                    <div class="text-[11px] font-medium text-gray-900">{{ corr.observation }}</div>
                     <div class="flex items-center gap-2 mt-1">
                       <span class="text-[9px] px-1.5 py-0.5 rounded-full" style="background: #dbeafe; color: #1d4ed8;">
                         {{ corr.data_points }} data points
@@ -819,7 +804,7 @@ const SKIP_REASONS = ['Rain', 'Busy', 'Forgot', 'Not feeling well', 'Holiday'];
                       >{{ corr.confidence }} confidence</span>
                     </div>
                     @if (corr.suggestion) {
-                      <div class="text-[10px] mt-1 italic" style="color: var(--hg-text-tertiary);">💡 {{ corr.suggestion }}</div>
+                      <div class="text-[10px] mt-1 italic text-gray-400">💡 {{ corr.suggestion }}</div>
                     }
                   </div>
                 }
@@ -828,13 +813,13 @@ const SKIP_REASONS = ['Rain', 'Busy', 'Forgot', 'Not feeling well', 'Holiday'];
 
             <!-- Nutrition analysis -->
             @if (getAnalysis()?.nutrition_analysis) {
-              <div class="rounded-2xl p-4" style="background: var(--hg-bg-secondary); border: 1px solid var(--hg-border-light);">
-                <div class="text-xs font-bold mb-2" style="color: var(--hg-text-primary);">🥗 Nutrition Analysis</div>
+              <div class="rounded-2xl p-4 bg-gray-50 border border-gray-100">
+                <div class="text-xs font-bold mb-2 text-gray-900">🥗 Nutrition Analysis</div>
                 <div class="grid grid-cols-2 gap-2 mb-2">
-                  <div class="text-[11px]" style="color: var(--hg-text-secondary);">
+                  <div class="text-[11px] text-gray-500">
                     Avg calories: <span class="font-bold">{{ getAnalysis()!.nutrition_analysis.avg_daily_calories }}</span>
                   </div>
-                  <div class="text-[11px]" style="color: var(--hg-text-secondary);">
+                  <div class="text-[11px] text-gray-500">
                     Avg protein: <span class="font-bold">{{ getAnalysis()!.nutrition_analysis.avg_daily_protein }}g</span>
                   </div>
                 </div>
@@ -861,29 +846,29 @@ const SKIP_REASONS = ['Rain', 'Busy', 'Forgot', 'Not feeling well', 'Holiday'];
 
             <!-- Sleep analysis -->
             @if (getAnalysis()?.sleep_analysis) {
-              <div class="rounded-2xl p-4" style="background: var(--hg-bg-secondary); border: 1px solid var(--hg-border-light);">
-                <div class="text-xs font-bold mb-2" style="color: var(--hg-text-primary);">😴 Sleep Analysis</div>
+              <div class="rounded-2xl p-4 bg-gray-50 border border-gray-100">
+                <div class="text-xs font-bold mb-2 text-gray-900">😴 Sleep Analysis</div>
                 <div class="flex items-center gap-4 mb-2">
                   <div class="text-center">
-                    <div class="text-lg font-bold" style="color: var(--hg-text-primary);">{{ getAnalysis()!.sleep_analysis.avg_sleep_hours }}h</div>
-                    <div class="text-[9px]" style="color: var(--hg-text-muted);">Average</div>
+                    <div class="text-lg font-bold text-gray-900">{{ getAnalysis()!.sleep_analysis.avg_sleep_hours }}h</div>
+                    <div class="text-[9px] text-gray-400">Average</div>
                   </div>
                   <div class="text-center">
-                    <div class="text-lg font-bold" style="color: var(--hg-text-tertiary);">{{ getAnalysis()!.sleep_analysis.target }}h</div>
-                    <div class="text-[9px]" style="color: var(--hg-text-muted);">Target</div>
+                    <div class="text-lg font-bold text-gray-400">{{ getAnalysis()!.sleep_analysis.target }}h</div>
+                    <div class="text-[9px] text-gray-400">Target</div>
                   </div>
                   @if (getAnalysis()!.sleep_analysis.gap) {
                     <div class="text-center">
                       <div class="text-lg font-bold" style="color: #dc2626;">-{{ getAnalysis()!.sleep_analysis.gap }}h</div>
-                      <div class="text-[9px]" style="color: var(--hg-text-muted);">Gap</div>
+                      <div class="text-[9px] text-gray-400">Gap</div>
                     </div>
                   }
                 </div>
                 @if (getAnalysis()!.sleep_analysis.observation) {
-                  <div class="text-[10px]" style="color: var(--hg-text-secondary);">{{ getAnalysis()!.sleep_analysis.observation }}</div>
+                  <div class="text-[10px] text-gray-500">{{ getAnalysis()!.sleep_analysis.observation }}</div>
                 }
                 @if (getAnalysis()!.sleep_analysis.suggestion) {
-                  <div class="text-[10px] mt-1 italic" style="color: var(--hg-brand);">💡 {{ getAnalysis()!.sleep_analysis.suggestion }}</div>
+                  <div class="text-[10px] mt-1 italic text-primary-600">💡 {{ getAnalysis()!.sleep_analysis.suggestion }}</div>
                 }
               </div>
             }
@@ -932,17 +917,16 @@ const SKIP_REASONS = ['Rain', 'Busy', 'Forgot', 'Not feeling well', 'Holiday'];
           <div class="fixed inset-0 bg-black/40 backdrop-blur-sm" (click)="closeSlotModal()"></div>
           <div class="relative z-10 w-full sm:max-w-md bg-white rounded-t-2xl sm:rounded-2xl p-5 max-h-[80vh] overflow-y-auto"
                style="box-shadow: 0 -8px 30px rgba(0,0,0,0.12);">
-            <div class="text-sm font-bold mb-4" style="color: var(--hg-text-primary);">
+            <div class="text-sm font-bold mb-4 text-gray-900">
               {{ editingSlot() ? 'Edit Slot' : 'Add to your routine' }}
             </div>
 
             <!-- Time -->
             <div class="mb-3">
-              <label class="text-[10px] font-semibold block mb-1" style="color: var(--hg-text-secondary);">Time</label>
+              <label class="text-[10px] font-semibold block mb-1 text-gray-500">Time</label>
               <input
                 type="time"
-                class="w-full p-2 rounded-lg border text-xs"
-                style="border-color: var(--hg-border-light);"
+                class="w-full p-2 rounded-lg border border-gray-100 text-xs"
                 [ngModel]="slotTime()"
                 (ngModelChange)="slotTime.set($event)"
               />
@@ -950,7 +934,7 @@ const SKIP_REASONS = ['Rain', 'Busy', 'Forgot', 'Not feeling well', 'Holiday'];
 
             <!-- Category -->
             <div class="mb-3">
-              <label class="text-[10px] font-semibold block mb-1" style="color: var(--hg-text-secondary);">Category</label>
+              <label class="text-[10px] font-semibold block mb-1 text-gray-500">Category</label>
               <div class="grid grid-cols-3 gap-1.5">
                 @for (cat of categories; track cat.key) {
                   <button
@@ -968,11 +952,10 @@ const SKIP_REASONS = ['Rain', 'Busy', 'Forgot', 'Not feeling well', 'Holiday'];
 
             <!-- Label -->
             <div class="mb-3">
-              <label class="text-[10px] font-semibold block mb-1" style="color: var(--hg-text-secondary);">Label</label>
+              <label class="text-[10px] font-semibold block mb-1 text-gray-500">Label</label>
               <input
                 type="text"
-                class="w-full p-2 rounded-lg border text-xs"
-                style="border-color: var(--hg-border-light);"
+                class="w-full p-2 rounded-lg border border-gray-100 text-xs"
                 [ngModel]="slotLabel()"
                 (ngModelChange)="slotLabel.set($event)"
                 [placeholder]="getCategoryLabel(slotCategory())"
@@ -982,18 +965,17 @@ const SKIP_REASONS = ['Rain', 'Busy', 'Forgot', 'Not feeling well', 'Holiday'];
             <!-- Category-specific fields -->
             @if (slotCategory() === 'meal') {
               <div class="mb-3">
-                <label class="text-[10px] font-semibold block mb-1" style="color: var(--hg-text-secondary);">Food items</label>
+                <label class="text-[10px] font-semibold block mb-1 text-gray-500">Food items</label>
                 <input
                   type="text"
-                  class="w-full p-2 rounded-lg border text-xs"
-                  style="border-color: var(--hg-border-light);"
+                  class="w-full p-2 rounded-lg border border-gray-100 text-xs"
                   placeholder="e.g. Dal rice, protein shake"
                   [ngModel]="slotFoodItems()"
                   (ngModelChange)="slotFoodItems.set($event)"
                 />
               </div>
               <div class="mb-3">
-                <label class="text-[10px] font-semibold block mb-1" style="color: var(--hg-text-secondary);">Include drink?</label>
+                <label class="text-[10px] font-semibold block mb-1 text-gray-500">Include drink?</label>
                 <div class="flex gap-2">
                   @for (drink of ['water', 'tea', 'coffee', 'none']; track drink) {
                     <button
@@ -1009,45 +991,42 @@ const SKIP_REASONS = ['Rain', 'Busy', 'Forgot', 'Not feeling well', 'Holiday'];
 
             @if (slotCategory() === 'supplement') {
               <div class="mb-3">
-                <label class="text-[10px] font-semibold block mb-1" style="color: var(--hg-text-secondary);">Supplements</label>
+                <label class="text-[10px] font-semibold block mb-1 text-gray-500">Supplements</label>
                 <input
                   type="text"
-                  class="w-full p-2 rounded-lg border text-xs"
-                  style="border-color: var(--hg-border-light);"
+                  class="w-full p-2 rounded-lg border border-gray-100 text-xs"
                   placeholder="e.g. Omega 3, Vitamin D, Ashwagandha"
                   [ngModel]="slotSupplements()"
                   (ngModelChange)="slotSupplements.set($event)"
                 />
-                <div class="text-[9px] mt-0.5" style="color: var(--hg-text-muted);">Comma-separated</div>
+                <div class="text-[9px] mt-0.5 text-gray-400">Comma-separated</div>
               </div>
             }
 
             @if (slotCategory() === 'exercise') {
               <div class="grid grid-cols-2 gap-2 mb-3">
                 <div>
-                  <label class="text-[10px] font-semibold block mb-1" style="color: var(--hg-text-secondary);">Type</label>
+                  <label class="text-[10px] font-semibold block mb-1 text-gray-500">Type</label>
                   <input
                     type="text"
-                    class="w-full p-2 rounded-lg border text-xs"
-                    style="border-color: var(--hg-border-light);"
+                    class="w-full p-2 rounded-lg border border-gray-100 text-xs"
                     placeholder="e.g. Walking"
                     [ngModel]="slotExerciseType()"
                     (ngModelChange)="slotExerciseType.set($event)"
                   />
                 </div>
                 <div>
-                  <label class="text-[10px] font-semibold block mb-1" style="color: var(--hg-text-secondary);">Duration (min)</label>
+                  <label class="text-[10px] font-semibold block mb-1 text-gray-500">Duration (min)</label>
                   <input
                     type="number"
-                    class="w-full p-2 rounded-lg border text-xs"
-                    style="border-color: var(--hg-border-light);"
+                    class="w-full p-2 rounded-lg border border-gray-100 text-xs"
                     [ngModel]="slotExerciseDuration()"
                     (ngModelChange)="slotExerciseDuration.set($event)"
                   />
                 </div>
               </div>
               <div class="mb-3">
-                <label class="text-[10px] font-semibold block mb-1" style="color: var(--hg-text-secondary);">Intensity</label>
+                <label class="text-[10px] font-semibold block mb-1 text-gray-500">Intensity</label>
                 <div class="flex gap-2">
                   @for (intensity of ['light', 'moderate', 'intense']; track intensity) {
                     <button
@@ -1063,11 +1042,10 @@ const SKIP_REASONS = ['Rain', 'Busy', 'Forgot', 'Not feeling well', 'Holiday'];
 
             <!-- Notes -->
             <div class="mb-3">
-              <label class="text-[10px] font-semibold block mb-1" style="color: var(--hg-text-secondary);">Notes (optional)</label>
+              <label class="text-[10px] font-semibold block mb-1 text-gray-500">Notes (optional)</label>
               <input
                 type="text"
-                class="w-full p-2 rounded-lg border text-xs"
-                style="border-color: var(--hg-border-light);"
+                class="w-full p-2 rounded-lg border border-gray-100 text-xs"
                 placeholder="Any notes..."
                 [ngModel]="slotNotes()"
                 (ngModelChange)="slotNotes.set($event)"
@@ -1078,12 +1056,12 @@ const SKIP_REASONS = ['Rain', 'Busy', 'Forgot', 'Not feeling well', 'Holiday'];
             <div class="flex items-center gap-2 mb-3">
               <button
                 class="w-5 h-5 rounded border flex items-center justify-center text-xs"
-                [style.background]="slotOptional() ? 'var(--hg-brand)' : 'white'"
-                [style.border-color]="slotOptional() ? 'var(--hg-brand)' : 'var(--hg-border-light)'"
+                [style.background]="slotOptional() ? '#6366f1' : 'white'"
+                [style.border-color]="slotOptional() ? '#6366f1' : '#f3f4f6'"
                 [style.color]="slotOptional() ? 'white' : 'transparent'"
                 (click)="slotOptional.set(!slotOptional())"
               >✓</button>
-              <span class="text-xs" style="color: var(--hg-text-secondary);">Mark as optional</span>
+              <span class="text-xs text-gray-500">Mark as optional</span>
             </div>
 
             <!-- Auto-log to diary toggle -->
@@ -1092,7 +1070,7 @@ const SKIP_REASONS = ['Rain', 'Busy', 'Forgot', 'Not feeling well', 'Holiday'];
                 <button
                   class="w-5 h-5 rounded border flex items-center justify-center text-xs"
                   [style.background]="slotAutoLog() ? '#16a34a' : 'white'"
-                  [style.border-color]="slotAutoLog() ? '#16a34a' : 'var(--hg-border-light)'"
+                  [style.border-color]="slotAutoLog() ? '#16a34a' : '#f3f4f6'"
                   [style.color]="slotAutoLog() ? 'white' : 'transparent'"
                   (click)="slotAutoLog.set(!slotAutoLog())"
                 >✓</button>
@@ -1111,8 +1089,7 @@ const SKIP_REASONS = ['Rain', 'Busy', 'Forgot', 'Not feeling well', 'Holiday'];
                 (click)="closeSlotModal()"
               >Cancel</button>
               <button
-                class="flex-1 py-2.5 rounded-xl text-xs font-bold text-white"
-                style="background: var(--hg-brand);"
+                class="flex-1 py-2.5 rounded-xl text-xs font-bold text-white bg-primary-500 hover:bg-primary-600"
                 (click)="confirmSlot()"
               >
                 {{ editingSlot() ? 'Update Slot' : 'Add to Routine' }}
@@ -1848,16 +1825,16 @@ export class RoutineComponent implements OnInit {
 
   getSlotStatusBg(status: string): string {
     const colors: Record<string, string> = {
-      done: '#f0fdf4', skipped: '#fef2f2', modified: '#fffbeb', partial: '#fff7ed', pending: 'var(--hg-bg-secondary)',
+      done: '#f0fdf4', skipped: '#fef2f2', modified: '#fffbeb', partial: '#fff7ed', pending: '#f9fafb',
     };
-    return colors[status] || 'var(--hg-bg-secondary)';
+    return colors[status] || '#f9fafb';
   }
 
   getSlotStatusBorder(status: string): string {
     const colors: Record<string, string> = {
-      done: '#bbf7d0', skipped: '#fecaca', modified: '#fde68a', partial: '#fed7aa', pending: 'var(--hg-border-light)',
+      done: '#bbf7d0', skipped: '#fecaca', modified: '#fde68a', partial: '#fed7aa', pending: '#f3f4f6',
     };
-    return colors[status] || 'var(--hg-border-light)';
+    return colors[status] || '#f3f4f6';
   }
 
   getStatusChipBg(status: string): string {
