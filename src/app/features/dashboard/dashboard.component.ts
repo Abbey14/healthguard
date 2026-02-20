@@ -58,7 +58,7 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
         <div class="space-y-3 animate-pulse">
           <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
             @for (i of [1,2,3,4,5]; track i) {
-              <div class="h-[160px] rounded-2xl bg-gray-100"></div>
+              <div class="h-[160px] rounded-2xl bg-[var(--hg-bg-tertiary)]"></div>
             }
           </div>
         </div>
@@ -175,35 +175,35 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
 
         <!-- Expanded Pillar Detail -->
         @if (expandedPillar() && expandedPillarDetail()) {
-          <div class="bg-white p-4 rounded-xl border animate-fade-in" style="border-color: var(--hg-border-light);">
+          <div class="card card-p-md animate-fade-in">
             <div class="flex items-center justify-between mb-2">
-              <span class="text-xs font-semibold text-gray-700">
+              <span class="text-xs font-semibold" style="color: var(--hg-text-primary);">
                 {{ getExpandedPillarLabel() }} \u2014 Metric Breakdown
               </span>
-              <button (click)="expandedPillar.set(null)" class="text-[10px] text-gray-400 hover:text-gray-600">\u2716</button>
+              <button (click)="expandedPillar.set(null)" class="text-[10px] hover:opacity-80" style="color: var(--hg-text-tertiary);">\u2716</button>
             </div>
             <div class="space-y-1.5">
               @for (c of expandedPillarDetail()!.components; track c.metric) {
                 <div class="flex items-center gap-2 text-[11px]">
                   <span class="w-2 h-2 rounded-full shrink-0" [style.background]="getPillarColor(c.score)"></span>
-                  <span class="text-gray-600 flex-1 truncate">{{ c.display_name }}</span>
-                  <span class="font-medium text-gray-800">{{ c.value }} {{ c.unit }}</span>
-                  <span class="text-gray-400 w-7 text-right">{{ c.score }}</span>
+                  <span class="flex-1 truncate" style="color: var(--hg-text-secondary);">{{ c.display_name }}</span>
+                  <span class="font-medium" style="color: var(--hg-text-primary);">{{ c.value }} {{ c.unit }}</span>
+                  <span class="w-7 text-right" style="color: var(--hg-text-tertiary);">{{ c.score }}</span>
                   <span class="text-[9px] px-1 py-0.5 rounded"
-                        [class]="c.source === 'wearable' ? 'bg-blue-50 text-blue-500' :
+                        [class]="c.source === 'wearable' ? 'bg-[var(--hg-brand-bg)] text-[var(--hg-brand)]' :
                                  c.source === 'blood_report' ? 'bg-red-50 text-red-500' :
                                  c.source === 'diary' ? 'bg-purple-50 text-purple-500' :
-                                 'bg-gray-50 text-gray-400'">
+                                 'bg-[var(--hg-bg-primary)] text-[var(--hg-text-tertiary)]'">
                     {{ c.source === 'blood_report' ? 'lab' : c.source }}
                   </span>
                 </div>
               }
             </div>
             @if (expandedPillarDetail()!.missing_data.length > 0) {
-              <div class="mt-2 pt-2 border-t border-gray-200">
+              <div class="mt-2 pt-2 border-t border-[var(--hg-border-light)]">
                 <p class="text-[10px] text-amber-600 font-medium mb-1">\u{26A0}\u{FE0F} Missing Data (would improve confidence):</p>
                 @for (m of expandedPillarDetail()!.missing_data; track m) {
-                  <p class="text-[10px] text-gray-400 ml-3">\u{2022} {{ m }}</p>
+                  <p class="text-[10px] ml-3" style="color: var(--hg-text-tertiary);">\u{2022} {{ m }}</p>
                 }
               </div>
             }
@@ -220,8 +220,8 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
         >
           <span class="text-2xl">{{ profileService.activeProfile()!.avatar_emoji }}</span>
           <div>
-            <div class="text-sm font-semibold text-gray-800">{{ profileService.activeProfile()!.name }}'s Health Data</div>
-            <div class="text-[11px] text-gray-500">{{ getProfileRelLabel(profileService.activeProfile()!.relationship) }} &middot; Switch profiles from the sidebar</div>
+            <div class="text-sm font-semibold" style="color: var(--hg-text-primary);">{{ profileService.activeProfile()!.name }}'s Health Data</div>
+            <div class="text-[11px]" style="color: var(--hg-text-secondary);">{{ getProfileRelLabel(profileService.activeProfile()!.relationship) }} &middot; Switch profiles from the sidebar</div>
           </div>
         </div>
       }
@@ -238,12 +238,12 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
               </svg>
             </div>
             <div class="flex-1 min-w-0">
-              <h3 class="text-sm font-bold text-gray-800 mb-0.5">Complete Your Health Profile</h3>
-              <p class="text-xs text-gray-500 mb-3">Finish setting up to get personalized health insights and AI analysis.</p>
+              <h3 class="text-sm font-bold mb-0.5" style="color: var(--hg-text-primary);">Complete Your Health Profile</h3>
+              <p class="text-xs mb-3" style="color: var(--hg-text-secondary);">Finish setting up to get personalized health insights and AI analysis.</p>
               <div class="flex items-center gap-1.5 mb-3">
                 @for (s of [1,2,3,4]; track s) {
                   <div class="h-1.5 flex-1 rounded-full transition-colors"
-                       [class]="onboardingStep() >= s ? 'bg-amber-500' : 'bg-gray-200'"></div>
+                       [class]="onboardingStep() >= s ? 'bg-amber-500' : 'bg-[var(--hg-border-light)]'"></div>
                 }
               </div>
               <a routerLink="/onboarding"
@@ -266,7 +266,7 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
       @if (!loading()) {
         <div class="grid grid-cols-1 lg:grid-cols-5 gap-4">
           <!-- AI Insights (3/5 width on desktop) -->
-          <div class="lg:col-span-3 bg-white rounded-2xl p-5 border" style="border-color: var(--hg-border-light); box-shadow: var(--hg-shadow-sm);">
+          <div class="lg:col-span-3 card card-p-lg">
             @if (latestAiInsight()) {
               <div class="flex justify-between items-center mb-3.5">
                 <div class="flex items-center gap-2">
@@ -276,7 +276,7 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
                     <div class="text-[10px]" style="color: var(--hg-text-tertiary);">{{ aiInsightsAge() || 'Generated today' }}</div>
                   </div>
                 </div>
-                <button (click)="navigateTo('/insights')" class="text-[12px] font-medium cursor-pointer" style="color: var(--hg-brand-primary);">View all →</button>
+                <button (click)="navigateTo('/insights')" class="section-header-action cursor-pointer">View all →</button>
               </div>
               <div class="text-[13px] leading-relaxed mb-3.5" style="color: var(--hg-text-secondary);">{{ latestAiInsight()!.summary }}</div>
               <!-- Risk alerts + badges -->
@@ -297,7 +297,7 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
                   <div class="flex flex-col gap-1.5">
                     @for (g of latestAiInsight()!.weekly_goals!.slice(0, 3); track $index) {
                       <div class="flex items-center gap-2 text-[12px]" style="color: var(--hg-text-secondary);">
-                        <div class="w-4 h-4 rounded border-[1.5px] border-gray-300 shrink-0"></div>
+                        <div class="w-4 h-4 rounded border-[1.5px] border-[var(--hg-border-light)] shrink-0"></div>
                         <span>{{ g.goal }}</span>
                         @if (g.pillar) {
                           <span class="ml-auto text-[9px] font-semibold px-1.5 py-0.5 rounded shrink-0"
@@ -330,10 +330,10 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
           <div class="lg:col-span-2 flex flex-col gap-4">
             <!-- Pending -->
             @if (notifService.unreadCount() > 0) {
-              <div class="bg-white rounded-2xl p-5 border" style="border-color: var(--hg-border-light); box-shadow: var(--hg-shadow-sm);">
-                <div class="flex justify-between items-center mb-3">
-                  <div class="text-[14px] font-semibold" style="color: var(--hg-text-primary);">⏰ Pending</div>
-                  <button (click)="notifService.panelOpen.set(true)" class="text-[12px] font-medium cursor-pointer" style="color: var(--hg-brand-primary);">View all →</button>
+              <div class="card card-p-lg">
+                <div class="section-header mb-3">
+                  <span class="section-header-title text-[14px]">⏰ Pending</span>
+                  <button (click)="notifService.panelOpen.set(true)" class="section-header-action cursor-pointer">View all →</button>
                 </div>
                 <div class="flex flex-col gap-2">
                   @for (group of notifService.notifications().slice(0, 3); track group.group_key) {
@@ -358,7 +358,7 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
             }
 
             <!-- Quick Log -->
-            <div class="bg-white rounded-2xl p-4 border" style="border-color: var(--hg-border-light); box-shadow: var(--hg-shadow-sm);">
+            <div class="card card-p-md">
               <div class="text-[12px] font-semibold mb-2.5" style="color: var(--hg-text-primary);">⚡ Quick Log</div>
               <div class="grid grid-cols-2 gap-2">
                 <button (click)="openDiaryFab()" class="flex items-center gap-2 p-2.5 rounded-[10px] text-[12px] font-medium cursor-pointer transition-colors hover:opacity-80" style="background: #fef3c7; color: var(--hg-text-primary);">
@@ -386,10 +386,10 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <!-- Streaks & Badges -->
           @if (fm.isEnabled('gamification')) {
-          <div class="bg-white rounded-2xl p-4 border" style="border-color: var(--hg-border-light); box-shadow: var(--hg-shadow-sm);">
-            <div class="flex justify-between items-center mb-3">
-              <span class="text-[14px] font-semibold" style="color: var(--hg-text-primary);">🏆 Streaks & Badges</span>
-              <button (click)="navigateTo('/achievements')" class="text-[12px] font-medium cursor-pointer" style="color: var(--hg-brand-primary);">View all →</button>
+          <div class="card card-p-md">
+            <div class="section-header mb-3">
+              <span class="section-header-title text-[14px]">🏆 Streaks & Badges</span>
+              <button (click)="navigateTo('/achievements')" class="section-header-action cursor-pointer">View all →</button>
             </div>
             <div class="flex gap-2 mb-3 flex-wrap">
               @for (streak of topStreaks(); track streak.type) {
@@ -422,9 +422,9 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
 
           <!-- Action Items -->
           @if (data()?.actionItems?.length) {
-            <div class="bg-white rounded-2xl p-4 border" style="border-color: var(--hg-border-light); box-shadow: var(--hg-shadow-sm);">
-              <div class="flex justify-between items-center mb-3">
-                <span class="text-[14px] font-semibold" style="color: var(--hg-text-primary);">📋 Action Items</span>
+            <div class="card card-p-md">
+              <div class="section-header mb-3">
+                <span class="section-header-title text-[14px]">📋 Action Items</span>
                 <span class="text-[12px] font-semibold text-red-500">{{ data()!.actionItems.length }} pending</span>
               </div>
               <div class="flex flex-col gap-2">
@@ -453,15 +453,15 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
       <!-- ============================================ -->
       @if (loading()) {
         <div class="space-y-3">
-          <div class="h-5 w-32 bg-gray-200 rounded animate-pulse"></div>
+          <div class="h-5 w-32 bg-[var(--hg-border-light)] rounded animate-pulse"></div>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
             @for (i of [1,2]; track i) {
-              <div class="card p-4">
+              <div class="card card-p-md">
                 <div class="flex items-start gap-3">
-                  <div class="w-9 h-9 bg-gray-100 rounded-lg animate-pulse"></div>
+                  <div class="w-9 h-9 bg-[var(--hg-bg-tertiary)] rounded-lg animate-pulse"></div>
                   <div class="flex-1 space-y-2">
-                    <div class="h-4 w-40 bg-gray-100 rounded animate-pulse"></div>
-                    <div class="h-3 w-56 bg-gray-50 rounded animate-pulse"></div>
+                    <div class="h-4 w-40 bg-[var(--hg-bg-tertiary)] rounded animate-pulse"></div>
+                    <div class="h-3 w-56 bg-[var(--hg-bg-primary)] rounded animate-pulse"></div>
                   </div>
                 </div>
               </div>
@@ -470,9 +470,9 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
         </div>
       } @else if (data()?.actionItems?.length) {
         <div>
-          <div class="flex items-center justify-between mb-3">
-            <h2 class="text-sm font-semibold text-gray-800">Action Items</h2>
-            <span class="text-[11px] text-gray-400 font-medium">{{ data()!.actionItems.length }} pending</span>
+          <div class="section-header mb-3">
+            <h2 class="section-header-title">Action Items</h2>
+            <span class="text-[11px] font-medium" style="color: var(--hg-text-tertiary);">{{ data()!.actionItems.length }} pending</span>
           </div>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
             @for (action of data()!.actionItems; track action.id) {
@@ -494,12 +494,12 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
                     {{ action.icon }}
                   </div>
                   <div class="min-w-0">
-                    <h3 class="text-sm font-semibold text-gray-800 group-hover:text-primary-700 transition-colors truncate">
+                    <h3 class="text-sm font-semibold group-hover:text-primary-700 transition-colors truncate" style="color: var(--hg-text-primary);">
                       {{ action.title }}
                     </h3>
-                    <p class="text-xs text-gray-500 mt-0.5 leading-relaxed">{{ action.description }}</p>
+                    <p class="text-xs mt-0.5 leading-relaxed" style="color: var(--hg-text-secondary);">{{ action.description }}</p>
                   </div>
-                  <svg class="w-4 h-4 text-gray-300 group-hover:text-primary-500 transition-colors flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <svg class="w-4 h-4 group-hover:text-primary-500 transition-colors flex-shrink-0 mt-0.5" style="color: var(--hg-text-tertiary);" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
                   </svg>
                 </div>
@@ -514,25 +514,25 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
       <!-- ============================================ -->
       @if (loading()) {
         <div class="space-y-3">
-          <div class="h-5 w-40 bg-gray-200 rounded animate-pulse"></div>
+          <div class="h-5 w-40 bg-[var(--hg-border-light)] rounded animate-pulse"></div>
           <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
             @for (i of [1,2,3,4]; track i) {
-              <div class="card p-4 space-y-3">
+              <div class="card card-p-md space-y-3">
                 <div class="flex items-center gap-2">
-                  <div class="w-8 h-8 bg-gray-100 rounded-lg animate-pulse"></div>
-                  <div class="h-3 w-16 bg-gray-100 rounded animate-pulse"></div>
+                  <div class="w-8 h-8 bg-[var(--hg-bg-tertiary)] rounded-lg animate-pulse"></div>
+                  <div class="h-3 w-16 bg-[var(--hg-bg-tertiary)] rounded animate-pulse"></div>
                 </div>
-                <div class="h-3 w-24 bg-gray-50 rounded animate-pulse"></div>
-                <div class="h-5 w-12 bg-gray-100 rounded-full animate-pulse"></div>
+                <div class="h-3 w-24 bg-[var(--hg-bg-primary)] rounded animate-pulse"></div>
+                <div class="h-5 w-12 bg-[var(--hg-bg-tertiary)] rounded-full animate-pulse"></div>
               </div>
             }
           </div>
         </div>
       } @else if (data()?.healthCategories?.length) {
         <div>
-          <div class="flex items-center justify-between mb-3">
-            <h2 class="text-sm font-semibold text-gray-800">Health Overview</h2>
-            <button (click)="navigateTo('/records')" class="text-[11px] text-primary-600 hover:text-primary-700 font-medium">View All Results →</button>
+          <div class="section-header mb-3">
+            <h2 class="section-header-title">Health Overview</h2>
+            <button (click)="navigateTo('/records')" class="section-header-action">View All Results →</button>
           </div>
           <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
             @for (cat of data()!.healthCategories; track cat.id) {
@@ -542,11 +542,11 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
               >
                 <div class="flex items-center gap-2 mb-2.5">
                   <span class="text-xl">{{ cat.emoji }}</span>
-                  <h3 class="text-xs font-semibold text-gray-700 truncate">{{ cat.name }}</h3>
+                  <h3 class="text-xs font-semibold truncate" style="color: var(--hg-text-primary);">{{ cat.name }}</h3>
                 </div>
 
                 @if (cat.keyMetric) {
-                  <p class="text-[11px] text-gray-500 truncate mb-2" [title]="cat.keyMetric">{{ cat.keyMetric }}</p>
+                  <p class="text-[11px] truncate mb-2" style="color: var(--hg-text-secondary);" [title]="cat.keyMetric">{{ cat.keyMetric }}</p>
                 }
 
                 <div class="flex items-center justify-between">
@@ -566,7 +566,7 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
                     ></span>
                     {{ cat.statusLabel }}
                   </span>
-                  <span class="text-[10px] text-gray-400">{{ cat.totalTests }} test{{ cat.totalTests > 1 ? 's' : '' }}</span>
+                  <span class="text-[10px]" style="color: var(--hg-text-tertiary);">{{ cat.totalTests }} test{{ cat.totalTests > 1 ? 's' : '' }}</span>
                 </div>
               </button>
             }
@@ -579,9 +579,9 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
       <!-- ============================================ -->
       @if (!loading() && latestDiagnostic() && fm.isEnabled('ai_diagnosis')) {
         <div>
-          <div class="flex items-center justify-between mb-3">
-            <h2 class="text-sm font-semibold text-gray-800">Diagnostic Intelligence</h2>
-            <button (click)="navigateTo('/diagnosis')" class="text-[11px] text-primary-600 hover:text-primary-700 font-medium">View All →</button>
+          <div class="section-header mb-3">
+            <h2 class="section-header-title">Diagnostic Intelligence</h2>
+            <button (click)="navigateTo('/diagnosis')" class="section-header-action">View All →</button>
           </div>
           <button
             (click)="navigateTo('/diagnosis')"
@@ -605,7 +605,7 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
               </div>
               <div class="min-w-0 flex-1">
                 <div class="flex items-center gap-2 flex-wrap">
-                  <span class="text-sm font-semibold text-gray-800">Latest Analysis</span>
+                  <span class="text-sm font-semibold" style="color: var(--hg-text-primary);">Latest Analysis</span>
                   <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold border"
                     [class.bg-red-50]="latestDiagnostic()!.urgency_level === 'emergency'"
                     [class.text-red-700]="latestDiagnostic()!.urgency_level === 'emergency'"
@@ -622,10 +622,10 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
                   >
                     {{ getDiagnosticUrgencyLabel(latestDiagnostic()!.urgency_level) }}
                   </span>
-                  <span class="text-[10px] text-gray-400">{{ getDiagnosticFindingsCount() }} finding{{ getDiagnosticFindingsCount() !== 1 ? 's' : '' }}</span>
+                  <span class="text-[10px]" style="color: var(--hg-text-tertiary);">{{ getDiagnosticFindingsCount() }} finding{{ getDiagnosticFindingsCount() !== 1 ? 's' : '' }}</span>
                 </div>
                 @if (latestDiagnostic()!.summary) {
-                  <p class="text-xs text-gray-500 mt-1 leading-relaxed line-clamp-2">{{ latestDiagnostic()!.summary }}</p>
+                  <p class="text-xs mt-1 leading-relaxed line-clamp-2" style="color: var(--hg-text-secondary);">{{ latestDiagnostic()!.summary }}</p>
                 }
                 @if (topDiagnosticFindings().length > 0) {
                   <div class="flex flex-wrap gap-1 mt-2">
@@ -646,7 +646,7 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
                   </div>
                 }
               </div>
-              <svg class="w-4 h-4 text-gray-300 flex-shrink-0 mt-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <svg class="w-4 h-4 flex-shrink-0 mt-1" style="color: var(--hg-text-tertiary);" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
               </svg>
             </div>
@@ -660,9 +660,9 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
       @if (!loading() && fm.isEnabled('treatment_plans')) {
         @if (treatmentPlan(); as tp) {
           <div>
-            <div class="flex items-center justify-between mb-3">
-              <h2 class="text-sm font-semibold text-gray-800">Active Treatment Plan</h2>
-              <button (click)="navigateTo('/treatment')" class="text-[11px] text-primary-600 hover:text-primary-700 font-medium">View Full Plan →</button>
+            <div class="section-header mb-3">
+              <h2 class="section-header-title">Active Treatment Plan</h2>
+              <button (click)="navigateTo('/treatment')" class="section-header-action">View Full Plan →</button>
             </div>
             <button (click)="navigateTo('/treatment')" class="card-hover p-4 w-full text-left">
               <div class="flex items-start gap-3">
@@ -674,21 +674,21 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
                   @if (tp.final_plan?.health_score_projection; as hsp) {
                     <div class="flex items-center gap-2 mb-2">
                       <span class="text-lg font-bold text-primary-600">{{ hsp.current }}</span>
-                      <svg class="w-4 h-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                      <svg class="w-4 h-4" style="color: var(--hg-text-tertiary);" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/>
                       </svg>
                       <span class="text-lg font-bold text-green-600">{{ hsp.projected_3_months }}</span>
-                      <span class="text-[10px] text-gray-400">(3 months)</span>
+                      <span class="text-[10px]" style="color: var(--hg-text-tertiary);">(3 months)</span>
                     </div>
                     <!-- Mini Progress Bar -->
-                    <div class="h-1.5 bg-gray-100 rounded-full overflow-hidden mb-2.5 max-w-xs">
+                    <div class="h-1.5 bg-[var(--hg-bg-tertiary)] rounded-full overflow-hidden mb-2.5 max-w-xs">
                       <div class="h-full bg-gradient-to-r from-primary-400 to-green-500 rounded-full"
                         [style.width.%]="hsp.current"></div>
                     </div>
                   }
 
                   <!-- Stats Row -->
-                  <div class="flex items-center gap-3 text-[10px] text-gray-500 flex-wrap">
+                  <div class="flex items-center gap-3 text-[10px] flex-wrap" style="color: var(--hg-text-secondary);">
                     <span>{{ getTreatmentFindingsCount() }} findings</span>
                     <span>·</span>
                     <span>{{ getTreatmentSupplementCount() }} supplements</span>
@@ -704,13 +704,13 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
                   @if (nextRetest(); as nr) {
                     <div class="flex items-center gap-2 mt-2 text-[10px]">
                       <span class="text-primary-500">🧪</span>
-                      <span class="text-gray-600 font-medium">Next retest: {{ nr.test }}</span>
-                      <span class="text-gray-400">({{ nr.date }})</span>
+                      <span class="font-medium" style="color: var(--hg-text-secondary);">Next retest: {{ nr.test }}</span>
+                      <span style="color: var(--hg-text-tertiary);">({{ nr.date }})</span>
                       <span class="ml-auto text-primary-600 font-semibold bg-primary-50 px-1.5 py-0.5 rounded-full">📅 {{ nr.daysRemaining }}d</span>
                     </div>
                   }
                 </div>
-                <svg class="w-4 h-4 text-gray-300 flex-shrink-0 mt-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <svg class="w-4 h-4 flex-shrink-0 mt-1" style="color: var(--hg-text-tertiary);" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
                 </svg>
               </div>
@@ -720,17 +720,17 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
           <!-- No treatment plan CTA -->
           @if (latestDiagnostic()) {
             <div>
-              <div class="flex items-center justify-between mb-3">
-                <h2 class="text-sm font-semibold text-gray-800">Treatment Plan</h2>
+              <div class="section-header mb-3">
+                <h2 class="section-header-title">Treatment Plan</h2>
               </div>
-              <div class="card p-4">
+              <div class="card card-p-md">
                 <div class="flex items-start gap-3">
-                  <div class="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                  <div class="w-10 h-10 bg-[var(--hg-bg-tertiary)] rounded-lg flex items-center justify-center flex-shrink-0">
                     <span class="text-lg">🩺</span>
                   </div>
                   <div class="min-w-0 flex-1">
-                    <p class="text-xs font-semibold text-gray-700">No active treatment plan yet</p>
-                    <p class="text-[10px] text-gray-400 mt-0.5 leading-relaxed">Complete a diagnosis and generate your personalized treatment plan.</p>
+                    <p class="text-xs font-semibold" style="color: var(--hg-text-primary);">No active treatment plan yet</p>
+                    <p class="text-[10px] mt-0.5 leading-relaxed" style="color: var(--hg-text-tertiary);">Complete a diagnosis and generate your personalized treatment plan.</p>
                     <button
                       (click)="navigateTo('/diagnosis')"
                       class="mt-2 text-[10px] font-semibold text-primary-600 hover:text-primary-700"
@@ -752,9 +752,9 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
           <!-- Active Health Events -->
           @if (data()?.activeEvents?.length) {
             <div>
-              <div class="flex items-center justify-between mb-3">
-                <h2 class="text-sm font-semibold text-gray-800">Active Health Events</h2>
-                <button (click)="navigateTo('/timeline')" class="text-[11px] text-primary-600 hover:text-primary-700 font-medium">View Timeline →</button>
+              <div class="section-header mb-3">
+                <h2 class="section-header-title">Active Health Events</h2>
+                <button (click)="navigateTo('/timeline')" class="section-header-action">View Timeline →</button>
               </div>
               <div class="space-y-2">
                 @for (event of data()!.activeEvents.slice(0, 4); track event.id) {
@@ -769,8 +769,8 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
                         {{ getEventIcon(event.event_type) }}
                       </div>
                       <div class="min-w-0 flex-1">
-                        <h4 class="text-xs font-semibold text-gray-800 truncate">{{ event.title }}</h4>
-                        <p class="text-[11px] text-gray-400 mt-0.5">
+                        <h4 class="text-xs font-semibold truncate" style="color: var(--hg-text-primary);">{{ event.title }}</h4>
+                        <p class="text-[11px] mt-0.5" style="color: var(--hg-text-tertiary);">
                           {{ event.category || event.event_type }}
                           @if (event.event_date) {
                             · {{ formatRelativeDate(event.event_date) }}
@@ -790,22 +790,22 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
           <!-- Today's Medications -->
           @if (data()?.currentMedications?.length && fm.isEnabled('medications')) {
             <div>
-              <div class="flex items-center justify-between mb-3">
-                <h2 class="text-sm font-semibold text-gray-800">Today's Medications</h2>
-                <button (click)="navigateTo('/medications')" class="text-[11px] text-primary-600 hover:text-primary-700 font-medium">View All →</button>
+              <div class="section-header mb-3">
+                <h2 class="section-header-title">Today's Medications</h2>
+                <button (click)="navigateTo('/medications')" class="section-header-action">View All →</button>
               </div>
-              <div class="card p-4">
+              <div class="card card-p-md">
                 <!-- Next Dose -->
                 @if (nextDose(); as nd) {
-                  <div class="flex items-center gap-3 mb-4 pb-3.5 border-b border-gray-100">
+                  <div class="flex items-center gap-3 mb-4 pb-3.5 border-b border-[var(--hg-border-subtle)]">
                     <div class="w-9 h-9 bg-primary-50 rounded-lg flex items-center justify-center">
                       <svg class="w-4.5 h-4.5 text-primary-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
                       </svg>
                     </div>
                     <div>
-                      <p class="text-xs font-semibold text-gray-800">Next: {{ nd.label }}</p>
-                      <p class="text-[11px] text-gray-500">{{ nd.count }} medication{{ nd.count > 1 ? 's' : '' }} · {{ nd.time }}</p>
+                      <p class="text-xs font-semibold" style="color: var(--hg-text-primary);">Next: {{ nd.label }}</p>
+                      <p class="text-[11px]" style="color: var(--hg-text-secondary);">{{ nd.count }} medication{{ nd.count > 1 ? 's' : '' }} · {{ nd.time }}</p>
                     </div>
                   </div>
                 }
@@ -815,10 +815,10 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
                   @for (slot of timelineSlots(); track slot.key) {
                     @if (slot.meds.length > 0) {
                       <div class="flex items-center gap-3 py-1">
-                        <span class="text-[11px] font-medium text-gray-400 w-16 flex-shrink-0">{{ slot.label }}</span>
+                        <span class="text-[11px] font-medium w-16 flex-shrink-0" style="color: var(--hg-text-tertiary);">{{ slot.label }}</span>
                         <div class="flex-1 flex items-center gap-1.5 flex-wrap">
                           @for (med of slot.meds; track med.id) {
-                            <span class="inline-flex items-center gap-1 text-[10px] font-medium text-gray-600 bg-gray-50 px-2 py-0.5 rounded-full border border-gray-100" [title]="med.medication_name + (med.dosage ? ' ' + med.dosage : '')">
+                            <span class="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full border border-[var(--hg-border-subtle)]" style="color: var(--hg-text-secondary); background: var(--hg-bg-primary);" [title]="med.medication_name + (med.dosage ? ' ' + med.dosage : '')">
                               💊 {{ med.medication_name | slice:0:18 }}{{ (med.medication_name?.length || 0) > 18 ? '…' : '' }}
                             </span>
                           }
@@ -837,40 +837,40 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
       <!-- SECTION 5B: Wearable Health Snapshot          -->
       <!-- ============================================ -->
       @if (!loading() && dashboardPrefs()?.show_wearable !== false && fm.isEnabled('samsung_health')) {
-        <div class="card p-5">
-          <div class="flex items-center justify-between mb-3">
-            <h2 class="text-sm font-semibold text-gray-800 flex items-center gap-2">
+        <div class="card card-p-lg">
+          <div class="section-header mb-3">
+            <h2 class="section-header-title flex items-center gap-2">
               <span class="text-base">⌚</span> Today's Health Snapshot
             </h2>
-            <button (click)="navigateTo('/wearable-data')" class="text-[11px] text-primary-600 hover:text-primary-700 font-medium">View Details →</button>
+            <button (click)="navigateTo('/wearable-data')" class="section-header-action">View Details →</button>
           </div>
           @if (wearableToday(); as w) {
             <div class="flex flex-wrap gap-4">
               @if (w.sleep_duration_minutes) {
-                <span class="text-xs text-gray-600">😴 {{ formatWearableSleep(w.sleep_duration_minutes) }} sleep</span>
+                <span class="text-xs" style="color: var(--hg-text-secondary);">😴 {{ formatWearableSleep(w.sleep_duration_minutes) }} sleep</span>
               }
               @if (w.resting_heart_rate) {
-                <span class="text-xs text-gray-600">❤️ {{ w.resting_heart_rate }} bpm</span>
+                <span class="text-xs" style="color: var(--hg-text-secondary);">❤️ {{ w.resting_heart_rate }} bpm</span>
               }
               @if (w.steps) {
-                <span class="text-xs text-gray-600">🏃 {{ w.steps.toLocaleString() }} steps</span>
+                <span class="text-xs" style="color: var(--hg-text-secondary);">🏃 {{ w.steps.toLocaleString() }} steps</span>
               }
               @if (w.spo2_avg) {
-                <span class="text-xs text-gray-600">🫁 {{ w.spo2_avg }}% SpO2</span>
+                <span class="text-xs" style="color: var(--hg-text-secondary);">🫁 {{ w.spo2_avg }}% SpO2</span>
               }
               @if (w.stress_score != null) {
-                <span class="text-xs text-gray-600">🧠 {{ w.stress_score <= 30 ? 'Low' : w.stress_score <= 50 ? 'Moderate' : 'High' }} stress</span>
+                <span class="text-xs" style="color: var(--hg-text-secondary);">🧠 {{ w.stress_score <= 30 ? 'Low' : w.stress_score <= 50 ? 'Moderate' : 'High' }} stress</span>
               }
               @if (w.water_intake_ml) {
-                <span class="text-xs text-gray-600">💧 {{ (w.water_intake_ml / 1000).toFixed(1) }}L water</span>
+                <span class="text-xs" style="color: var(--hg-text-secondary);">💧 {{ (w.water_intake_ml / 1000).toFixed(1) }}L water</span>
               }
               @if (w.energy_level) {
-                <span class="text-xs text-gray-600">⚡ {{ w.energy_level }}/10 energy</span>
+                <span class="text-xs" style="color: var(--hg-text-secondary);">⚡ {{ w.energy_level }}/10 energy</span>
               }
             </div>
           } @else {
             <div class="flex items-center justify-between">
-              <p class="text-xs text-gray-400">No data for today</p>
+              <p class="text-xs" style="color: var(--hg-text-tertiary);">No data for today</p>
               <button (click)="navigateTo('/wearable-data')" class="text-xs text-primary-600 hover:text-primary-700 font-medium px-3 py-1.5 bg-primary-50 rounded-lg">Quick Log →</button>
             </div>
           }
@@ -881,13 +881,13 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
       <!-- SECTION 5B2: Health Trends Widget            -->
       <!-- ============================================ -->
       @if (!loading() && dashboardPrefs()?.show_health_trends !== false) {
-        <div class="card p-5">
-          <div class="flex items-center justify-between mb-3">
-            <h2 class="text-sm font-semibold text-gray-800 flex items-center gap-2">
+        <div class="card card-p-lg">
+          <div class="section-header mb-3">
+            <h2 class="section-header-title flex items-center gap-2">
               <span class="text-base">📈</span> Health Trends
             </h2>
             @if (longitudinalSummary() && longitudinalSummary()!.report_count >= 2) {
-              <button (click)="navigateTo('/longitudinal')" class="text-[11px] text-primary-600 hover:text-primary-700 font-medium">View All Trends →</button>
+              <button (click)="navigateTo('/longitudinal')" class="section-header-action">View All Trends →</button>
             }
           </div>
 
@@ -898,14 +898,14 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
           } @else if (!longitudinalSummary() || longitudinalSummary()!.report_count < 2) {
             <!-- Empty state -->
             <div class="flex items-center justify-between">
-              <p class="text-xs text-gray-400">Upload 2+ blood reports to track how your biomarkers change over time.</p>
+              <p class="text-xs" style="color: var(--hg-text-tertiary);">Upload 2+ blood reports to track how your biomarkers change over time.</p>
               <button (click)="navigateTo('/records')" class="text-xs text-primary-600 hover:text-primary-700 font-medium px-3 py-1.5 bg-primary-50 rounded-lg shrink-0 ml-3">Upload Report →</button>
             </div>
           } @else {
             <!-- Has data -->
             <div class="space-y-3">
               <!-- Stats row -->
-              <div class="flex items-center gap-3 text-xs text-gray-500 flex-wrap">
+              <div class="flex items-center gap-3 text-xs flex-wrap" style="color: var(--hg-text-secondary);">
                 <span>{{ longitudinalSummary()!.report_count }} reports</span>
                 @if (longitudinalSummary()!.date_range_start && longitudinalSummary()!.date_range_end) {
                   <span>·</span>
@@ -931,17 +931,17 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
               <!-- Top changes -->
               @if (topBiomarkerChanges().length > 0) {
                 <div>
-                  <p class="text-[10px] text-gray-400 font-medium mb-1.5">Top changes:</p>
+                  <p class="text-[10px] font-medium mb-1.5" style="color: var(--hg-text-tertiary);">Top changes:</p>
                   <div class="space-y-1">
                     @for (change of topBiomarkerChanges(); track change.name) {
                       <div class="flex items-center gap-2 text-xs">
                         <span [class]="change.trend === 'improving' ? 'text-green-600' : 'text-red-600'">
                           {{ change.arrow }}
                         </span>
-                        <span class="font-medium" [class]="change.trend === 'improving' ? 'text-green-700' : change.trend === 'worsening' ? 'text-red-700' : 'text-gray-600'">
+                        <span class="font-medium" [class]="change.trend === 'improving' ? 'text-green-700' : change.trend === 'worsening' ? 'text-red-700' : 'text-[var(--hg-text-secondary)]'">
                           {{ change.name }}:
                         </span>
-                        <span class="text-gray-500">{{ change.previous }}→{{ change.latest }}</span>
+                        <span style="color: var(--hg-text-secondary);">{{ change.previous }}→{{ change.latest }}</span>
                         <span class="text-[10px]" [class]="change.trend === 'improving' ? 'text-green-500' : 'text-red-500'">({{ change.pctStr }})</span>
                         <span class="text-[10px]">{{ change.trend === 'improving' ? '✅' : '⚠️' }}</span>
                       </div>
@@ -965,9 +965,9 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
       <!-- SECTION 5B3: Quick Snap Camera Widget        -->
       <!-- ============================================ -->
       @if (!loading() && dashboardPrefs()?.show_quick_snap !== false) {
-        <div class="card p-5">
-          <div class="flex items-center justify-between mb-3">
-            <h2 class="text-sm font-semibold text-gray-800 flex items-center gap-2">
+        <div class="card card-p-lg">
+          <div class="section-header mb-3">
+            <h2 class="section-header-title flex items-center gap-2">
               <span class="text-base">📸</span> Quick Health Snap
             </h2>
           </div>
@@ -981,24 +981,24 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
             />
           } @else {
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              <button (click)="openDashboardCamera('wearable')" class="flex flex-col items-center gap-1.5 p-3 bg-gray-50 hover:bg-primary-50 active:bg-primary-100 rounded-xl transition-colors border border-gray-100 hover:border-primary-200">
+              <button (click)="openDashboardCamera('wearable')" class="flex flex-col items-center gap-1.5 p-3 bg-[var(--hg-bg-primary)] hover:bg-primary-50 active:bg-primary-100 rounded-xl transition-colors border border-[var(--hg-border-subtle)] hover:border-primary-200">
                 <span class="text-lg">⌚</span>
-                <span class="text-[10px] text-gray-600 font-medium">Watch Screen</span>
+                <span class="text-[10px] font-medium" style="color: var(--hg-text-secondary);">Watch Screen</span>
               </button>
-              <button (click)="openDashboardCamera('body_composition')" class="flex flex-col items-center gap-1.5 p-3 bg-gray-50 hover:bg-primary-50 active:bg-primary-100 rounded-xl transition-colors border border-gray-100 hover:border-primary-200">
+              <button (click)="openDashboardCamera('body_composition')" class="flex flex-col items-center gap-1.5 p-3 bg-[var(--hg-bg-primary)] hover:bg-primary-50 active:bg-primary-100 rounded-xl transition-colors border border-[var(--hg-border-subtle)] hover:border-primary-200">
                 <span class="text-lg">⚖️</span>
-                <span class="text-[10px] text-gray-600 font-medium">Scale Report</span>
+                <span class="text-[10px] font-medium" style="color: var(--hg-text-secondary);">Scale Report</span>
               </button>
-              <button (click)="openDashboardCamera('food')" class="flex flex-col items-center gap-1.5 p-3 bg-gray-50 hover:bg-primary-50 active:bg-primary-100 rounded-xl transition-colors border border-gray-100 hover:border-primary-200">
+              <button (click)="openDashboardCamera('food')" class="flex flex-col items-center gap-1.5 p-3 bg-[var(--hg-bg-primary)] hover:bg-primary-50 active:bg-primary-100 rounded-xl transition-colors border border-[var(--hg-border-subtle)] hover:border-primary-200">
                 <span class="text-lg">🍽️</span>
-                <span class="text-[10px] text-gray-600 font-medium">Food Photo</span>
+                <span class="text-[10px] font-medium" style="color: var(--hg-text-secondary);">Food Photo</span>
               </button>
               <button (click)="navigateToQuickWeight()" class="flex flex-col items-center gap-1.5 p-3 bg-green-50 hover:bg-green-100 active:bg-green-200 rounded-xl transition-colors border border-green-100 hover:border-green-200">
                 <span class="text-lg">⚡</span>
                 <span class="text-[10px] text-green-700 font-medium">Log Weight</span>
               </button>
             </div>
-            <p class="text-[10px] text-gray-400 text-center mt-2">Snap any health image — AI will classify and extract data automatically</p>
+            <p class="text-[10px] text-center mt-2" style="color: var(--hg-text-tertiary);">Snap any health image — AI will classify and extract data automatically</p>
           }
         </div>
       }
@@ -1007,27 +1007,27 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
       <!-- SECTION 5C: Today's Diary                    -->
       <!-- ============================================ -->
       @if (!loading() && dashboardPrefs()?.show_diary !== false && fm.isEnabled('lifestyle_diary')) {
-        <div class="card p-5">
-          <div class="flex items-center justify-between mb-3">
-            <h2 class="text-sm font-semibold text-gray-800 flex items-center gap-2">
+        <div class="card card-p-lg">
+          <div class="section-header mb-3">
+            <h2 class="section-header-title flex items-center gap-2">
               <span class="text-base">📝</span> Today's Diary
             </h2>
-            <button (click)="navigateTo('/diary')" class="text-[11px] text-primary-600 hover:text-primary-700 font-medium">View Full Diary →</button>
+            <button (click)="navigateTo('/diary')" class="section-header-action">View Full Diary →</button>
           </div>
 
           @if (diaryEntries().length > 0) {
             <div class="space-y-2">
               @for (entry of diaryEntries().slice(0, 3); track entry.id) {
-                <div class="flex items-start gap-2 p-2 bg-gray-50 rounded-lg">
-                  <span class="text-[10px] text-gray-400 shrink-0 mt-0.5">{{ formatDiaryTime(entry.entry_time) }}</span>
-                  <p class="text-xs text-gray-700 flex-1 line-clamp-2">{{ entry.raw_text }}</p>
+                <div class="flex items-start gap-2 p-2 bg-[var(--hg-bg-primary)] rounded-lg">
+                  <span class="text-[10px] shrink-0 mt-0.5" style="color: var(--hg-text-tertiary);">{{ formatDiaryTime(entry.entry_time) }}</span>
+                  <p class="text-xs flex-1 line-clamp-2" style="color: var(--hg-text-primary);">{{ entry.raw_text }}</p>
                   <span class="text-[10px] shrink-0">
                     {{ entry.extraction_status === 'completed' ? '✅' : entry.extraction_status === 'failed' ? '❌' : '⏳' }}
                   </span>
                 </div>
               }
               @if (diaryEntries().length > 3) {
-                <p class="text-[10px] text-gray-400 text-center">+{{ diaryEntries().length - 3 }} more entries</p>
+                <p class="text-[10px] text-center" style="color: var(--hg-text-tertiary);">+{{ diaryEntries().length - 3 }} more entries</p>
               }
             </div>
             @if (diarySummary()) {
@@ -1037,7 +1037,7 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
             }
           } @else {
             <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
-              <p class="text-xs text-gray-400">How's your day going?</p>
+              <p class="text-xs" style="color: var(--hg-text-tertiary);">How's your day going?</p>
               <div class="flex gap-1.5 shrink-0">
                 <button (click)="showDiaryCamera.set(true)" class="text-xs text-primary-600 hover:text-primary-700 font-medium px-3 py-1.5 bg-primary-50 rounded-lg">📸 Food Photo</button>
                 <button (click)="openDiaryFab()" class="text-xs text-primary-600 hover:text-primary-700 font-medium px-3 py-1.5 bg-primary-50 rounded-lg">📝 Add a note</button>
@@ -1045,7 +1045,7 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
             </div>
           }
           @if (showDiaryCamera()) {
-            <div class="mt-3 p-3 bg-gray-50 rounded-xl border border-gray-200">
+            <div class="mt-3 p-3 bg-[var(--hg-bg-primary)] rounded-xl border border-[var(--hg-border-light)]">
               <app-health-camera
                 contextHint="diary"
                 mode="inline"
@@ -1061,14 +1061,14 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
       <!-- SECTION 5C2: Quick-Log Buttons               -->
       <!-- ============================================ -->
       @if (!loading() && quickTapService.currentTimePatterns().length > 0) {
-        <div class="card p-4">
-          <div class="flex items-center justify-between mb-2.5">
-            <h2 class="text-sm font-semibold text-gray-800 flex items-center gap-1.5">
+        <div class="card card-p-md">
+          <div class="section-header mb-2.5">
+            <h2 class="section-header-title flex items-center gap-1.5">
               <span class="text-base">\u{26A1}</span> Quick Log
             </h2>
             <div class="flex items-center gap-2">
               <button (click)="dashboardSameAsYesterday()" [disabled]="quickTapping()"
-                class="text-[10px] text-gray-500 hover:text-primary-600 font-medium px-2 py-1 rounded-lg hover:bg-primary-50 transition-colors disabled:opacity-40">
+                class="text-[10px] hover:text-primary-600 font-medium px-2 py-1 rounded-lg hover:bg-primary-50 transition-colors disabled:opacity-40" style="color: var(--hg-text-secondary);">
                 \u{1F504} Yesterday
               </button>
               <button (click)="navigateTo('/diary')" class="text-[11px] text-primary-600 hover:text-primary-700 font-medium">All \u{2192}</button>
@@ -1077,7 +1077,7 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
           <div class="flex flex-wrap gap-1.5">
             @for (pattern of quickTapService.currentTimePatterns(); track pattern.id) {
               <button (click)="dashboardTapPattern(pattern)" [disabled]="quickTapping()"
-                class="inline-flex items-center gap-1 px-3 py-1.5 bg-white border border-gray-200 rounded-full text-xs font-medium text-gray-700 hover:bg-primary-50 hover:border-primary-300 hover:text-primary-700 transition-all disabled:opacity-40 active:scale-95">
+                class="inline-flex items-center gap-1 px-3 py-1.5 bg-[var(--hg-bg-secondary)] border border-[var(--hg-border-light)] rounded-full text-xs font-medium text-[var(--hg-text-primary)] hover:bg-primary-50 hover:border-primary-300 hover:text-primary-700 transition-all disabled:opacity-40 active:scale-95">
                 <span>{{ pattern.emoji }}</span>
                 <span>{{ pattern.label }}</span>
               </button>
@@ -1090,13 +1090,13 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
       <!-- SECTION 5D: Today's Checklist Widget         -->
       <!-- ============================================ -->
       @if (!loading() && dashboardPrefs()?.show_checklist !== false && fm.isEnabled('daily_checklist')) {
-        <div class="card p-5">
-          <div class="flex items-center justify-between mb-3">
-            <h2 class="text-sm font-semibold text-gray-800 flex items-center gap-2">
+        <div class="card card-p-lg">
+          <div class="section-header mb-3">
+            <h2 class="section-header-title flex items-center gap-2">
               <span class="text-base">&#x2705;</span> Today's Checklist
             </h2>
             @if (checklistTotal() > 0) {
-              <button (click)="navigateTo('/checklist')" class="text-[11px] text-primary-600 hover:text-primary-700 font-medium">View Full Checklist &#x2192;</button>
+              <button (click)="navigateTo('/checklist')" class="section-header-action">View Full Checklist &#x2192;</button>
             }
           </div>
 
@@ -1119,7 +1119,7 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
                   />
                 </svg>
                 <div class="absolute inset-0 flex flex-col items-center justify-center">
-                  <span class="text-lg font-bold text-gray-800">{{ checklistPct() }}%</span>
+                  <span class="text-lg font-bold" style="color: var(--hg-text-primary);">{{ checklistPct() }}%</span>
                 </div>
               </div>
 
@@ -1134,20 +1134,20 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
                         <div class="flex items-center gap-1 flex-1">
                           @for (dot of slot.dots; track $index) {
                             <span class="w-2.5 h-2.5 rounded-full transition-colors" [title]="dot.title"
-                              [class]="dot.done ? 'bg-green-500' : 'bg-gray-200'"></span>
+                              [class]="dot.done ? 'bg-green-500' : 'bg-[var(--hg-border-light)]'"></span>
                           }
                         </div>
-                        <span class="text-[10px] text-gray-400 shrink-0 w-8 text-right">{{ slot.completed }}/{{ slot.total }}</span>
+                        <span class="text-[10px] shrink-0 w-8 text-right" style="color: var(--hg-text-tertiary);">{{ slot.completed }}/{{ slot.total }}</span>
                       </div>
                     }
                   }
                 </div>
 
                 <!-- Next up -->
-                <div class="mt-3 pt-2.5 border-t border-gray-100">
+                <div class="mt-3 pt-2.5 border-t border-[var(--hg-border-subtle)]">
                   @if (checklistNextItem(); as next) {
-                    <p class="text-xs text-gray-500">
-                      <span class="font-medium text-gray-600">Next:</span>
+                    <p class="text-xs" style="color: var(--hg-text-secondary);">
+                      <span class="font-medium" style="color: var(--hg-text-primary);">Next:</span>
                       {{ next.icon }} {{ next.title }}
                     </p>
                   } @else {
@@ -1167,7 +1167,7 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
             <!-- Empty state -->
             @if (treatmentPlan()) {
               <div class="flex items-center justify-between">
-                <p class="text-xs text-gray-400">Generate your daily checklist from your treatment plan</p>
+                <p class="text-xs" style="color: var(--hg-text-tertiary);">Generate your daily checklist from your treatment plan</p>
                 <button
                   (click)="generateChecklistFromDashboard()"
                   [disabled]="checklistGenerating()"
@@ -1183,7 +1183,7 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
               </div>
             } @else {
               <div class="flex items-center justify-between">
-                <p class="text-xs text-gray-400">Complete your treatment plan to get a daily checklist</p>
+                <p class="text-xs" style="color: var(--hg-text-tertiary);">Complete your treatment plan to get a daily checklist</p>
                 <button (click)="navigateTo('/treatment')" class="text-xs text-primary-600 hover:text-primary-700 font-medium px-3 py-1.5 bg-primary-50 rounded-lg">Go to Treatment &#x2192;</button>
               </div>
             }
@@ -1195,12 +1195,12 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
       <!-- SECTION 5D2: Routine Adherence Widget         -->
       <!-- ============================================ -->
       @if (!loading() && routineBlueprint() && fm.isEnabled('my_routine')) {
-        <div class="card p-5">
-          <div class="flex items-center justify-between mb-3">
-            <h2 class="text-sm font-semibold text-gray-800 flex items-center gap-2">
+        <div class="card card-p-lg">
+          <div class="section-header mb-3">
+            <h2 class="section-header-title flex items-center gap-2">
               <span class="text-base">🔄</span> Today's Routine
             </h2>
-            <button (click)="navigateTo('/my-routine')" class="text-[11px] text-primary-600 hover:text-primary-700 font-medium">Open Check-in &#x2192;</button>
+            <button (click)="navigateTo('/my-routine')" class="section-header-action">Open Check-in &#x2192;</button>
           </div>
 
           @if (routineLoading()) {
@@ -1222,15 +1222,15 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
                   />
                 </svg>
                 <div class="absolute inset-0 flex flex-col items-center justify-center">
-                  <span class="text-lg font-bold text-gray-800">{{ routineAdherence() }}%</span>
+                  <span class="text-lg font-bold" style="color: var(--hg-text-primary);">{{ routineAdherence() }}%</span>
                 </div>
               </div>
 
               <!-- Details -->
               <div class="flex-1">
-                <div class="text-xs font-medium text-gray-500">{{ routineCompleted() }}/{{ routineTotal() }} completed</div>
+                <div class="text-xs font-medium" style="color: var(--hg-text-secondary);">{{ routineCompleted() }}/{{ routineTotal() }} completed</div>
                 @if (routineNextSlot(); as next) {
-                  <div class="mt-1.5 text-xs text-gray-600">
+                  <div class="mt-1.5 text-xs" style="color: var(--hg-text-secondary);">
                     <span class="font-medium">Next:</span> {{ getRoutineSlotEmoji(next.category) }} {{ next.label }} at {{ next.time }}
                   </div>
                 } @else {
@@ -1246,13 +1246,13 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
                   <circle cx="40" cy="40" r="34" fill="none" stroke="#e5e7eb" stroke-width="5"/>
                 </svg>
                 <div class="absolute inset-0 flex flex-col items-center justify-center">
-                  <span class="text-sm font-bold text-gray-400">—</span>
+                  <span class="text-sm font-bold" style="color: var(--hg-text-tertiary);">—</span>
                 </div>
               </div>
               <div class="flex-1">
-                <div class="text-xs text-gray-500 mb-1.5">No check-in yet today</div>
+                <div class="text-xs mb-1.5" style="color: var(--hg-text-secondary);">No check-in yet today</div>
                 @if (routineNextSlot(); as next) {
-                  <div class="text-xs text-gray-600">
+                  <div class="text-xs" style="color: var(--hg-text-secondary);">
                     <span class="font-medium">Next:</span> {{ getRoutineSlotEmoji(next.category) }} {{ next.label }} at {{ next.time }}
                   </div>
                 }
@@ -1271,12 +1271,12 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
       <!-- SECTION 5D3: Glucose / CGM Snapshot Widget    -->
       <!-- ============================================ -->
       @if (!loading() && glucoseTodaySummary() && fm.isEnabled('cgm_glucose')) {
-        <div class="card p-5" style="border-left: 3px solid #e11d48;">
-          <div class="flex items-center justify-between mb-3">
-            <h2 class="text-sm font-semibold text-gray-800 flex items-center gap-2">
+        <div class="card card-p-lg" style="border-left: 3px solid #e11d48;">
+          <div class="section-header mb-3">
+            <h2 class="section-header-title flex items-center gap-2">
               <span class="text-base">🩸</span> Glucose Today
             </h2>
-            <button (click)="navigateTo('/glucose')" class="text-[11px] text-primary-600 hover:text-primary-700 font-medium">Full Dashboard &#x2192;</button>
+            <button (click)="navigateTo('/glucose')" class="section-header-action">Full Dashboard &#x2192;</button>
           </div>
 
           <div class="grid grid-cols-4 gap-3">
@@ -1287,15 +1287,15 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
                   {{ glucoseLatestReading()!.glucose_mg_dl }}
                 </div>
               } @else {
-                <div class="text-lg font-bold text-gray-300">—</div>
+                <div class="text-lg font-bold" style="color: var(--hg-text-muted);">—</div>
               }
-              <div class="text-[9px] text-gray-400 mt-0.5">Latest mg/dL</div>
+              <div class="text-[9px] mt-0.5" style="color: var(--hg-text-tertiary);">Latest mg/dL</div>
             </div>
 
             <!-- Avg -->
             <div class="text-center">
-              <div class="text-lg font-bold text-gray-800">{{ glucoseTodaySummary()!.avg_glucose | number:'1.0-0' }}</div>
-              <div class="text-[9px] text-gray-400 mt-0.5">Average</div>
+              <div class="text-lg font-bold" style="color: var(--hg-text-primary);">{{ glucoseTodaySummary()!.avg_glucose | number:'1.0-0' }}</div>
+              <div class="text-[9px] mt-0.5" style="color: var(--hg-text-tertiary);">Average</div>
             </div>
 
             <!-- TIR -->
@@ -1303,7 +1303,7 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
               <div class="text-lg font-bold" [style.color]="glucoseTodaySummary()!.time_in_range >= 70 ? '#16a34a' : glucoseTodaySummary()!.time_in_range >= 50 ? '#eab308' : '#ef4444'">
                 {{ glucoseTodaySummary()!.time_in_range | number:'1.0-0' }}%
               </div>
-              <div class="text-[9px] text-gray-400 mt-0.5">In Range</div>
+              <div class="text-[9px] mt-0.5" style="color: var(--hg-text-tertiary);">In Range</div>
             </div>
 
             <!-- CV -->
@@ -1313,21 +1313,21 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
                   {{ glucoseTodaySummary()!.cv | number:'1.0-0' }}%
                 </div>
               } @else {
-                <div class="text-lg font-bold text-gray-300">—</div>
+                <div class="text-lg font-bold" style="color: var(--hg-text-muted);">—</div>
               }
-              <div class="text-[9px] text-gray-400 mt-0.5">CV</div>
+              <div class="text-[9px] mt-0.5" style="color: var(--hg-text-tertiary);">CV</div>
             </div>
           </div>
 
           <!-- Mini TIR bar -->
-          <div class="mt-3 h-2.5 bg-gray-100 rounded-full overflow-hidden flex">
+          <div class="mt-3 h-2.5 bg-[var(--hg-bg-tertiary)] rounded-full overflow-hidden flex">
             <div class="h-full" style="background: #b91c1c;" [style.width.%]="glucoseTodaySummary()!.time_very_low"></div>
             <div class="h-full" style="background: #ef4444;" [style.width.%]="glucoseTodaySummary()!.time_low"></div>
             <div class="h-full" style="background: #22c55e;" [style.width.%]="glucoseTodaySummary()!.time_in_range"></div>
             <div class="h-full" style="background: #eab308;" [style.width.%]="glucoseTodaySummary()!.time_high"></div>
             <div class="h-full" style="background: #dc2626;" [style.width.%]="glucoseTodaySummary()!.time_very_high"></div>
           </div>
-          <div class="flex justify-between mt-1 text-[8px] text-gray-400">
+          <div class="flex justify-between mt-1 text-[8px]" style="color: var(--hg-text-tertiary);">
             <span>Very Low</span><span>Low</span><span class="text-green-600 font-medium">In Range</span><span>High</span><span>Very High</span>
           </div>
         </div>
@@ -1337,9 +1337,9 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
       <!-- SECTION 5E: Cycle Tracking Status Card        -->
       <!-- ============================================ -->
       @if (!loading() && cycleTrackingEnabled() && fm.isEnabled('womens_health') && cyclePhaseInfo(); as phase) {
-        <div class="card p-5" style="border-left: 3px solid #e11d48;">
-          <div class="flex items-center justify-between mb-3">
-            <h2 class="text-sm font-semibold text-gray-800 flex items-center gap-2">
+        <div class="card card-p-lg" style="border-left: 3px solid #e11d48;">
+          <div class="section-header mb-3">
+            <h2 class="section-header-title flex items-center gap-2">
               <span class="text-base">🌸</span> Cycle Status
             </h2>
             <button (click)="navigateTo('/womens-health')" class="text-[11px] font-medium hover:opacity-80" style="color: #e11d48;">Open Tracker &#x2192;</button>
@@ -1359,8 +1359,8 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
                 />
               </svg>
               <div class="absolute inset-0 flex flex-col items-center justify-center">
-                <span class="text-sm font-bold text-gray-800">{{ phase.cycleDay }}</span>
-                <span class="text-[9px] text-gray-400">day</span>
+                <span class="text-sm font-bold" style="color: var(--hg-text-primary);">{{ phase.cycleDay }}</span>
+                <span class="text-[9px]" style="color: var(--hg-text-tertiary);">day</span>
               </div>
             </div>
 
@@ -1372,11 +1372,11 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
                   {{ getCyclePhaseLabel(phase.phase) }} Phase
                 </span>
               </div>
-              <p class="text-xs text-gray-500">
+              <p class="text-xs" style="color: var(--hg-text-secondary);">
                 Day {{ phase.dayInPhase }} of {{ phase.totalPhaseDays }} in this phase
               </p>
               @if (phase.daysUntilNextPeriod > 0) {
-                <p class="text-[11px] text-gray-400 mt-1">
+                <p class="text-[11px] mt-1" style="color: var(--hg-text-tertiary);">
                   ~{{ phase.daysUntilNextPeriod }} days until next period
                 </p>
               } @else {
@@ -1394,14 +1394,14 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
       <!-- ============================================ -->
       @if (loading() && dashboardPrefs()?.show_recent_activity !== false) {
         <div class="space-y-3">
-          <div class="h-5 w-32 bg-gray-200 rounded animate-pulse"></div>
-          <div class="card divide-y divide-gray-50">
+          <div class="h-5 w-32 bg-[var(--hg-border-light)] rounded animate-pulse"></div>
+          <div class="card divide-y divide-[var(--hg-border-subtle)]">
             @for (i of [1,2,3]; track i) {
               <div class="p-4 flex items-center gap-3">
-                <div class="w-8 h-8 bg-gray-100 rounded-lg animate-pulse"></div>
+                <div class="w-8 h-8 bg-[var(--hg-bg-tertiary)] rounded-lg animate-pulse"></div>
                 <div class="flex-1 space-y-1.5">
-                  <div class="h-3.5 w-40 bg-gray-100 rounded animate-pulse"></div>
-                  <div class="h-2.5 w-24 bg-gray-50 rounded animate-pulse"></div>
+                  <div class="h-3.5 w-40 bg-[var(--hg-bg-tertiary)] rounded animate-pulse"></div>
+                  <div class="h-2.5 w-24 bg-[var(--hg-bg-primary)] rounded animate-pulse"></div>
                 </div>
               </div>
             }
@@ -1409,10 +1409,10 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
         </div>
       } @else if (data()?.recentActivity?.length && dashboardPrefs()?.show_recent_activity !== false) {
         <div>
-          <h2 class="text-sm font-semibold text-gray-800 mb-3">Recent Activity</h2>
-          <div class="card divide-y divide-gray-50">
+          <h2 class="section-header-title mb-3">Recent Activity</h2>
+          <div class="card divide-y divide-[var(--hg-border-subtle)]">
             @for (item of data()!.recentActivity; track item.id) {
-              <button (click)="navigateTo(item.route)" class="w-full p-3.5 flex items-center gap-3 text-left hover:bg-gray-50/50 transition-colors first:rounded-t-xl last:rounded-b-xl group">
+              <button (click)="navigateTo(item.route)" class="w-full p-3.5 flex items-center gap-3 text-left hover:bg-[var(--hg-bg-primary)]/50 transition-colors first:rounded-t-xl last:rounded-b-xl group">
                 <div class="w-8 h-8 rounded-lg flex items-center justify-center text-sm flex-shrink-0"
                   [class.bg-primary-50]="item.type === 'chat'"
                   [class.bg-purple-50]="item.type === 'report'"
@@ -1423,10 +1423,10 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
                   {{ item.icon }}
                 </div>
                 <div class="min-w-0 flex-1">
-                  <p class="text-xs font-medium text-gray-700 group-hover:text-primary-700 transition-colors truncate">{{ item.title }}</p>
-                  <p class="text-[10px] text-gray-400 mt-0.5">{{ formatRelativeDate(item.timestamp) }}</p>
+                  <p class="text-xs font-medium group-hover:text-primary-700 transition-colors truncate" style="color: var(--hg-text-primary);">{{ item.title }}</p>
+                  <p class="text-[10px] mt-0.5" style="color: var(--hg-text-tertiary);">{{ formatRelativeDate(item.timestamp) }}</p>
                 </div>
-                <svg class="w-3.5 h-3.5 text-gray-300 group-hover:text-primary-400 transition-colors flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                <svg class="w-3.5 h-3.5 group-hover:text-primary-400 transition-colors flex-shrink-0" style="color: var(--hg-text-tertiary);" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
                 </svg>
               </button>
@@ -1440,7 +1440,7 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
       <!-- ============================================ -->
       @if (!loading()) {
         <div>
-          <h2 class="text-sm font-semibold text-gray-800 mb-3">Quick Access</h2>
+          <h2 class="section-header-title mb-3">Quick Access</h2>
           <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
             @for (mod of modules; track mod.name) {
               <button
@@ -1454,12 +1454,12 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
                   >
                     <span class="text-base" [innerHTML]="mod.icon"></span>
                   </div>
-                  <span [class]="'text-[10px] font-medium px-2 py-0.5 rounded-full ' + (mod.status === 'active' ? 'bg-accent-50 text-accent-700' : 'bg-gray-100 text-gray-500')">
+                  <span [class]="'text-[10px] font-medium px-2 py-0.5 rounded-full ' + (mod.status === 'active' ? 'bg-accent-50 text-accent-700' : 'bg-[var(--hg-bg-tertiary)] text-[var(--hg-text-secondary)]')">
                     {{ mod.status === 'active' ? 'Active' : 'Soon' }}
                   </span>
                 </div>
-                <h3 class="text-xs font-semibold text-gray-700 group-hover:text-primary-700 transition-colors">{{ mod.name }}</h3>
-                <p class="text-[10px] text-gray-400 mt-0.5 leading-relaxed line-clamp-2">{{ mod.description }}</p>
+                <h3 class="text-xs font-semibold group-hover:text-primary-700 transition-colors" style="color: var(--hg-text-primary);">{{ mod.name }}</h3>
+                <p class="text-[10px] mt-0.5 leading-relaxed line-clamp-2" style="color: var(--hg-text-tertiary);">{{ mod.description }}</p>
               </button>
             }
           </div>
@@ -1473,7 +1473,7 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
         <div class="flex items-center justify-center py-3">
           <a
             routerLink="/export"
-            class="inline-flex items-center gap-2 px-4 py-2 text-xs text-gray-400 hover:text-primary-600 hover:bg-primary-50 rounded-lg font-medium transition-all"
+            class="inline-flex items-center gap-2 px-4 py-2 text-xs hover:text-primary-600 hover:bg-primary-50 rounded-lg font-medium transition-all" style="color: var(--hg-text-tertiary);"
           >
             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
               <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
@@ -1487,7 +1487,7 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
       <!-- Footer Disclaimer                            -->
       <!-- ============================================ -->
       @if (!loading()) {
-        <div class="flex items-center justify-center gap-2 py-2 text-[10px] text-gray-300">
+        <div class="flex items-center justify-center gap-2 py-2 text-[10px]" style="color: var(--hg-text-muted);">
           <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
           </svg>
