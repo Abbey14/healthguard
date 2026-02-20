@@ -27,17 +27,17 @@ interface FamilyMemberUI {
   imports: [FormsModule],
   template: `
     <div>
-      <h2 class="text-lg font-semibold text-gray-900 mb-1">Family History</h2>
-      <p class="text-sm text-gray-500 mb-6">Record health conditions of your family members</p>
+      <h2 class="text-lg font-semibold font-display mb-1" style="color: var(--hg-text-primary);">Family History</h2>
+      <p class="text-sm mb-6" style="color: var(--hg-text-secondary);">Record health conditions of your family members</p>
 
       <div class="space-y-2">
         @for (member of members(); track member.relation; let i = $index) {
-          <div class="border border-gray-200 rounded-lg overflow-hidden">
+          <div class="border border-[var(--hg-border-light)] rounded-lg overflow-hidden">
             <!-- Accordion header -->
             <button (click)="toggleMember(i)" type="button"
-              class="w-full flex items-center justify-between px-4 py-3 hover:bg-gray-50 transition-colors">
+              class="w-full flex items-center justify-between px-4 py-3 hover:bg-[var(--hg-bg-tertiary)] transition-colors">
               <div class="flex items-center gap-3">
-                <span class="text-sm font-medium text-gray-800">{{ member.relationLabel }}</span>
+                <span class="text-sm font-medium" style="color: var(--hg-text-primary);">{{ member.relationLabel }}</span>
                 @if (getSelectedConditionCount(member) > 0) {
                   <span class="text-xs bg-primary-100 text-primary-700 px-2 py-0.5 rounded-full">
                     {{ getSelectedConditionCount(member) }} condition{{ getSelectedConditionCount(member) !== 1 ? 's' : '' }}
@@ -47,13 +47,13 @@ interface FamilyMemberUI {
               <div class="flex items-center gap-2">
                 @if (member.isDynamic) {
                   <button (click)="removeMember(i); $event.stopPropagation()" type="button"
-                    class="p-1 text-gray-400 hover:text-red-500 rounded">
+                    class="p-1 hover:text-red-500 rounded" style="color: var(--hg-text-tertiary);">
                     <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                       <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
                     </svg>
                   </button>
                 }
-                <svg class="w-5 h-5 text-gray-400 transition-transform"
+                <svg class="w-5 h-5 transition-transform" style="color: var(--hg-text-tertiary);"
                   [class.rotate-180]="member.isOpen"
                   fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
@@ -63,51 +63,51 @@ interface FamilyMemberUI {
 
             <!-- Accordion body -->
             @if (member.isOpen) {
-              <div class="px-4 pb-4 border-t border-gray-100 pt-3 space-y-4">
+              <div class="px-4 pb-4 border-t border-[var(--hg-border-light)] pt-3 space-y-4">
                 <!-- Alive/Deceased toggle -->
                 <div class="flex items-center gap-4">
                   <label class="flex items-center gap-2 cursor-pointer">
                     <input type="radio" [name]="'alive_' + i" [checked]="member.is_alive" (change)="member.is_alive = true; onDataChange()"
                       class="text-primary-600 focus:ring-primary-500" />
-                    <span class="text-sm text-gray-700">Alive</span>
+                    <span class="text-sm" style="color: var(--hg-text-primary);">Alive</span>
                   </label>
                   <label class="flex items-center gap-2 cursor-pointer">
                     <input type="radio" [name]="'alive_' + i" [checked]="!member.is_alive" (change)="member.is_alive = false; onDataChange()"
                       class="text-primary-600 focus:ring-primary-500" />
-                    <span class="text-sm text-gray-700">Deceased</span>
+                    <span class="text-sm" style="color: var(--hg-text-primary);">Deceased</span>
                   </label>
                 </div>
 
                 @if (!member.is_alive) {
                   <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                     <div>
-                      <label class="block text-xs font-medium text-gray-500 mb-1">Age at Death</label>
+                      <label class="form-label text-xs">Age at Death</label>
                       <input type="number" [(ngModel)]="member.age_of_death" (ngModelChange)="onDataChange()" placeholder="e.g. 75"
-                        class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none" />
+                        class="form-input text-sm" />
                     </div>
                     <div>
-                      <label class="block text-xs font-medium text-gray-500 mb-1">Cause of Death</label>
+                      <label class="form-label text-xs">Cause of Death</label>
                       <input type="text" [(ngModel)]="member.cause_of_death" (ngModelChange)="onDataChange()" placeholder="e.g. Heart attack"
-                        class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none" />
+                        class="form-input text-sm" />
                     </div>
                   </div>
                 }
 
                 <!-- Conditions -->
                 <div>
-                  <label class="block text-xs font-medium text-gray-500 mb-2">Health Conditions</label>
+                  <label class="form-label text-xs mb-2">Health Conditions</label>
                   <div class="grid grid-cols-1 md:grid-cols-2 gap-1.5">
                     @for (cond of member.conditions; track cond.condition_name) {
                       <div class="flex items-center gap-2">
                         <label class="flex items-center gap-2 cursor-pointer flex-1">
                           <input type="checkbox" [(ngModel)]="cond.selected" (ngModelChange)="onDataChange()"
                             class="w-3.5 h-3.5 text-primary-600 rounded border-gray-300 focus:ring-primary-500" />
-                          <span class="text-xs text-gray-700">{{ cond.condition_name }}</span>
+                          <span class="text-xs" style="color: var(--hg-text-primary);">{{ cond.condition_name }}</span>
                         </label>
                         @if (cond.selected) {
                           <input type="number" [(ngModel)]="cond.age_of_onset" (ngModelChange)="onDataChange()"
                             placeholder="Age"
-                            class="w-16 px-2 py-1 text-xs border border-gray-300 rounded focus:ring-1 focus:ring-primary-500 outline-none" />
+                            class="w-16 px-2 py-1 text-xs border border-[var(--hg-border-light)] rounded focus:ring-1 focus:ring-primary-500 outline-none bg-[var(--hg-bg-secondary)]" />
                         }
                       </div>
                     }
@@ -121,7 +121,7 @@ interface FamilyMemberUI {
 
       <!-- Add Sibling -->
       <button (click)="addSibling()" type="button"
-        class="mt-4 w-full py-2.5 border-2 border-dashed border-gray-300 rounded-lg text-sm font-medium text-gray-500 hover:border-primary-400 hover:text-primary-600 transition-colors flex items-center justify-center gap-2">
+        class="mt-4 w-full py-2.5 border-2 border-dashed border-[var(--hg-border-light)] rounded-lg text-sm font-medium hover:border-[var(--hg-brand)] transition-colors flex items-center justify-center gap-2" style="color: var(--hg-text-secondary);">
         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
           <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
         </svg>

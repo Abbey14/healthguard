@@ -11,23 +11,23 @@ import { COMMON_SURGERIES } from '../../../core/data/common-health-options';
   imports: [ReactiveFormsModule, SearchableSelectComponent],
   template: `
     <div>
-      <h2 class="text-lg font-semibold text-gray-900 mb-1">Surgical History</h2>
-      <p class="text-sm text-gray-500 mb-6">List any surgeries or procedures you've had</p>
+      <h2 class="text-lg font-semibold font-display mb-1" style="color: var(--hg-text-primary);">Surgical History</h2>
+      <p class="text-sm mb-6" style="color: var(--hg-text-secondary);">List any surgeries or procedures you've had</p>
 
       @if (surgeries.length === 0) {
-        <div class="text-center py-10 bg-gray-50 rounded-lg border-2 border-dashed border-gray-200">
-          <svg class="w-10 h-10 text-gray-300 mx-auto mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+        <div class="empty-state">
+          <svg class="empty-state-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
             <path stroke-linecap="round" stroke-linejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/>
           </svg>
-          <p class="text-sm text-gray-400">No surgeries added</p>
+          <p class="empty-state-title">No surgeries added</p>
         </div>
       }
 
       <div class="space-y-3">
         @for (surgery of surgeries.controls; track surgery; let i = $index) {
-          <div class="border border-gray-200 rounded-lg p-4 relative group" [formGroup]="asSurgeryGroup(surgery)">
+          <div class="border border-[var(--hg-border-light)] rounded-lg p-4 relative group" [formGroup]="asSurgeryGroup(surgery)">
             <button (click)="removeSurgery(i)" type="button"
-              class="absolute top-3 right-3 p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors">
+              class="absolute top-3 right-3 p-1.5 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors" style="color: var(--hg-text-tertiary);">
               <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
               </svg>
@@ -35,7 +35,7 @@ import { COMMON_SURGERIES } from '../../../core/data/common-health-options';
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pr-8">
               <div>
-                <label class="block text-xs font-medium text-gray-500 mb-1">Surgery / Procedure Name</label>
+                <label class="form-label text-xs">Surgery / Procedure Name</label>
                 <app-searchable-select
                   [options]="surgeryOptions"
                   [value]="getSurgeryName(i)"
@@ -44,23 +44,23 @@ import { COMMON_SURGERIES } from '../../../core/data/common-health-options';
                 />
               </div>
               <div>
-                <label class="block text-xs font-medium text-gray-500 mb-1">Year</label>
+                <label class="form-label text-xs">Year</label>
                 <input formControlName="year" type="number" placeholder="e.g. 2019"
-                  class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none" />
+                  class="form-input text-sm" />
               </div>
               <div>
-                <label class="block text-xs font-medium text-gray-500 mb-1">Had Complications?</label>
+                <label class="form-label text-xs">Had Complications?</label>
                 <select formControlName="had_complications"
-                  class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none bg-white">
+                  class="form-select text-sm">
                   <option [ngValue]="null">Select</option>
                   <option [ngValue]="true">Yes</option>
                   <option [ngValue]="false">No</option>
                 </select>
               </div>
               <div>
-                <label class="block text-xs font-medium text-gray-500 mb-1">Complication Details</label>
+                <label class="form-label text-xs">Complication Details</label>
                 <input formControlName="complication_details" type="text" placeholder="Any details..."
-                  class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none" />
+                  class="form-input text-sm" />
               </div>
             </div>
           </div>
@@ -68,7 +68,7 @@ import { COMMON_SURGERIES } from '../../../core/data/common-health-options';
       </div>
 
       <button (click)="addSurgery()" type="button"
-        class="mt-4 w-full py-2.5 border-2 border-dashed border-gray-300 rounded-lg text-sm font-medium text-gray-500 hover:border-primary-400 hover:text-primary-600 transition-colors flex items-center justify-center gap-2">
+        class="mt-4 w-full py-2.5 border-2 border-dashed border-[var(--hg-border-light)] rounded-lg text-sm font-medium hover:border-[var(--hg-brand)] transition-colors flex items-center justify-center gap-2" style="color: var(--hg-text-secondary);">
         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
           <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
         </svg>

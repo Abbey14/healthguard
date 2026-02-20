@@ -10,23 +10,23 @@ import { CycleTrackingService } from '../../../core/services/cycle-tracking.serv
   imports: [ReactiveFormsModule],
   template: `
     <div>
-      <h2 class="text-lg font-semibold text-gray-900 mb-1">Women's Health</h2>
-      <p class="text-sm text-gray-500 mb-6">Reproductive and gynecological health information</p>
+      <h2 class="text-lg font-semibold font-display mb-1" style="color: var(--hg-text-primary);">Women's Health</h2>
+      <p class="text-sm mb-6" style="color: var(--hg-text-secondary);">Reproductive and gynecological health information</p>
 
       <!-- Cycle Tracking Toggle -->
-      <div class="mb-6 border rounded-lg p-4" [class]="cycleTrackingEnabled() ? 'border-rose-200 bg-rose-50' : 'border-gray-200 bg-gray-50'">
+      <div class="mb-6 border rounded-lg p-4" [class]="cycleTrackingEnabled() ? 'border-rose-200 bg-rose-50' : 'border-[var(--hg-border-light)] bg-[var(--hg-bg-tertiary)]'">
         <div class="flex items-center justify-between">
           <div class="flex items-start gap-3">
             <span class="text-xl mt-0.5">&#x1F338;</span>
             <div>
-              <h3 class="text-sm font-semibold text-gray-900">Enable Cycle Tracking</h3>
-              <p class="text-xs text-gray-500 mt-0.5">Track menstrual cycles, symptoms, and hormonal health</p>
+              <h3 class="text-sm font-semibold" style="color: var(--hg-text-primary);">Enable Cycle Tracking</h3>
+              <p class="text-xs mt-0.5" style="color: var(--hg-text-secondary);">Track menstrual cycles, symptoms, and hormonal health</p>
             </div>
           </div>
           <button type="button" (click)="toggleCycleTracking()"
             [class]="cycleTrackingEnabled()
               ? 'relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-rose-500 transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-rose-500 focus:ring-offset-2'
-              : 'relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-gray-300 transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-gray-400 focus:ring-offset-2'"
+              : 'relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-[var(--hg-border-light)] transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[var(--hg-border-light)] focus:ring-offset-2'"
             role="switch"
             [attr.aria-checked]="cycleTrackingEnabled()">
             <span
@@ -50,7 +50,7 @@ import { CycleTrackingService } from '../../../core/services/cycle-tracking.serv
                 Turn Off
               </button>
               <button type="button" (click)="showDisableConfirm.set(false)"
-                class="text-xs px-3 py-1 bg-gray-100 text-gray-600 rounded-md hover:bg-gray-200 font-medium transition-colors">
+                class="text-xs px-3 py-1 bg-[var(--hg-bg-tertiary)] rounded-md hover:opacity-80 font-medium transition-colors" style="color: var(--hg-text-secondary);">
                 Cancel
               </button>
             </div>
@@ -61,70 +61,70 @@ import { CycleTrackingService } from '../../../core/services/cycle-tracking.serv
       <form [formGroup]="form" class="space-y-6">
         <!-- Menstrual History -->
         <div class="space-y-4">
-          <h3 class="text-sm font-semibold text-gray-800 uppercase tracking-wide">Menstrual History</h3>
+          <h3 class="text-sm font-semibold uppercase tracking-wide" style="color: var(--hg-text-primary);">Menstrual History</h3>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1">Regular Cycles?</label>
+              <label class="form-label">Regular Cycles?</label>
               <div class="flex items-center gap-4 mt-2">
                 <label class="flex items-center gap-2 cursor-pointer">
                   <input type="radio" formControlName="menstrual_regular" [value]="true"
                     class="text-primary-600 focus:ring-primary-500" />
-                  <span class="text-sm text-gray-700">Yes</span>
+                  <span class="text-sm" style="color: var(--hg-text-primary);">Yes</span>
                 </label>
                 <label class="flex items-center gap-2 cursor-pointer">
                   <input type="radio" formControlName="menstrual_regular" [value]="false"
                     class="text-primary-600 focus:ring-primary-500" />
-                  <span class="text-sm text-gray-700">No</span>
+                  <span class="text-sm" style="color: var(--hg-text-primary);">No</span>
                 </label>
               </div>
             </div>
             <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1">Cycle Length (days)</label>
+              <label class="form-label">Cycle Length (days)</label>
               <input formControlName="cycle_length_days" type="number" placeholder="e.g. 28"
-                class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none text-sm" />
+                class="form-input text-sm" />
             </div>
           </div>
         </div>
 
-        <hr class="border-gray-100" />
+        <hr class="border-[var(--hg-border-light)]" />
 
         <!-- Pregnancy -->
         <div class="space-y-4">
-          <h3 class="text-sm font-semibold text-gray-800 uppercase tracking-wide">Pregnancy</h3>
+          <h3 class="text-sm font-semibold uppercase tracking-wide" style="color: var(--hg-text-primary);">Pregnancy</h3>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1">Number of Pregnancies</label>
+              <label class="form-label">Number of Pregnancies</label>
               <input formControlName="pregnancies_count" type="number" min="0"
-                class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none text-sm" />
+                class="form-input text-sm" />
             </div>
           </div>
         </div>
 
-        <hr class="border-gray-100" />
+        <hr class="border-[var(--hg-border-light)]" />
 
         <!-- Conditions & Menopause -->
         <div class="space-y-4">
-          <h3 class="text-sm font-semibold text-gray-800 uppercase tracking-wide">Conditions & Menopause</h3>
+          <h3 class="text-sm font-semibold uppercase tracking-wide" style="color: var(--hg-text-primary);">Conditions & Menopause</h3>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1">PCOD Diagnosed?</label>
+              <label class="form-label">PCOD Diagnosed?</label>
               <div class="flex items-center gap-4 mt-2">
                 <label class="flex items-center gap-2 cursor-pointer">
                   <input type="radio" formControlName="pcod_diagnosed" [value]="true"
                     class="text-primary-600 focus:ring-primary-500" />
-                  <span class="text-sm text-gray-700">Yes</span>
+                  <span class="text-sm" style="color: var(--hg-text-primary);">Yes</span>
                 </label>
                 <label class="flex items-center gap-2 cursor-pointer">
                   <input type="radio" formControlName="pcod_diagnosed" [value]="false"
                     class="text-primary-600 focus:ring-primary-500" />
-                  <span class="text-sm text-gray-700">No</span>
+                  <span class="text-sm" style="color: var(--hg-text-primary);">No</span>
                 </label>
               </div>
             </div>
             <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1">Menopause Status</label>
+              <label class="form-label">Menopause Status</label>
               <select formControlName="menopause_status"
-                class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none bg-white text-sm">
+                class="form-select text-sm">
                 <option value="">Select</option>
                 <option value="pre">Pre-menopausal</option>
                 <option value="peri">Peri-menopausal</option>
@@ -133,21 +133,21 @@ import { CycleTrackingService } from '../../../core/services/cycle-tracking.serv
               </select>
             </div>
             <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1">Contraceptive Use</label>
+              <label class="form-label">Contraceptive Use</label>
               <input formControlName="contraceptive_use" type="text" placeholder="e.g. Oral pills, IUD, None"
-                class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none text-sm" />
+                class="form-input text-sm" />
             </div>
           </div>
         </div>
 
-        <hr class="border-gray-100" />
+        <hr class="border-[var(--hg-border-light)]" />
 
         <!-- Additional Notes -->
         <div class="space-y-4">
-          <h3 class="text-sm font-semibold text-gray-800 uppercase tracking-wide">Additional Notes</h3>
+          <h3 class="text-sm font-semibold uppercase tracking-wide" style="color: var(--hg-text-primary);">Additional Notes</h3>
           <div>
             <textarea formControlName="notes" rows="3" placeholder="Any additional information..."
-              class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none text-sm resize-none"></textarea>
+              class="form-input text-sm resize-none"></textarea>
           </div>
         </div>
       </form>

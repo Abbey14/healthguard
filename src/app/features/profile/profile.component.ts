@@ -37,8 +37,8 @@ export interface WizardStep {
       <!-- Header -->
       <div class="flex items-center justify-between mb-5">
         <div>
-          <h1 class="text-xl font-bold text-gray-900">Health Profile</h1>
-          <p class="text-sm text-gray-500 mt-0.5">Complete your health information step by step</p>
+          <h1 class="text-xl font-bold font-display" style="color: var(--hg-text-primary);">Health Profile</h1>
+          <p class="text-sm mt-0.5" style="color: var(--hg-text-secondary);">Complete your health information step by step</p>
         </div>
         <button
           (click)="saveAndExit()"
@@ -50,26 +50,26 @@ export interface WizardStep {
 
       <!-- Auto-Update Notification Banner -->
       @if (unreviewedUpdates().length > 0) {
-        <div class="bg-blue-50 border border-blue-200 rounded-xl p-4 mb-6">
+        <div class="card card-p-md bg-[var(--hg-brand-bg)] border border-[var(--hg-border-light)] mb-6">
           <div class="flex items-start gap-3">
-            <div class="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center shrink-0">
-              <svg class="w-5 h-5 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <div class="w-8 h-8 bg-[var(--hg-brand-bg)] rounded-lg flex items-center justify-center shrink-0">
+              <svg class="w-5 h-5" style="color: var(--hg-brand);" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
               </svg>
             </div>
             <div class="flex-1">
-              <h3 class="text-sm font-semibold text-blue-800">
+              <h3 class="text-sm font-semibold" style="color: var(--hg-brand);">
                 Your doctor added {{ unreviewedUpdates().length }} item{{ unreviewedUpdates().length > 1 ? 's' : '' }} to your profile
               </h3>
-              <p class="text-xs text-blue-600 mt-0.5">From recent conversations. Review to confirm or dismiss.</p>
+              <p class="text-xs mt-0.5" style="color: var(--hg-brand);">From recent conversations. Review to confirm or dismiss.</p>
 
               @if (showUpdateReview()) {
                 <div class="mt-3 space-y-2">
                   @for (update of unreviewedUpdates(); track update.id) {
-                    <div class="flex items-center justify-between bg-white rounded-lg p-3 border border-blue-100">
+                    <div class="flex items-center justify-between bg-[var(--hg-bg-secondary)] rounded-lg p-3 border border-[var(--hg-border-light)]">
                       <div>
-                        <span class="text-sm font-medium text-gray-800">{{ update.summary }}</span>
-                        <span class="text-xs text-gray-500 ml-2">({{ formatTable(update.target_table) }})</span>
+                        <span class="text-sm font-medium" style="color: var(--hg-text-primary);">{{ update.summary }}</span>
+                        <span class="text-xs ml-2" style="color: var(--hg-text-secondary);">({{ formatTable(update.target_table) }})</span>
                       </div>
                       <div class="flex gap-2 shrink-0">
                         <button
@@ -91,7 +91,7 @@ export interface WizardStep {
               } @else {
                 <button
                   (click)="showUpdateReview.set(true)"
-                  class="mt-2 text-xs font-medium text-blue-700 hover:text-blue-800 hover:underline"
+                  class="mt-2 text-xs font-medium hover:underline" style="color: var(--hg-brand);"
                 >
                   Review changes &rarr;
                 </button>
@@ -100,7 +100,7 @@ export interface WizardStep {
 
             <button
               (click)="dismissAllUpdates()"
-              class="text-blue-400 hover:text-blue-600 shrink-0"
+              class="shrink-0" style="color: var(--hg-text-tertiary);"
             >
               <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
@@ -121,12 +121,12 @@ export interface WizardStep {
             >
               <div
                 [class]="step.id === currentStep()
-                  ? 'w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold bg-primary-600 text-white shadow-sm'
+                  ? 'w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold bg-[var(--hg-brand)] text-white shadow-sm'
                   : step.id < currentStep()
                     ? 'w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold bg-accent-500 text-white'
                     : step.id <= maxVisitedStep()
-                      ? 'w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold bg-gray-200 text-gray-600 hover:bg-gray-300'
-                      : 'w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold bg-gray-100 text-gray-400'"
+                      ? 'w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold bg-[var(--hg-bg-tertiary)] hover:opacity-80'
+                      : 'w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold bg-[var(--hg-bg-tertiary)]'"
               >
                 @if (step.id < currentStep()) {
                   <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
@@ -138,26 +138,27 @@ export interface WizardStep {
               </div>
               <span
                 [class]="step.id === currentStep()
-                  ? 'text-xs font-semibold text-primary-700 hidden sm:block'
+                  ? 'text-xs font-semibold hidden sm:block'
                   : step.id < currentStep()
                     ? 'text-xs font-medium text-accent-600 hidden sm:block'
-                    : 'text-xs font-medium text-gray-400 hidden sm:block'"
+                    : 'text-xs font-medium hidden sm:block'"
+                [style.color]="step.id === currentStep() ? 'var(--hg-brand)' : step.id < currentStep() ? '' : 'var(--hg-text-tertiary)'"
               >
                 {{ step.label }}
               </span>
             </button>
             @if (i < visibleSteps().length - 1) {
-              <div class="w-4 h-px bg-gray-300 shrink-0"></div>
+              <div class="w-4 h-px bg-[var(--hg-border-light)] shrink-0"></div>
             }
           }
         </div>
-        <div class="sm:hidden mt-2 text-center text-sm font-medium text-gray-600">
+        <div class="sm:hidden mt-2 text-center text-sm font-medium" style="color: var(--hg-text-secondary);">
           Step {{ getVisibleStepIndex(currentStep()) }} of {{ visibleSteps().length }}: {{ currentStepLabel() }}
         </div>
       </div>
 
       <!-- Step Content -->
-      <div class="card p-6">
+      <div class="card card-p-lg">
         @if (loading()) {
           <div class="flex items-center justify-center py-20">
             <svg class="animate-spin h-8 w-8 text-primary-600" viewBox="0 0 24 24">
@@ -209,7 +210,7 @@ export interface WizardStep {
             <button
               (click)="completeWizard()"
               [disabled]="saving()"
-              class="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-accent-600 text-white text-sm font-medium rounded-lg hover:bg-accent-700 focus:outline-none focus:ring-2 focus:ring-accent-500 focus:ring-offset-2 transition-all duration-150 disabled:opacity-50"
+              class="btn-primary btn-md disabled:opacity-50"
             >
               Complete Profile
             </button>

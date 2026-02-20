@@ -10,18 +10,18 @@ import { EXERCISE_TYPES } from '../../../core/constants/conditions';
   imports: [ReactiveFormsModule],
   template: `
     <div>
-      <h2 class="text-lg font-semibold text-gray-900 mb-1">Lifestyle Assessment</h2>
-      <p class="text-sm text-gray-500 mb-6">Your daily habits and lifestyle factors</p>
+      <h2 class="text-lg font-semibold font-display mb-1" style="color: var(--hg-text-primary);">Lifestyle Assessment</h2>
+      <p class="text-sm mb-6" style="color: var(--hg-text-secondary);">Your daily habits and lifestyle factors</p>
 
       <form [formGroup]="form" class="space-y-6">
         <!-- Diet -->
         <div class="space-y-4">
-          <h3 class="text-sm font-semibold text-gray-800 uppercase tracking-wide">Diet</h3>
+          <h3 class="text-sm font-semibold uppercase tracking-wide" style="color: var(--hg-text-primary);">Diet</h3>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1">Diet Type</label>
+              <label class="form-label">Diet Type</label>
               <select formControlName="diet_type"
-                class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none bg-white text-sm">
+                class="form-select text-sm">
                 <option value="">Select</option>
                 <option value="vegetarian">Vegetarian</option>
                 <option value="eggetarian">Eggetarian</option>
@@ -30,31 +30,31 @@ import { EXERCISE_TYPES } from '../../../core/constants/conditions';
               </select>
             </div>
             <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1">Meals Per Day</label>
+              <label class="form-label">Meals Per Day</label>
               <select formControlName="meals_per_day"
-                class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none bg-white text-sm">
+                class="form-select text-sm">
                 <option [ngValue]="null">Select</option>
                 @for (n of [1,2,3,4,5,6]; track n) { <option [ngValue]="n">{{ n }}</option> }
               </select>
             </div>
             <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1">Water (glasses/day)</label>
+              <label class="form-label">Water (glasses/day)</label>
               <input formControlName="water_glasses_per_day" type="number" placeholder="e.g. 8"
-                class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none text-sm" />
+                class="form-input text-sm" />
             </div>
           </div>
         </div>
 
-        <hr class="border-gray-100" />
+        <hr class="border-[var(--hg-border-light)]" />
 
         <!-- Smoking, Alcohol, Tobacco -->
         <div class="space-y-4">
-          <h3 class="text-sm font-semibold text-gray-800 uppercase tracking-wide">Habits</h3>
+          <h3 class="text-sm font-semibold uppercase tracking-wide" style="color: var(--hg-text-primary);">Habits</h3>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1">Smoking</label>
+              <label class="form-label">Smoking</label>
               <select formControlName="smoking_status"
-                class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none bg-white text-sm">
+                class="form-select text-sm">
                 <option value="">Select</option>
                 <option value="never">Never</option>
                 <option value="former">Former Smoker</option>
@@ -63,15 +63,15 @@ import { EXERCISE_TYPES } from '../../../core/constants/conditions';
             </div>
             @if (form.get('smoking_status')?.value === 'current') {
               <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1">Smoking Quantity</label>
+                <label class="form-label">Smoking Quantity</label>
                 <input formControlName="smoking_quantity" type="text" placeholder="e.g. 5 cigarettes/day"
-                  class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none text-sm" />
+                  class="form-input text-sm" />
               </div>
             }
             <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1">Alcohol</label>
+              <label class="form-label">Alcohol</label>
               <select formControlName="alcohol_status"
-                class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none bg-white text-sm">
+                class="form-select text-sm">
                 <option value="">Select</option>
                 <option value="never">Never</option>
                 <option value="occasional">Occasional</option>
@@ -80,15 +80,15 @@ import { EXERCISE_TYPES } from '../../../core/constants/conditions';
             </div>
             @if (form.get('alcohol_status')?.value && form.get('alcohol_status')?.value !== 'never') {
               <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1">Alcohol Frequency</label>
+                <label class="form-label">Alcohol Frequency</label>
                 <input formControlName="alcohol_frequency" type="text" placeholder="e.g. 2-3 times/week"
-                  class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none text-sm" />
+                  class="form-input text-sm" />
               </div>
             }
             <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1">Tobacco Chewing</label>
+              <label class="form-label">Tobacco Chewing</label>
               <select formControlName="tobacco_chewing"
-                class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none bg-white text-sm">
+                class="form-select text-sm">
                 <option [ngValue]="null">Select</option>
                 <option [ngValue]="false">No</option>
                 <option [ngValue]="true">Yes</option>
@@ -97,48 +97,48 @@ import { EXERCISE_TYPES } from '../../../core/constants/conditions';
           </div>
         </div>
 
-        <hr class="border-gray-100" />
+        <hr class="border-[var(--hg-border-light)]" />
 
         <!-- Exercise -->
         <div class="space-y-4">
-          <h3 class="text-sm font-semibold text-gray-800 uppercase tracking-wide">Exercise</h3>
+          <h3 class="text-sm font-semibold uppercase tracking-wide" style="color: var(--hg-text-primary);">Exercise</h3>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1">Frequency</label>
+              <label class="form-label">Frequency</label>
               <input formControlName="exercise_frequency" type="text" placeholder="e.g. 3-4 times/week"
-                class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none text-sm" />
+                class="form-input text-sm" />
             </div>
             <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1">Type of Exercise</label>
+              <label class="form-label">Type of Exercise</label>
               <select formControlName="exercise_type"
-                class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none bg-white text-sm">
+                class="form-select text-sm">
                 <option value="">Select</option>
                 @for (e of exerciseTypes; track e) { <option [value]="e">{{ e }}</option> }
               </select>
             </div>
             <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1">Duration (minutes/session)</label>
+              <label class="form-label">Duration (minutes/session)</label>
               <input formControlName="exercise_duration_minutes" type="number" placeholder="e.g. 45"
-                class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none text-sm" />
+                class="form-input text-sm" />
             </div>
           </div>
         </div>
 
-        <hr class="border-gray-100" />
+        <hr class="border-[var(--hg-border-light)]" />
 
         <!-- Sleep & Stress -->
         <div class="space-y-4">
-          <h3 class="text-sm font-semibold text-gray-800 uppercase tracking-wide">Sleep & Stress</h3>
+          <h3 class="text-sm font-semibold uppercase tracking-wide" style="color: var(--hg-text-primary);">Sleep & Stress</h3>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1">Avg Sleep Hours</label>
+              <label class="form-label">Avg Sleep Hours</label>
               <input formControlName="sleep_hours_avg" type="number" step="0.5" placeholder="e.g. 7"
-                class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none text-sm" />
+                class="form-input text-sm" />
             </div>
             <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1">Sleep Quality</label>
+              <label class="form-label">Sleep Quality</label>
               <select formControlName="sleep_quality"
-                class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none bg-white text-sm">
+                class="form-select text-sm">
                 <option [ngValue]="null">Select</option>
                 <option [ngValue]="1">1 - Very Poor</option>
                 <option [ngValue]="2">2 - Poor</option>
@@ -148,9 +148,9 @@ import { EXERCISE_TYPES } from '../../../core/constants/conditions';
               </select>
             </div>
             <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1">Stress Level</label>
+              <label class="form-label">Stress Level</label>
               <select formControlName="stress_level"
-                class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none bg-white text-sm">
+                class="form-select text-sm">
                 <option [ngValue]="null">Select</option>
                 <option [ngValue]="1">1 - Very Low</option>
                 <option [ngValue]="2">2 - Low</option>
@@ -162,16 +162,16 @@ import { EXERCISE_TYPES } from '../../../core/constants/conditions';
           </div>
         </div>
 
-        <hr class="border-gray-100" />
+        <hr class="border-[var(--hg-border-light)]" />
 
         <!-- Occupation & Screen Time -->
         <div class="space-y-4">
-          <h3 class="text-sm font-semibold text-gray-800 uppercase tracking-wide">Work</h3>
+          <h3 class="text-sm font-semibold uppercase tracking-wide" style="color: var(--hg-text-primary);">Work</h3>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1">Occupation Type</label>
+              <label class="form-label">Occupation Type</label>
               <select formControlName="occupation_type"
-                class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none bg-white text-sm">
+                class="form-select text-sm">
                 <option value="">Select</option>
                 <option value="sedentary">Sedentary / Desk / Office</option>
                 <option value="moderate">Moderate Activity</option>
@@ -179,9 +179,9 @@ import { EXERCISE_TYPES } from '../../../core/constants/conditions';
               </select>
             </div>
             <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1">Screen Time (hours/day)</label>
+              <label class="form-label">Screen Time (hours/day)</label>
               <input formControlName="screen_time_hours" type="number" step="0.5" placeholder="e.g. 8"
-                class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none text-sm" />
+                class="form-input text-sm" />
             </div>
           </div>
         </div>

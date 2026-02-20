@@ -20,8 +20,8 @@ interface ConditionEntry {
   imports: [FormsModule],
   template: `
     <div>
-      <h2 class="text-lg font-semibold text-gray-900 mb-1">Medical History</h2>
-      <p class="text-sm text-gray-500 mb-6">Select any conditions you have been diagnosed with</p>
+      <h2 class="text-lg font-semibold font-display mb-1" style="color: var(--hg-text-primary);">Medical History</h2>
+      <p class="text-sm mb-6" style="color: var(--hg-text-secondary);">Select any conditions you have been diagnosed with</p>
 
       <!-- Search -->
       <div class="mb-4">
@@ -30,7 +30,7 @@ interface ConditionEntry {
           (ngModelChange)="updateFiltered()"
           type="text"
           placeholder="Search conditions..."
-          class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none transition-colors"
+          class="form-input"
         />
       </div>
 
@@ -38,14 +38,14 @@ interface ConditionEntry {
       <div class="space-y-2 max-h-[400px] overflow-y-auto pr-1">
         @for (entry of filteredConditions(); track entry.condition_name) {
           <div class="border rounded-lg transition-colors"
-            [class]="entry.selected ? 'border-primary-300 bg-primary-50/50' : 'border-gray-200 hover:border-gray-300'">
+            [class]="entry.selected ? 'border-primary-300 bg-primary-50/50' : 'border-[var(--hg-border-light)] hover:border-[var(--hg-border-light)]'">
             <!-- Checkbox row -->
             <label class="flex items-center gap-3 px-4 py-3 cursor-pointer">
               <input type="checkbox" [(ngModel)]="entry.selected" (ngModelChange)="onToggle(entry)"
                 class="w-4 h-4 text-primary-600 rounded border-gray-300 focus:ring-primary-500" />
-              <span class="text-sm font-medium text-gray-800">{{ entry.condition_name }}</span>
+              <span class="text-sm font-medium" style="color: var(--hg-text-primary);">{{ entry.condition_name }}</span>
               @if (entry.isCustom) {
-                <span class="text-xs bg-gray-100 text-gray-500 px-2 py-0.5 rounded-full">Custom</span>
+                <span class="text-xs bg-[var(--hg-bg-tertiary)] px-2 py-0.5 rounded-full" style="color: var(--hg-text-secondary);">Custom</span>
               }
             </label>
 
@@ -53,23 +53,23 @@ interface ConditionEntry {
             @if (entry.selected) {
               <div class="px-4 pb-3 pt-0 grid grid-cols-1 md:grid-cols-3 gap-3">
                 <div>
-                  <label class="block text-xs font-medium text-gray-500 mb-1">Year Diagnosed</label>
+                  <label class="form-label text-xs">Year Diagnosed</label>
                   <input type="number" [(ngModel)]="entry.year_diagnosed" placeholder="e.g. 2020" (ngModelChange)="onDetailChange()"
-                    class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none" />
+                    class="form-input text-sm" />
                 </div>
                 <div>
-                  <label class="block text-xs font-medium text-gray-500 mb-1">Status</label>
+                  <label class="form-label text-xs">Status</label>
                   <select [(ngModel)]="entry.status" (ngModelChange)="onDetailChange()"
-                    class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none bg-white">
+                    class="form-select text-sm">
                     <option value="active">Active</option>
                     <option value="managed">Managed</option>
                     <option value="resolved">Resolved</option>
                   </select>
                 </div>
                 <div>
-                  <label class="block text-xs font-medium text-gray-500 mb-1">Notes</label>
+                  <label class="form-label text-xs">Notes</label>
                   <input type="text" [(ngModel)]="entry.notes" placeholder="Any details..." (ngModelChange)="onDetailChange()"
-                    class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none" />
+                    class="form-input text-sm" />
                 </div>
               </div>
             }
@@ -83,18 +83,18 @@ interface ConditionEntry {
           [(ngModel)]="customCondition"
           type="text"
           placeholder="Add other condition..."
-          class="flex-1 px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 outline-none text-sm"
+          class="form-input flex-1 text-sm"
           (keyup.enter)="addCustomCondition()"
         />
         <button (click)="addCustomCondition()"
           [disabled]="!customCondition.trim()"
-          class="px-4 py-2.5 bg-primary-700 text-white text-sm font-medium rounded-lg hover:bg-primary-800 disabled:opacity-40 transition-colors">
+          class="btn-primary btn-md disabled:opacity-40">
           + Add
         </button>
       </div>
 
       <!-- Selected count -->
-      <div class="mt-4 text-sm text-gray-500">
+      <div class="mt-4 text-sm" style="color: var(--hg-text-secondary);">
         {{ selectedCount() }} condition{{ selectedCount() !== 1 ? 's' : '' }} selected
       </div>
     </div>
