@@ -10,13 +10,13 @@ import { MiniChartComponent } from '../../shared/components/mini-chart/mini-char
   standalone: true,
   imports: [DecimalPipe, MiniChartComponent],
   template: `
-    <div class="max-w-3xl mx-auto space-y-4 animate-fade-in pb-20">
+    <div class="space-y-4 animate-fade-in pb-20">
 
       <!-- Header -->
       <div class="flex items-center justify-between">
         <div>
-          <h1 class="text-xl font-bold text-gray-900">Samsung Health</h1>
-          <p class="text-[11px] text-gray-400 mt-0.5">
+          <h1 class="font-display text-2xl font-bold text-gray-900">Samsung Health</h1>
+          <p class="text-sm text-gray-500 mt-1">
             @if (dataService.dailyActivity().length > 0) {
               {{ dataService.dailyActivity().length }} days of data
             } @else {
@@ -41,13 +41,13 @@ import { MiniChartComponent } from '../../shared/components/mini-chart/mini-char
 
       <!-- Loading -->
       @if (dataService.loading()) {
-        <div class="card p-10 text-center">
+        <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-10 text-center">
           <div class="text-3xl mb-2 animate-pulse">&#x23F3;</div>
           <p class="text-sm text-gray-400">Loading health data...</p>
         </div>
       } @else if (hasNoData()) {
         <!-- Empty State -->
-        <div class="card p-8 text-center space-y-3">
+        <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-8 text-center space-y-3">
           <div class="text-4xl">&#x1F4F1;</div>
           <p class="text-sm font-semibold text-gray-700">No Samsung Health Data Found</p>
           <p class="text-xs text-gray-400">Import your Samsung Health data to see your health dashboard with charts and trends.</p>
@@ -63,15 +63,15 @@ import { MiniChartComponent } from '../../shared/components/mini-chart/mini-char
 
           <!-- Steps Card -->
           @if (stepsData().length > 0) {
-            <div class="health-card">
-              <div class="card-header-row">
-                <span class="card-emoji">&#x1F3C3;</span>
-                <span class="card-label">STEPS</span>
-                <span class="avg-badge">avg</span>
+            <div class="bg-white rounded-xl p-3 border border-gray-100 overflow-hidden transition-all active:scale-[0.98] active:border-gray-200">
+              <div class="flex items-center gap-1 mb-0.5">
+                <span class="text-[13px]">&#x1F3C3;</span>
+                <span class="text-[10px] text-gray-400 font-semibold tracking-wide">STEPS</span>
+                <span class="text-[9px] text-gray-400 bg-gray-100 px-1 py-px rounded-[3px] ml-0.5 font-medium">avg</span>
               </div>
-              <div class="card-value">{{ formatNumber(stepsHeadline()) }}</div>
+              <div class="text-[22px] font-bold text-gray-800 leading-tight mb-1.5">{{ formatNumber(stepsHeadline()) }}</div>
               <app-mini-chart [data]="stepsData()" [height]="56" color="#3b82f6" chartType="bar"/>
-              <div class="card-sub">
+              <div class="text-[10px] text-gray-400 mt-1">
                 latest: {{ formatNumber(latestStepsValue()) }}
                 @if (stepsTrend() !== 0) {
                   <span [class.text-green-600]="stepsTrend() >= 0" [class.text-red-500]="stepsTrend() < 0">
@@ -84,15 +84,15 @@ import { MiniChartComponent } from '../../shared/components/mini-chart/mini-char
 
           <!-- Sleep Card -->
           @if (sleepData().length > 0) {
-            <div class="health-card">
-              <div class="card-header-row">
-                <span class="card-emoji">&#x1F634;</span>
-                <span class="card-label">SLEEP</span>
-                <span class="avg-badge">avg</span>
+            <div class="bg-white rounded-xl p-3 border border-gray-100 overflow-hidden transition-all active:scale-[0.98] active:border-gray-200">
+              <div class="flex items-center gap-1 mb-0.5">
+                <span class="text-[13px]">&#x1F634;</span>
+                <span class="text-[10px] text-gray-400 font-semibold tracking-wide">SLEEP</span>
+                <span class="text-[9px] text-gray-400 bg-gray-100 px-1 py-px rounded-[3px] ml-0.5 font-medium">avg</span>
               </div>
-              <div class="card-value">{{ formatDuration(sleepHeadline()) }}</div>
+              <div class="text-[22px] font-bold text-gray-800 leading-tight mb-1.5">{{ formatDuration(sleepHeadline()) }}</div>
               <app-mini-chart [data]="sleepData()" [height]="56" color="#8b5cf6"/>
-              <div class="card-sub">
+              <div class="text-[10px] text-gray-400 mt-1">
                 Avg score: {{ avgSleepScore() ?? '&#x2014;' }}
               </div>
             </div>
@@ -100,56 +100,56 @@ import { MiniChartComponent } from '../../shared/components/mini-chart/mini-char
 
           <!-- Stress Card -->
           @if (stressData().length > 0) {
-            <div class="health-card">
-              <div class="card-header-row">
-                <span class="card-emoji">&#x1F630;</span>
-                <span class="card-label">STRESS</span>
-                <span class="avg-badge">avg</span>
+            <div class="bg-white rounded-xl p-3 border border-gray-100 overflow-hidden transition-all active:scale-[0.98] active:border-gray-200">
+              <div class="flex items-center gap-1 mb-0.5">
+                <span class="text-[13px]">&#x1F630;</span>
+                <span class="text-[10px] text-gray-400 font-semibold tracking-wide">STRESS</span>
+                <span class="text-[9px] text-gray-400 bg-gray-100 px-1 py-px rounded-[3px] ml-0.5 font-medium">avg</span>
               </div>
-              <div class="card-value">{{ stressHeadline() }}</div>
+              <div class="text-[22px] font-bold text-gray-800 leading-tight mb-1.5">{{ stressHeadline() }}</div>
               <app-mini-chart [data]="stressData()" [height]="56" color="#f59e0b"/>
-              <div class="card-sub">{{ stressLevel(stressHeadline()) }}</div>
+              <div class="text-[10px] text-gray-400 mt-1">{{ stressLevel(stressHeadline()) }}</div>
             </div>
           }
 
           <!-- HRV Card -->
           @if (hrvData().length > 0) {
-            <div class="health-card">
-              <div class="card-header-row">
-                <span class="card-emoji">&#x1F493;</span>
-                <span class="card-label">HRV</span>
-                <span class="avg-badge">avg</span>
+            <div class="bg-white rounded-xl p-3 border border-gray-100 overflow-hidden transition-all active:scale-[0.98] active:border-gray-200">
+              <div class="flex items-center gap-1 mb-0.5">
+                <span class="text-[13px]">&#x1F493;</span>
+                <span class="text-[10px] text-gray-400 font-semibold tracking-wide">HRV</span>
+                <span class="text-[9px] text-gray-400 bg-gray-100 px-1 py-px rounded-[3px] ml-0.5 font-medium">avg</span>
               </div>
-              <div class="card-value">{{ hrvHeadline() ?? '&#x2014;' }}<span class="card-unit">ms</span></div>
+              <div class="text-[22px] font-bold text-gray-800 leading-tight mb-1.5">{{ hrvHeadline() ?? '&#x2014;' }}<span class="text-xs font-normal text-gray-400 ml-0.5">ms</span></div>
               <app-mini-chart [data]="hrvData()" [height]="56" color="#ec4899"/>
-              <div class="card-sub">Avg over {{ hrvCount() }} readings</div>
+              <div class="text-[10px] text-gray-400 mt-1">Avg over {{ hrvCount() }} readings</div>
             </div>
           }
 
           <!-- SpO2 Card -->
           @if (spo2Data().length > 0) {
-            <div class="health-card">
-              <div class="card-header-row">
-                <span class="card-emoji">&#x1FAC1;</span>
-                <span class="card-label">SPO2</span>
-                <span class="avg-badge">avg</span>
+            <div class="bg-white rounded-xl p-3 border border-gray-100 overflow-hidden transition-all active:scale-[0.98] active:border-gray-200">
+              <div class="flex items-center gap-1 mb-0.5">
+                <span class="text-[13px]">&#x1FAC1;</span>
+                <span class="text-[10px] text-gray-400 font-semibold tracking-wide">SPO2</span>
+                <span class="text-[9px] text-gray-400 bg-gray-100 px-1 py-px rounded-[3px] ml-0.5 font-medium">avg</span>
               </div>
-              <div class="card-value">{{ spo2Headline() }}<span class="card-unit">%</span></div>
+              <div class="text-[22px] font-bold text-gray-800 leading-tight mb-1.5">{{ spo2Headline() }}<span class="text-xs font-normal text-gray-400 ml-0.5">%</span></div>
               <app-mini-chart [data]="spo2Data()" [height]="56" color="#06b6d4"/>
-              <div class="card-sub">{{ spo2Count() }} readings</div>
+              <div class="text-[10px] text-gray-400 mt-1">{{ spo2Count() }} readings</div>
             </div>
           }
 
           <!-- Weight Card (latest, not average) -->
           @if (weightData().length > 0) {
-            <div class="health-card">
-              <div class="card-header-row">
-                <span class="card-emoji">&#x2696;&#xFE0F;</span>
-                <span class="card-label">WEIGHT</span>
+            <div class="bg-white rounded-xl p-3 border border-gray-100 overflow-hidden transition-all active:scale-[0.98] active:border-gray-200">
+              <div class="flex items-center gap-1 mb-0.5">
+                <span class="text-[13px]">&#x2696;&#xFE0F;</span>
+                <span class="text-[10px] text-gray-400 font-semibold tracking-wide">WEIGHT</span>
               </div>
-              <div class="card-value">{{ weightHeadline()?.toFixed(1) || '&#x2014;' }}<span class="card-unit">kg</span></div>
+              <div class="text-[22px] font-bold text-gray-800 leading-tight mb-1.5">{{ weightHeadline()?.toFixed(1) || '&#x2014;' }}<span class="text-xs font-normal text-gray-400 ml-0.5">kg</span></div>
               <app-mini-chart [data]="weightData()" [height]="56" color="#10b981"/>
-              <div class="card-sub">
+              <div class="text-[10px] text-gray-400 mt-1">
                 BMI: {{ latestBmi() ?? '&#x2014;' }}
                 @if (weightChange() !== null) {
                   <span [style.color]="weightChange()! > 0 ? '#dc2626' : '#16a34a'">
@@ -162,84 +162,84 @@ import { MiniChartComponent } from '../../shared/components/mini-chart/mini-char
 
           <!-- Blood Pressure Card -->
           @if (bpSystolicData().length > 0) {
-            <div class="health-card">
-              <div class="card-header-row">
-                <span class="card-emoji">&#x1FA78;</span>
-                <span class="card-label">BLOOD PRESSURE</span>
-                <span class="avg-badge">avg</span>
+            <div class="bg-white rounded-xl p-3 border border-gray-100 overflow-hidden transition-all active:scale-[0.98] active:border-gray-200">
+              <div class="flex items-center gap-1 mb-0.5">
+                <span class="text-[13px]">&#x1FA78;</span>
+                <span class="text-[10px] text-gray-400 font-semibold tracking-wide">BLOOD PRESSURE</span>
+                <span class="text-[9px] text-gray-400 bg-gray-100 px-1 py-px rounded-[3px] ml-0.5 font-medium">avg</span>
               </div>
-              <div class="card-value">{{ bpHeadline().sys }}/{{ bpHeadline().dia }}</div>
+              <div class="text-[22px] font-bold text-gray-800 leading-tight mb-1.5">{{ bpHeadline().sys }}/{{ bpHeadline().dia }}</div>
               <app-mini-chart [data]="bpSystolicData()" [height]="56" color="#ef4444"/>
-              <div class="card-sub">{{ bpCategory(bpHeadline().sys, bpHeadline().dia) }}</div>
+              <div class="text-[10px] text-gray-400 mt-1">{{ bpCategory(bpHeadline().sys, bpHeadline().dia) }}</div>
             </div>
           }
 
           <!-- Exercise Card -->
           @if (exerciseCalData().length > 0) {
-            <div class="health-card">
-              <div class="card-header-row">
-                <span class="card-emoji">&#x1F3CB;&#xFE0F;</span>
-                <span class="card-label">EXERCISE</span>
+            <div class="bg-white rounded-xl p-3 border border-gray-100 overflow-hidden transition-all active:scale-[0.98] active:border-gray-200">
+              <div class="flex items-center gap-1 mb-0.5">
+                <span class="text-[13px]">&#x1F3CB;&#xFE0F;</span>
+                <span class="text-[10px] text-gray-400 font-semibold tracking-wide">EXERCISE</span>
               </div>
-              <div class="card-value">{{ dataService.exercises().length }}</div>
+              <div class="text-[22px] font-bold text-gray-800 leading-tight mb-1.5">{{ dataService.exercises().length }}</div>
               <app-mini-chart [data]="exerciseCalData()" [height]="56" color="#f97316" chartType="bar"/>
-              <div class="card-sub">sessions in period</div>
+              <div class="text-[10px] text-gray-400 mt-1">sessions in period</div>
             </div>
           }
 
           <!-- Skin Temperature Card -->
           @if (skinTempData().length > 0) {
-            <div class="health-card">
-              <div class="card-header-row">
-                <span class="card-emoji">&#x1F321;&#xFE0F;</span>
-                <span class="card-label">SKIN TEMP</span>
-                <span class="avg-badge">avg</span>
+            <div class="bg-white rounded-xl p-3 border border-gray-100 overflow-hidden transition-all active:scale-[0.98] active:border-gray-200">
+              <div class="flex items-center gap-1 mb-0.5">
+                <span class="text-[13px]">&#x1F321;&#xFE0F;</span>
+                <span class="text-[10px] text-gray-400 font-semibold tracking-wide">SKIN TEMP</span>
+                <span class="text-[9px] text-gray-400 bg-gray-100 px-1 py-px rounded-[3px] ml-0.5 font-medium">avg</span>
               </div>
-              <div class="card-value">{{ skinTempHeadline() ?? '&#x2014;' }}<span class="card-unit">&#xB0;C</span></div>
+              <div class="text-[22px] font-bold text-gray-800 leading-tight mb-1.5">{{ skinTempHeadline() ?? '&#x2014;' }}<span class="text-xs font-normal text-gray-400 ml-0.5">&#xB0;C</span></div>
               <app-mini-chart [data]="skinTempData()" [height]="56" color="#f43f5e"/>
-              <div class="card-sub">Avg wrist temperature</div>
+              <div class="text-[10px] text-gray-400 mt-1">Avg wrist temperature</div>
             </div>
           }
 
           <!-- Respiratory Rate Card -->
           @if (respRateData().length > 0) {
-            <div class="health-card">
-              <div class="card-header-row">
-                <span class="card-emoji">&#x1FAC0;</span>
-                <span class="card-label">RESP RATE</span>
-                <span class="avg-badge">avg</span>
+            <div class="bg-white rounded-xl p-3 border border-gray-100 overflow-hidden transition-all active:scale-[0.98] active:border-gray-200">
+              <div class="flex items-center gap-1 mb-0.5">
+                <span class="text-[13px]">&#x1FAC0;</span>
+                <span class="text-[10px] text-gray-400 font-semibold tracking-wide">RESP RATE</span>
+                <span class="text-[9px] text-gray-400 bg-gray-100 px-1 py-px rounded-[3px] ml-0.5 font-medium">avg</span>
               </div>
-              <div class="card-value">{{ respRateHeadline() ?? '&#x2014;' }}<span class="card-unit">bpm</span></div>
+              <div class="text-[22px] font-bold text-gray-800 leading-tight mb-1.5">{{ respRateHeadline() ?? '&#x2014;' }}<span class="text-xs font-normal text-gray-400 ml-0.5">bpm</span></div>
               <app-mini-chart [data]="respRateData()" [height]="56" color="#14b8a6"/>
-              <div class="card-sub">Avg breaths/min</div>
+              <div class="text-[10px] text-gray-400 mt-1">Avg breaths/min</div>
             </div>
           }
 
           <!-- Vitality Score Card -->
           @if (vitalityData().length > 0) {
-            <div class="health-card">
-              <div class="card-header-row">
-                <span class="card-emoji">&#x26A1;</span>
-                <span class="card-label">VITALITY</span>
-                <span class="avg-badge">avg</span>
+            <div class="bg-white rounded-xl p-3 border border-gray-100 overflow-hidden transition-all active:scale-[0.98] active:border-gray-200">
+              <div class="flex items-center gap-1 mb-0.5">
+                <span class="text-[13px]">&#x26A1;</span>
+                <span class="text-[10px] text-gray-400 font-semibold tracking-wide">VITALITY</span>
+                <span class="text-[9px] text-gray-400 bg-gray-100 px-1 py-px rounded-[3px] ml-0.5 font-medium">avg</span>
               </div>
-              <div class="card-value">{{ vitalityHeadline() ?? '&#x2014;' }}</div>
+              <div class="text-[22px] font-bold text-gray-800 leading-tight mb-1.5">{{ vitalityHeadline() ?? '&#x2014;' }}</div>
               <app-mini-chart [data]="vitalityData()" [height]="56" color="#a855f7"/>
-              <div class="card-sub">Avg energy score</div>
+              <div class="text-[10px] text-gray-400 mt-1">Avg energy score</div>
             </div>
           }
 
           <!-- AGE Index Card -->
           @if (ageData().length > 0) {
-            <div class="health-card">
-              <div class="card-header-row">
-                <span class="card-emoji">&#x1F9EC;</span>
-                <span class="card-label">AGE INDEX</span>
-                <span class="avg-badge">avg</span>
+            <div class="bg-white rounded-xl p-3 border border-gray-100 overflow-hidden transition-all active:scale-[0.98] active:border-gray-200">
+              <div class="flex items-center gap-1 mb-0.5">
+                <span class="text-[13px]">&#x1F9EC;</span>
+                <span class="text-[10px] text-gray-400 font-semibold tracking-wide">AGE INDEX</span>
+                <span class="text-[9px] text-gray-400 bg-gray-100 px-1 py-px rounded-[3px] ml-0.5 font-medium">avg</span>
               </div>
-              <div class="card-value">{{ ageHeadline() ?? '&#x2014;' }}</div>
+              <div class="text-[22px] font-bold text-gray-800 leading-tight mb-1.5">{{ ageHeadline() ?? '&#x2014;' }}</div>
               <app-mini-chart [data]="ageData()" [height]="56" color="#6366f1"/>
-              <div class="card-sub">Avg over {{ ageCount() }} readings</div>
+              <div class="text-[10px] text-gray-400 mt-1">Avg over {{ ageCount() }} readings</div>
             </div>
           }
 
@@ -250,7 +250,7 @@ import { MiniChartComponent } from '../../shared/components/mini-chart/mini-char
           <div>
             <h3 class="text-sm font-bold text-gray-800 mb-2">&#x1F3CB;&#xFE0F; Recent Exercises</h3>
             @for (ex of recentExercises(); track ex.id) {
-              <div class="card mb-1.5 p-3 flex items-center gap-3">
+              <div class="bg-white rounded-2xl border border-gray-100 shadow-sm mb-1.5 p-3 flex items-center gap-3">
                 <span class="text-lg">{{ getExerciseIcon(ex.exercise_type_name) }}</span>
                 <div class="flex-1 min-w-0">
                   <p class="text-xs font-semibold text-gray-800 truncate">{{ ex.exercise_type_name || 'Exercise' }}</p>
@@ -270,7 +270,7 @@ import { MiniChartComponent } from '../../shared/components/mini-chart/mini-char
         }
 
         <!-- ===== DATA SUMMARY FOOTER ===== -->
-        <div class="card p-3 bg-gray-50/60 text-center space-y-1">
+        <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-3 bg-gray-50/60 text-center space-y-1">
           <p class="text-[10px] text-gray-400">
             {{ getTotalRecords() | number }} health records &#x2022;
             {{ getEarliestDate() }} to {{ getLatestDate() }}
@@ -284,60 +284,7 @@ import { MiniChartComponent } from '../../shared/components/mini-chart/mini-char
       }
     </div>
   `,
-  styles: [`
-    .health-card {
-      background: white;
-      border-radius: 12px;
-      padding: 12px;
-      border: 1px solid #f1f5f9;
-      overflow: hidden;
-      transition: all 0.15s;
-    }
-    .health-card:active {
-      transform: scale(0.98);
-      border-color: #e2e8f0;
-    }
-    .card-header-row {
-      display: flex;
-      align-items: center;
-      gap: 4px;
-      margin-bottom: 2px;
-    }
-    .card-emoji { font-size: 13px; }
-    .card-label {
-      font-size: 10px;
-      color: #94a3b8;
-      font-weight: 600;
-      letter-spacing: 0.4px;
-    }
-    .avg-badge {
-      font-size: 9px;
-      color: #94a3b8;
-      background: #f1f5f9;
-      padding: 1px 4px;
-      border-radius: 3px;
-      margin-left: 2px;
-      font-weight: 500;
-    }
-    .card-value {
-      font-size: 22px;
-      font-weight: 700;
-      color: #1e293b;
-      line-height: 1.1;
-      margin-bottom: 6px;
-    }
-    .card-unit {
-      font-size: 12px;
-      font-weight: 400;
-      color: #94a3b8;
-      margin-left: 2px;
-    }
-    .card-sub {
-      font-size: 10px;
-      color: #94a3b8;
-      margin-top: 4px;
-    }
-  `],
+  styles: [],
 })
 export class SamsungDashboardComponent implements OnInit {
   dataService = inject(SamsungHealthDataService);

@@ -29,7 +29,7 @@ type ViewState = 'dashboard' | 'form';
     <!-- Page Header -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
       <div>
-        <h1 class="text-2xl font-bold text-gray-900">Wearable & Daily Health Data</h1>
+        <h1 class="font-display text-2xl font-bold text-gray-900">Wearable & Daily Health Data</h1>
         <p class="text-xs sm:text-sm text-gray-500 mt-1">Track sleep, heart, activity, stress from your smartwatch or manually</p>
       </div>
       @if (viewState() === 'dashboard') {
@@ -76,7 +76,7 @@ type ViewState = 'dashboard' | 'form';
 
       <!-- Empty State -->
       @if (entries().length === 0) {
-        <div class="card p-12 text-center">
+        <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-12 text-center">
           <div class="text-5xl mb-4">⌚</div>
           <h3 class="text-lg font-semibold text-gray-800 mb-2">No Wearable Data Yet</h3>
           <p class="text-sm text-gray-500 mb-6 max-w-md mx-auto">
@@ -98,7 +98,7 @@ type ViewState = 'dashboard' | 'form';
             <h2 class="text-sm font-semibold text-gray-800 mb-3">Today's Snapshot</h2>
             <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
               @for (metric of snapshotCards(); track metric.key) {
-                <div class="card p-3.5 border" [class]="getStatusBorder(metric.status)">
+                <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-3.5" [class]="getStatusBorder(metric.status)">
                   <div class="flex items-center justify-between mb-1.5">
                     <span class="text-lg">{{ metric.icon }}</span>
                     <span class="w-2 h-2 rounded-full" [class]="getStatusDot(metric.status)"></span>
@@ -113,7 +113,7 @@ type ViewState = 'dashboard' | 'form';
             </div>
           </div>
         } @else {
-          <div class="card p-4 mb-6 flex items-center justify-between bg-primary-50 border-primary-100">
+          <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 mb-6 flex items-center justify-between bg-primary-50 border-primary-100">
             <div class="flex items-center gap-3">
               <span class="text-2xl">⌚</span>
               <div>
@@ -131,7 +131,7 @@ type ViewState = 'dashboard' | 'form';
         <!-- SLEEP DETAIL PANEL       -->
         <!-- ======================== -->
         @if (latestSleepEntry(); as sleep) {
-          <div class="card p-5 mb-6">
+          <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 mb-6">
             <div class="flex items-center justify-between mb-3">
               <h2 class="text-sm font-semibold text-gray-800 flex items-center gap-2">
                 🌙 Last Night's Sleep
@@ -241,7 +241,7 @@ type ViewState = 'dashboard' | 'form';
               <option value="energy_level">Energy Level</option>
             </select>
           </div>
-          <div class="card p-4">
+          <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
             <canvas #trendCanvas height="200"></canvas>
           </div>
         </div>
@@ -252,7 +252,7 @@ type ViewState = 'dashboard' | 'form';
         @if (weeklyAverages().length > 0) {
           <div class="mb-6">
             <h2 class="text-sm font-semibold text-gray-800 mb-3">Weekly Averages</h2>
-            <div class="card overflow-x-auto">
+            <div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-x-auto">
               <table class="w-full text-xs">
                 <thead>
                   <tr class="border-b border-gray-100">
@@ -290,7 +290,7 @@ type ViewState = 'dashboard' | 'form';
           <div class="flex items-center justify-between mb-3">
             <h2 class="text-sm font-semibold text-gray-800">History</h2>
           </div>
-          <div class="card overflow-x-auto">
+          <div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-x-auto">
             <table class="w-full text-xs">
               <thead>
                 <tr class="border-b border-gray-100">
@@ -351,7 +351,7 @@ type ViewState = 'dashboard' | 'form';
         </div>
 
         <!-- Date & Source -->
-        <div class="card p-5 mb-4">
+        <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 mb-4">
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label class="block text-xs font-medium text-gray-600 mb-1.5">Date</label>
@@ -398,7 +398,7 @@ type ViewState = 'dashboard' | 'form';
         <!-- Category Fields -->
         @for (cat of categories; track cat.key) {
           @if (activeCategory === cat.key) {
-            <div class="card p-5 mb-4 animate-fade-in">
+            <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 mb-4 animate-fade-in">
               <h3 class="text-sm font-semibold text-gray-800 mb-4 flex items-center gap-2">
                 {{ cat.icon }} {{ cat.label }}
               </h3>
@@ -454,7 +454,7 @@ type ViewState = 'dashboard' | 'form';
         }
 
         <!-- Notes -->
-        <div class="card p-5 mb-4">
+        <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 mb-4">
           <label class="block text-xs font-medium text-gray-600 mb-1.5">Notes</label>
           <textarea [(ngModel)]="formNotes" rows="2" placeholder="Any additional notes..." class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-primary-100 focus:border-primary-400 resize-none"></textarea>
         </div>

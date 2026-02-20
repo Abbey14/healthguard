@@ -10,19 +10,19 @@ import { HealthProfileService } from '../../core/services/health-profile.service
   standalone: true,
   imports: [DecimalPipe],
   template: `
-    <div class="max-w-3xl mx-auto space-y-5 animate-fade-in pb-20">
+    <div class="space-y-5 animate-fade-in pb-20">
 
       <!-- Header -->
       <div>
-        <h1 class="text-xl font-bold text-gray-900">\uD83D\uDCF1 Import Samsung Health Data</h1>
-        <p class="text-xs text-gray-500 mt-0.5">
+        <h1 class="font-display text-2xl font-bold text-gray-900">\uD83D\uDCF1 Import Samsung Health Data</h1>
+        <p class="text-sm text-gray-500 mt-1">
           Upload your Samsung Health export ZIP file. Data is processed entirely in your browser \u2014 nothing is uploaded to the cloud.
         </p>
       </div>
 
       <!-- Instructions (before file is loaded) -->
       @if (importService.discoveredFiles().length === 0 && !importService.loading()) {
-        <div class="card p-4 bg-blue-50/60 border-blue-200">
+        <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 bg-blue-50/60 border-blue-200">
           <h3 class="text-xs font-bold text-blue-800 mb-2">How to export from Samsung Health:</h3>
           <ol class="text-xs text-blue-700 space-y-1 list-decimal list-inside">
             <li>Open <strong>Samsung Health</strong> app on your phone</li>
@@ -34,7 +34,7 @@ import { HealthProfileService } from '../../core/services/health-profile.service
           </ol>
         </div>
 
-        <div class="card p-3 bg-gray-50">
+        <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-3 bg-gray-50">
           <p class="text-[11px] text-gray-500">
             \uD83D\uDCA1 <strong>Tip:</strong> The ZIP file may be large (100MB+) but we only read the small summary files inside it. Processing happens in your browser \u2014 no data is sent to any server until you choose to import.
           </p>
@@ -42,7 +42,7 @@ import { HealthProfileService } from '../../core/services/health-profile.service
       }
 
       <!-- File Upload Zone -->
-      <div class="card border-2 border-dashed p-8 text-center cursor-pointer transition-all hover:border-primary-300 hover:bg-primary-50/20"
+      <div class="bg-white rounded-2xl border-2 border-dashed border-gray-200 p-8 text-center cursor-pointer transition-all hover:border-primary-300 hover:bg-primary-50/20"
         [class.border-primary-400]="isDragOver"
         [class.bg-primary-50]="isDragOver"
         [class.border-gray-200]="!isDragOver"
@@ -84,7 +84,7 @@ import { HealthProfileService } from '../../core/services/health-profile.service
 
       <!-- Errors -->
       @if (importService.errors().length > 0) {
-        <div class="card p-3 bg-red-50 border-red-200">
+        <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-3 bg-red-50 border-red-200">
           <p class="text-xs font-bold text-red-700 mb-1">\u274C Errors</p>
           @for (err of importService.errors(); track $index) {
             <p class="text-[11px] text-red-600">{{ err }}</p>
@@ -94,7 +94,7 @@ import { HealthProfileService } from '../../core/services/health-profile.service
 
       <!-- Warnings -->
       @if (importService.warnings().length > 0) {
-        <div class="card p-3 bg-amber-50 border-amber-200">
+        <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-3 bg-amber-50 border-amber-200">
           <p class="text-xs font-bold text-amber-700 mb-1">\u26A0\uFE0F Warnings</p>
           @for (warn of importService.warnings().slice(0, 5); track $index) {
             <p class="text-[11px] text-amber-700">{{ warn }}</p>
@@ -110,22 +110,22 @@ import { HealthProfileService } from '../../core/services/health-profile.service
 
         <!-- Summary Cards -->
         <div class="grid gap-2" [class]="screen.isMobile() ? 'grid-cols-2' : 'grid-cols-4'">
-          <div class="card p-3 text-center bg-green-50/60">
+          <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-3 text-center bg-green-50/60">
             <p class="text-[10px] text-green-600 font-medium">Total Files</p>
             <p class="text-xl font-bold text-gray-900">{{ importService.discoveredFiles().length }}</p>
           </div>
-          <div class="card p-3 text-center bg-blue-50/60">
+          <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-3 text-center bg-blue-50/60">
             <p class="text-[10px] text-blue-600 font-medium">Useful Files</p>
             <p class="text-xl font-bold text-gray-900">{{ usefulFilesCount() }}</p>
           </div>
-          <div class="card p-3 text-center bg-yellow-50/60">
+          <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-3 text-center bg-yellow-50/60">
             <p class="text-[10px] text-yellow-600 font-medium">Date Range</p>
             <p class="text-xs font-semibold text-gray-800 mt-0.5">
               {{ getDateStr(importService.dateRange()?.earliest) }}
               <br>to {{ getDateStr(importService.dateRange()?.latest) }}
             </p>
           </div>
-          <div class="card p-3 text-center bg-purple-50/60" [class.col-span-2]="screen.isMobile()">
+          <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-3 text-center bg-purple-50/60" [class.col-span-2]="screen.isMobile()">
             <p class="text-[10px] text-purple-600 font-medium">Total Data Points</p>
             <p class="text-xl font-bold text-gray-900">{{ totalDataPoints() | number }}</p>
           </div>
@@ -133,7 +133,7 @@ import { HealthProfileService } from '../../core/services/health-profile.service
 
         <!-- ===== IMPORT CONTROLS ===== -->
         @if (!importing() && !importResult()) {
-          <div class="card p-4 space-y-4">
+          <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 space-y-4">
             <h2 class="text-sm font-bold text-gray-800">\u2699\uFE0F Import Settings</h2>
 
             <!-- Date Range Filter -->
@@ -230,7 +230,7 @@ import { HealthProfileService } from '../../core/services/health-profile.service
 
         <!-- ===== IMPORT PROGRESS ===== -->
         @if (importing()) {
-          <div class="card p-5 text-center space-y-3">
+          <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 text-center space-y-3">
             <div class="text-3xl">\u23F3</div>
             <p class="text-sm font-bold text-gray-800">Importing Data to Database...</p>
             <p class="text-xs text-primary-600">{{ importService.importMessage() }}</p>
@@ -244,8 +244,8 @@ import { HealthProfileService } from '../../core/services/health-profile.service
 
         <!-- ===== IMPORT RESULTS ===== -->
         @if (importResult()) {
-          <div class="card p-4 space-y-4"
-            [class]="importResult()!.errors.length === 0 ? 'card p-4 space-y-4 bg-green-50 border-green-200' : 'card p-4 space-y-4 bg-amber-50 border-amber-200'">
+          <div
+            [class]="importResult()!.errors.length === 0 ? 'bg-white rounded-2xl border border-gray-100 shadow-sm p-4 space-y-4 bg-green-50 border-green-200' : 'bg-white rounded-2xl border border-gray-100 shadow-sm p-4 space-y-4 bg-amber-50 border-amber-200'">
             <div class="text-center">
               <div class="text-3xl mb-1">{{ importResult()!.errors.length === 0 ? '\u2705' : '\u26A0\uFE0F' }}</div>
               <p class="text-sm font-bold text-gray-800">
@@ -255,15 +255,15 @@ import { HealthProfileService } from '../../core/services/health-profile.service
 
             <!-- Result Stats -->
             <div class="grid grid-cols-3 gap-2">
-              <div class="card p-2 text-center bg-white">
+              <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-2 text-center">
                 <p class="text-[10px] text-green-600 font-medium">Imported</p>
                 <p class="text-lg font-bold text-green-700">{{ importResult()!.totalImported | number }}</p>
               </div>
-              <div class="card p-2 text-center bg-white">
+              <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-2 text-center">
                 <p class="text-[10px] text-gray-500 font-medium">Skipped</p>
                 <p class="text-lg font-bold text-gray-600">{{ importResult()!.totalSkipped | number }}</p>
               </div>
-              <div class="card p-2 text-center bg-white">
+              <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-2 text-center">
                 <p class="text-[10px] text-blue-600 font-medium">Updated</p>
                 <p class="text-lg font-bold text-blue-700">{{ importResult()!.totalUpdated | number }}</p>
               </div>
@@ -289,7 +289,7 @@ import { HealthProfileService } from '../../core/services/health-profile.service
 
             <!-- Import Errors -->
             @if (importResult()!.errors.length > 0) {
-              <div class="card p-2 bg-red-50 border-red-200">
+              <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-2 bg-red-50 border-red-200">
                 <p class="text-[10px] font-bold text-red-700 mb-1">Import Errors:</p>
                 @for (err of importResult()!.errors; track $index) {
                   <p class="text-[10px] text-red-600">{{ err }}</p>
@@ -299,7 +299,7 @@ import { HealthProfileService } from '../../core/services/health-profile.service
 
             <!-- Detailed Upsert Errors (from importErrors signal) -->
             @if (importService.importErrors().length > 0) {
-              <div class="card p-2 bg-orange-50 border-orange-200">
+              <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-2 bg-orange-50 border-orange-200">
                 <p class="text-[10px] font-bold text-orange-700 mb-1">Database Errors ({{ importService.importErrors().length }}):</p>
                 @for (err of importService.importErrors().slice(0, 10); track $index) {
                   <p class="text-[10px] text-orange-600 font-mono break-all">{{ err }}</p>
@@ -342,7 +342,7 @@ import { HealthProfileService } from '../../core/services/health-profile.service
             </div>
 
             @for (file of displayedFiles(); track file.filename) {
-              <div class="card mb-2 overflow-hidden transition-opacity"
+              <div class="bg-white rounded-2xl border border-gray-100 shadow-sm mb-2 overflow-hidden transition-opacity"
                 [class.opacity-50]="!file.useful">
 
                 <!-- File header (click to expand) -->
