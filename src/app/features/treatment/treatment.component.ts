@@ -46,8 +46,8 @@ type PageState = 'loading' | 'no_report' | 'generate' | 'generating' | 'complete
       <!-- ============================================ -->
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 class="text-xl font-bold text-gray-900">Treatment Plan</h1>
-          <p class="text-xs sm:text-sm text-gray-500 mt-0.5">
+          <h1 class="text-xl font-bold font-display" style="color: var(--hg-text-primary);">Treatment Plan</h1>
+          <p class="text-xs sm:text-sm mt-0.5" style="color: var(--hg-text-secondary);">
             @if (pageState() === 'completed') {
               AI-powered treatment plan with safety review
             } @else if (pageState() === 'reviewing') {
@@ -77,7 +77,7 @@ type PageState = 'loading' | 'no_report' | 'generate' | 'generating' | 'complete
             }
             <button
               (click)="enterReviewMode()"
-              class="text-xs text-primary-600 hover:text-primary-800 font-medium flex items-center gap-1"
+              class="btn-ghost btn-sm flex items-center gap-1"
             >
               <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
@@ -87,7 +87,7 @@ type PageState = 'loading' | 'no_report' | 'generate' | 'generating' | 'complete
             <button
               (click)="regeneratePlan()"
               [disabled]="isGenerating()"
-              class="text-xs text-primary-600 hover:text-primary-800 font-medium flex items-center gap-1"
+              class="btn-secondary btn-sm flex items-center gap-1"
             >
               <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
@@ -96,7 +96,7 @@ type PageState = 'loading' | 'no_report' | 'generate' | 'generating' | 'complete
             </button>
             <a
               routerLink="/export"
-              class="text-xs text-gray-400 hover:text-primary-600 font-medium flex items-center gap-1 transition-colors"
+              class="btn-ghost btn-sm flex items-center gap-1"
             >
               <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
@@ -113,12 +113,12 @@ type PageState = 'loading' | 'no_report' | 'generate' | 'generating' | 'complete
       @if (pageState() === 'loading') {
         <div class="space-y-4">
           @for (i of [1,2,3]; track i) {
-            <div class="card p-5">
+            <div class="skeleton-card card card-p-md">
               <div class="flex items-start gap-4">
-                <div class="w-10 h-10 bg-gray-100 rounded-lg animate-pulse"></div>
+                <div class="w-10 h-10 bg-[var(--hg-bg-tertiary)] rounded-lg animate-pulse"></div>
                 <div class="flex-1 space-y-2">
-                  <div class="h-4 w-48 bg-gray-100 rounded animate-pulse"></div>
-                  <div class="h-3 w-full bg-gray-50 rounded animate-pulse"></div>
+                  <div class="skeleton-text h-4 w-48 rounded animate-pulse"></div>
+                  <div class="skeleton-text h-3 w-full rounded animate-pulse"></div>
                 </div>
               </div>
             </div>
@@ -130,17 +130,17 @@ type PageState = 'loading' | 'no_report' | 'generate' | 'generating' | 'complete
       <!-- No Report — Go to Diagnosis CTA               -->
       <!-- ============================================ -->
       @else if (pageState() === 'no_report') {
-        <div class="card p-8 text-center">
-          <div class="w-14 h-14 bg-primary-100 rounded-xl flex items-center justify-center mx-auto mb-4">
-            <svg class="w-7 h-7 text-primary-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+        <div class="card card-p-lg empty-state">
+          <div class="empty-state-icon icon-container-lg bg-[var(--hg-brand-bg)] mx-auto mb-4">
+            <svg class="w-7 h-7" style="color: var(--hg-brand);" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
               <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
             </svg>
           </div>
-          <h2 class="text-lg font-bold text-gray-900 mb-2">No Diagnostic Report Found</h2>
-          <p class="text-sm text-gray-500 mb-6 max-w-md mx-auto">
+          <h2 class="empty-state-title font-display" style="color: var(--hg-text-primary);">No Diagnostic Report Found</h2>
+          <p class="empty-state-desc max-w-md mx-auto">
             You need a completed diagnostic analysis before generating a treatment plan. Upload your lab reports and run the diagnostic analysis first.
           </p>
-          <button class="btn-primary" (click)="router.navigate(['/diagnosis'])">
+          <button class="btn-primary btn-md" (click)="router.navigate(['/diagnosis'])">
             Go to Diagnosis
           </button>
         </div>
@@ -150,22 +150,22 @@ type PageState = 'loading' | 'no_report' | 'generate' | 'generating' | 'complete
       <!-- Generate Prompt                               -->
       <!-- ============================================ -->
       @else if (pageState() === 'generate') {
-        <div class="card p-6 bg-gradient-to-br from-primary-50 to-accent-50 border-primary-100">
+        <div class="card card-p-lg bg-[var(--hg-brand-bg)] border-[var(--hg-border-light)]">
           <div class="flex flex-col items-center text-center max-w-lg mx-auto">
-            <div class="w-14 h-14 bg-white rounded-xl shadow-sm flex items-center justify-center mb-4">
+            <div class="icon-container-lg bg-[var(--hg-bg-secondary)] shadow-sm mb-4">
               <span class="text-2xl">🩺</span>
             </div>
-            <h2 class="text-lg font-bold text-gray-900 mb-2">Generate Your Treatment Plan</h2>
-            <p class="text-sm text-gray-600 leading-relaxed mb-6">
+            <h2 class="text-lg font-bold font-display mb-2" style="color: var(--hg-text-primary);">Generate Your Treatment Plan</h2>
+            <p class="text-sm leading-relaxed mb-6" style="color: var(--hg-text-secondary);">
               Our AI treatment board will analyze your diagnostic findings and create a personalized plan with lifestyle changes, supplements, safety reviews, and follow-up schedules.
             </p>
             <div class="grid grid-cols-2 gap-3 w-full mb-6">
               @for (step of pipelineSteps(); track step.key) {
-                <div class="flex items-center gap-2 text-left bg-white/70 rounded-lg p-2.5">
+                <div class="flex items-center gap-2 text-left bg-[var(--hg-bg-secondary)]/70 rounded-lg p-2.5">
                   <span class="text-base">{{ step.icon }}</span>
                   <div>
-                    <div class="text-xs font-semibold text-gray-800">{{ step.label }}</div>
-                    <div class="text-[10px] text-gray-500">{{ step.description }}</div>
+                    <div class="text-xs font-semibold" style="color: var(--hg-text-primary);">{{ step.label }}</div>
+                    <div class="text-[10px]" style="color: var(--hg-text-secondary);">{{ step.description }}</div>
                   </div>
                 </div>
               }
@@ -187,12 +187,12 @@ type PageState = 'loading' | 'no_report' | 'generate' | 'generating' | 'complete
       <!-- Generating — Pipeline Progress                -->
       <!-- ============================================ -->
       @else if (pageState() === 'generating') {
-        <div class="card p-6">
+        <div class="card card-p-lg">
           <div class="flex items-center gap-3 mb-6">
-            <div class="w-8 h-8 border-3 border-primary-500 border-t-transparent rounded-full animate-spin"></div>
+            <div class="w-8 h-8 border-3 border-[var(--hg-brand)] border-t-transparent rounded-full animate-spin"></div>
             <div>
-              <h2 class="text-sm font-bold text-gray-900">Generating Treatment Plan</h2>
-              <p class="text-xs text-gray-500">This may take 2-4 minutes. Please don't close this page.</p>
+              <h2 class="text-sm font-bold" style="color: var(--hg-text-primary);">Generating Treatment Plan</h2>
+              <p class="text-xs" style="color: var(--hg-text-secondary);">This may take 2-4 minutes. Please don't close this page.</p>
             </div>
           </div>
           <div class="space-y-3">
@@ -255,24 +255,24 @@ type PageState = 'loading' | 'no_report' | 'generate' | 'generating' | 'complete
       @else if (pageState() === 'reviewing') {
 
         <!-- Review Header + Progress -->
-        <div class="card p-5">
-          <div class="flex items-center justify-between mb-4">
+        <div class="card card-p-md">
+          <div class="section-header mb-4">
             <div>
-              <h2 class="text-sm font-bold text-gray-900">Review Your Treatment Plan</h2>
-              <p class="text-[10px] text-gray-500 mt-0.5">Accept, question, or decline each recommendation</p>
+              <h2 class="section-header-title" style="color: var(--hg-text-primary);">Review Your Treatment Plan</h2>
+              <p class="text-[10px] mt-0.5" style="color: var(--hg-text-secondary);">Accept, question, or decline each recommendation</p>
             </div>
             <div class="flex items-center gap-2">
               @if (reviewProgress().pending > 0) {
                 <button
                   (click)="acceptAll()"
-                  class="text-[10px] px-3 py-1.5 rounded-lg bg-gray-100 text-gray-600 hover:bg-gray-200 font-medium transition-colors"
+                  class="btn-ghost btn-sm"
                 >
                   Skip — Accept All
                 </button>
               }
               <button
                 (click)="pageState.set('completed')"
-                class="text-[10px] text-gray-400 hover:text-gray-600"
+                class="btn-ghost btn-sm"
               >
                 Back to Plan
               </button>
@@ -280,11 +280,11 @@ type PageState = 'loading' | 'no_report' | 'generate' | 'generating' | 'complete
           </div>
           <!-- Progress Bar -->
           <div class="flex items-center gap-3">
-            <div class="flex-1 h-2 bg-gray-100 rounded-full overflow-hidden">
+            <div class="flex-1 h-2 bg-[var(--hg-bg-tertiary)] rounded-full overflow-hidden">
               <div class="h-full bg-gradient-to-r from-green-400 to-green-500 rounded-full transition-all duration-500"
                 [style.width.%]="reviewProgress().total > 0 ? ((reviewProgress().total - reviewProgress().pending) / reviewProgress().total * 100) : 0"></div>
             </div>
-            <span class="text-[10px] font-medium text-gray-500 shrink-0">
+            <span class="text-[10px] font-medium shrink-0" style="color: var(--hg-text-secondary);">
               {{ reviewProgress().total - reviewProgress().pending }}/{{ reviewProgress().total }} reviewed
             </span>
           </div>
@@ -316,16 +316,16 @@ type PageState = 'loading' | 'no_report' | 'generate' | 'generating' | 'complete
               </div>
               <div class="flex-1 min-w-0">
                 <div class="flex items-center gap-2">
-                  <h4 class="text-sm font-bold text-gray-900">{{ group.finding }}</h4>
+                  <h4 class="text-sm font-bold" style="color: var(--hg-text-primary);">{{ group.finding }}</h4>
                   <span class="text-[10px] px-1.5 py-0.5 rounded-full font-medium border" [class]="getTierBadgeClass(group.tier)">
                     {{ getTierLabel(group.tier) }}
                   </span>
                 </div>
-                <div class="text-[10px] text-gray-400 mt-0.5">
+                <div class="text-[10px] mt-0.5" style="color: var(--hg-text-tertiary);">
                   {{ getGroupReviewedCount(group.items) }}/{{ group.items.length }} items reviewed
                 </div>
               </div>
-              <svg class="w-4 h-4 text-gray-400 shrink-0 transition-transform duration-200"
+              <svg class="w-4 h-4 shrink-0 transition-transform duration-200" style="color: var(--hg-text-tertiary);"
                 [class.rotate-180]="expandedReviewFinding() === group.finding"
                 fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
@@ -334,7 +334,7 @@ type PageState = 'loading' | 'no_report' | 'generate' | 'generating' | 'complete
 
             <!-- Expanded Items -->
             @if (expandedReviewFinding() === group.finding) {
-              <div class="border-t border-gray-100 divide-y divide-gray-50">
+              <div class="border-t border-[var(--hg-border-light)] divide-y divide-[var(--hg-border-subtle)]">
                 @for (item of group.items; track item.item_key) {
                   <div class="p-3 space-y-2">
                     <!-- Item Row -->
@@ -346,20 +346,20 @@ type PageState = 'loading' | 'no_report' | 'generate' | 'generating' | 'complete
                       </span>
                       <!-- Item details -->
                       <div class="flex-1 min-w-0">
-                        <div class="text-xs font-semibold text-gray-800">
+                        <div class="text-xs font-semibold" style="color: var(--hg-text-primary);">
                           {{ item.original_recommendation?.action || item.original_recommendation?.name || 'Recommendation' }}
                         </div>
                         @if (item.item_type === 'lifestyle') {
-                          <div class="text-[10px] text-gray-500 mt-0.5">{{ item.original_recommendation?.why }}</div>
+                          <div class="text-[10px] mt-0.5" style="color: var(--hg-text-secondary);">{{ item.original_recommendation?.why }}</div>
                           @if (item.original_recommendation?.frequency) {
                             <span class="text-[10px] text-green-600">{{ item.original_recommendation.frequency }}</span>
                           }
                         } @else {
-                          <div class="text-[10px] text-gray-500 mt-0.5">
+                          <div class="text-[10px] mt-0.5" style="color: var(--hg-text-secondary);">
                             {{ item.original_recommendation?.dosage }} · {{ item.original_recommendation?.timing }}
                           </div>
                           @if (item.original_recommendation?.approx_monthly_cost || item.original_recommendation?.monthly_cost) {
-                            <span class="text-[10px] text-gray-400">{{ item.original_recommendation.approx_monthly_cost || item.original_recommendation.monthly_cost }}</span>
+                            <span class="text-[10px]" style="color: var(--hg-text-tertiary);">{{ item.original_recommendation.approx_monthly_cost || item.original_recommendation.monthly_cost }}</span>
                           }
                         }
                         <!-- Status badge for already-reviewed items -->
@@ -428,12 +428,12 @@ type PageState = 'loading' | 'no_report' | 'generate' | 'generating' | 'complete
                         @if (item.item_type === 'lifestyle') {
                           <!-- Pre-generated lifestyle alternatives -->
                           @if (getLifestyleAlternatives(item).length > 0) {
-                            <p class="text-[10px] font-semibold text-gray-600">Try one of these instead:</p>
+                            <p class="text-[10px] font-semibold" style="color: var(--hg-text-secondary);">Try one of these instead:</p>
                             @for (alt of getLifestyleAlternatives(item); track alt.action) {
                               <div class="flex items-start gap-2 p-2.5 bg-purple-50 rounded-lg border border-purple-100">
                                 <div class="flex-1 min-w-0">
-                                  <div class="text-xs font-semibold text-gray-800">{{ alt.action }}</div>
-                                  <div class="text-[10px] text-gray-500">{{ alt.why }}</div>
+                                  <div class="text-xs font-semibold" style="color: var(--hg-text-primary);">{{ alt.action }}</div>
+                                  <div class="text-[10px]" style="color: var(--hg-text-secondary);">{{ alt.why }}</div>
                                 </div>
                                 <button (click)="onSelectAlternative(item, alt)"
                                   class="shrink-0 text-[10px] px-2 py-1 rounded-md bg-purple-100 text-purple-700 hover:bg-purple-200 font-medium transition-colors">
@@ -449,10 +449,10 @@ type PageState = 'loading' | 'no_report' | 'generate' | 'generating' | 'complete
                               @if (getEscalationSupplement(item); as escSupp) {
                                 <div class="flex items-start gap-2">
                                   <div class="flex-1 min-w-0">
-                                    <div class="text-xs font-semibold text-gray-800">{{ escSupp.name }}</div>
-                                    <div class="text-[10px] text-gray-500">{{ escSupp.dosage }} · {{ escSupp.timing }}</div>
+                                    <div class="text-xs font-semibold" style="color: var(--hg-text-primary);">{{ escSupp.name }}</div>
+                                    <div class="text-[10px]" style="color: var(--hg-text-secondary);">{{ escSupp.dosage }} · {{ escSupp.timing }}</div>
                                     @if (escSupp.approx_monthly_cost) {
-                                      <span class="text-[10px] text-gray-400">{{ escSupp.approx_monthly_cost }}</span>
+                                      <span class="text-[10px]" style="color: var(--hg-text-tertiary);">{{ escSupp.approx_monthly_cost }}</span>
                                     }
                                   </div>
                                   <div class="flex gap-1 shrink-0">
@@ -461,7 +461,7 @@ type PageState = 'loading' | 'no_report' | 'generate' | 'generating' | 'complete
                                       Accept
                                     </button>
                                     <button (click)="onSkipEscalation(item)"
-                                      class="text-[10px] px-2 py-1 rounded-md bg-gray-100 text-gray-500 hover:bg-gray-200 font-medium transition-colors">
+                                      class="text-[10px] px-2 py-1 rounded-md bg-[var(--hg-bg-tertiary)] hover:opacity-80 font-medium transition-colors" style="color: var(--hg-text-secondary);">
                                       Skip
                                     </button>
                                   </div>
@@ -472,14 +472,14 @@ type PageState = 'loading' | 'no_report' | 'generate' | 'generating' | 'complete
                         } @else {
                           <!-- On-demand supplement/medication alternatives -->
                           @if (alternativesCache().has(item.item_key)) {
-                            <p class="text-[10px] font-semibold text-gray-600">Alternatives:</p>
+                            <p class="text-[10px] font-semibold" style="color: var(--hg-text-secondary);">Alternatives:</p>
                             @for (alt of alternativesCache().get(item.item_key) ?? []; track alt.name) {
                               <div class="flex items-start gap-2 p-2.5 bg-purple-50 rounded-lg border border-purple-100">
                                 <div class="flex-1 min-w-0">
-                                  <div class="text-xs font-semibold text-gray-800">{{ alt.name }}</div>
-                                  <div class="text-[10px] text-gray-500">{{ alt.dosage }} · {{ alt.timing }}</div>
+                                  <div class="text-xs font-semibold" style="color: var(--hg-text-primary);">{{ alt.name }}</div>
+                                  <div class="text-[10px]" style="color: var(--hg-text-secondary);">{{ alt.dosage }} · {{ alt.timing }}</div>
                                   @if (alt.approx_monthly_cost) {
-                                    <span class="text-[10px] text-gray-400">{{ alt.approx_monthly_cost }}</span>
+                                    <span class="text-[10px]" style="color: var(--hg-text-tertiary);">{{ alt.approx_monthly_cost }}</span>
                                   }
                                 </div>
                                 <button (click)="onSelectAlternative(item, alt)"
@@ -489,9 +489,9 @@ type PageState = 'loading' | 'no_report' | 'generate' | 'generating' | 'complete
                               </div>
                             }
                           } @else if (loadingAlternatives() === item.item_key) {
-                            <div class="flex items-center gap-2 p-3 bg-gray-50 rounded-lg">
-                              <div class="w-4 h-4 border-2 border-primary-500 border-t-transparent rounded-full animate-spin"></div>
-                              <span class="text-[10px] text-gray-500">Generating alternatives...</span>
+                            <div class="flex items-center gap-2 p-3 bg-[var(--hg-bg-primary)] rounded-lg">
+                              <div class="w-4 h-4 border-2 border-[var(--hg-brand)] border-t-transparent rounded-full animate-spin"></div>
+                              <span class="text-[10px]" style="color: var(--hg-text-secondary);">Generating alternatives...</span>
                             </div>
                           }
                         }
@@ -514,11 +514,11 @@ type PageState = 'loading' | 'no_report' | 'generate' | 'generating' | 'complete
                               class="text-[10px] px-2 py-0.5 bg-white text-blue-700 border border-blue-200 rounded font-medium hover:bg-blue-50 transition-colors disabled:opacity-40">
                               📊 Research
                             </button>
-                            <button (click)="closeQA()" class="text-gray-400 hover:text-gray-600 text-sm leading-none">&times;</button>
+                            <button (click)="closeQA()" class="text-sm leading-none" style="color: var(--hg-text-tertiary);">&times;</button>
                           </div>
                         </div>
                         <!-- Messages -->
-                        <div class="p-3 max-h-[250px] overflow-y-auto space-y-2 bg-gray-50" [attr.data-qa-key]="item.item_key">
+                        <div class="p-3 max-h-[250px] overflow-y-auto space-y-2 bg-[var(--hg-bg-primary)]" [attr.data-qa-key]="item.item_key">
                           @for (msg of qaMessages().get(item.item_key) ?? []; track $index) {
                             <div class="flex" [class.justify-end]="msg.role === 'user'">
                               <div class="max-w-[85%] px-3 py-2 rounded-xl text-xs leading-relaxed whitespace-pre-line"
@@ -529,7 +529,7 @@ type PageState = 'loading' | 'no_report' | 'generate' | 'generating' | 'complete
                           }
                           @if (qaLoading().has(item.item_key)) {
                             <div class="flex">
-                              <div class="bg-white border border-gray-100 rounded-xl rounded-bl-sm px-3 py-2 shadow-sm">
+                              <div class="bg-[var(--hg-bg-secondary)] border border-[var(--hg-border-light)] rounded-xl rounded-bl-sm px-3 py-2 shadow-sm">
                                 <div class="flex items-center gap-1.5">
                                   <div class="w-1.5 h-1.5 bg-blue-400 rounded-full animate-bounce"></div>
                                   <div class="w-1.5 h-1.5 bg-blue-400 rounded-full animate-bounce" style="animation-delay:0.15s"></div>
@@ -540,17 +540,17 @@ type PageState = 'loading' | 'no_report' | 'generate' | 'generating' | 'complete
                           }
                         </div>
                         <!-- Input -->
-                        <div class="px-3 py-2 border-t border-gray-100 bg-white flex gap-2">
+                        <div class="px-3 py-2 border-t border-[var(--hg-border-light)] bg-[var(--hg-bg-secondary)] flex gap-2">
                           <input type="text"
                             [value]="getQAInput(item.item_key)"
                             (input)="setQAInput(item.item_key, $any($event.target).value)"
                             (keydown.enter)="sendQAMessage(item.item_key)"
                             placeholder="Ask about this recommendation..."
-                            class="flex-1 text-xs px-3 py-1.5 border border-gray-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-300"
+                            class="form-input flex-1 text-xs"
                             [disabled]="qaLoading().has(item.item_key)">
                           <button (click)="sendQAMessage(item.item_key)"
                             [disabled]="qaLoading().has(item.item_key) || !getQAInput(item.item_key)?.trim()"
-                            class="text-[10px] px-3 py-1.5 rounded-lg bg-blue-500 text-white hover:bg-blue-600 disabled:opacity-40 font-medium transition-colors">
+                            class="btn-primary btn-sm disabled:opacity-40">
                             Send
                           </button>
                         </div>
@@ -565,10 +565,10 @@ type PageState = 'loading' | 'no_report' | 'generate' | 'generating' | 'complete
 
         <!-- Finalize Section -->
         @if (reviewProgress().pending === 0 && reviewProgress().total > 0) {
-          <div class="card p-5 bg-gradient-to-r from-green-50 to-emerald-50 border-green-200">
+          <div class="card card-p-md bg-gradient-to-r from-green-50 to-emerald-50 border-green-200">
             <div class="flex items-center justify-between">
               <div>
-                <h3 class="text-sm font-bold text-green-800">All Items Reviewed!</h3>
+                <h3 class="text-sm font-bold font-display text-green-800">All Items Reviewed!</h3>
                 <p class="text-[10px] text-green-600 mt-0.5">
                   {{ reviewProgress().accepted }} accepted · {{ reviewProgress().alternativeSelected }} alternatives · {{ reviewProgress().declined }} declined
                   @if (reviewProgress().escalated > 0) { · {{ reviewProgress().escalated }} escalated }
@@ -577,7 +577,7 @@ type PageState = 'loading' | 'no_report' | 'generate' | 'generating' | 'complete
               <button
                 (click)="finalize()"
                 [disabled]="isFinalizing()"
-                class="btn-primary text-xs px-4 py-2 flex items-center gap-2"
+                class="btn-primary btn-md flex items-center gap-2"
               >
                 @if (isFinalizing()) {
                   <div class="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
@@ -595,9 +595,9 @@ type PageState = 'loading' | 'no_report' | 'generate' | 'generating' | 'complete
       <!-- Failed State                                  -->
       <!-- ============================================ -->
       @else if (pageState() === 'failed') {
-        <div class="card p-6 border-red-200 bg-red-50">
+        <div class="card card-p-lg border-red-200 bg-red-50">
           <div class="flex items-start gap-3">
-            <div class="w-10 h-10 bg-red-100 rounded-lg flex items-center justify-center shrink-0">
+            <div class="icon-container bg-red-100 shrink-0">
               <svg class="w-5 h-5 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z"/>
               </svg>
@@ -605,7 +605,7 @@ type PageState = 'loading' | 'no_report' | 'generate' | 'generating' | 'complete
             <div class="flex-1">
               <h3 class="text-sm font-bold text-red-800">Treatment Plan Generation Failed</h3>
               <p class="text-xs text-red-600 mt-1">{{ errorMessage() }}</p>
-              <button class="btn-primary text-xs mt-3" (click)="startGeneration()">
+              <button class="btn-primary btn-sm mt-3" (click)="startGeneration()">
                 Try Again
               </button>
             </div>
@@ -619,38 +619,38 @@ type PageState = 'loading' | 'no_report' | 'generate' | 'generating' | 'complete
       @else if (pageState() === 'completed' && finalPlan()) {
 
         <!-- ========== Section 1: Header Stats ========== -->
-        <div class="card p-5">
+        <div class="card card-p-md">
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
             <!-- Health Score Current -->
             <div class="text-center">
-              <div class="text-2xl font-bold text-primary-600">{{ finalPlan()!.health_score_projection.current }}</div>
-              <div class="text-[10px] text-gray-500 mt-0.5">Current Score</div>
+              <div class="text-2xl font-bold font-display" style="color: var(--hg-brand);">{{ finalPlan()!.health_score_projection.current }}</div>
+              <div class="text-[10px] mt-0.5" style="color: var(--hg-text-secondary);">Current Score</div>
             </div>
             <!-- Health Score 3m -->
             <div class="text-center">
-              <div class="text-2xl font-bold text-green-600">{{ finalPlan()!.health_score_projection.projected_3_months }}</div>
-              <div class="text-[10px] text-gray-500 mt-0.5">3-Month Target</div>
+              <div class="text-2xl font-bold font-display text-green-600">{{ finalPlan()!.health_score_projection.projected_3_months }}</div>
+              <div class="text-[10px] mt-0.5" style="color: var(--hg-text-secondary);">3-Month Target</div>
             </div>
             <!-- Health Score 6m -->
             <div class="text-center">
-              <div class="text-2xl font-bold text-green-700">{{ finalPlan()!.health_score_projection.projected_6_months }}</div>
-              <div class="text-[10px] text-gray-500 mt-0.5">6-Month Target</div>
+              <div class="text-2xl font-bold font-display text-green-700">{{ finalPlan()!.health_score_projection.projected_6_months }}</div>
+              <div class="text-[10px] mt-0.5" style="color: var(--hg-text-secondary);">6-Month Target</div>
             </div>
             <!-- Monthly Cost -->
             <div class="text-center">
-              <div class="text-2xl font-bold text-amber-600">{{ finalPlan()!.total_monthly_supplement_cost }}</div>
-              <div class="text-[10px] text-gray-500 mt-0.5">Monthly Cost</div>
+              <div class="text-2xl font-bold font-display text-amber-600">{{ finalPlan()!.total_monthly_supplement_cost }}</div>
+              <div class="text-[10px] mt-0.5" style="color: var(--hg-text-secondary);">Monthly Cost</div>
             </div>
           </div>
           <!-- Progress Bar -->
           <div class="mt-4 relative">
-            <div class="h-2 bg-gray-100 rounded-full overflow-hidden">
-              <div class="h-full bg-gradient-to-r from-primary-500 to-green-500 rounded-full transition-all duration-1000"
+            <div class="progress-bar h-2 bg-[var(--hg-bg-tertiary)] rounded-full overflow-hidden">
+              <div class="h-full bg-gradient-to-r from-[var(--hg-brand)] to-green-500 rounded-full transition-all duration-1000"
                 [style.width.%]="finalPlan()!.health_score_projection.current"></div>
             </div>
             <div class="flex justify-between mt-1">
-              <span class="text-[10px] text-gray-400">0</span>
-              <span class="text-[10px] text-gray-400">100</span>
+              <span class="text-[10px]" style="color: var(--hg-text-tertiary);">0</span>
+              <span class="text-[10px]" style="color: var(--hg-text-tertiary);">100</span>
             </div>
           </div>
         </div>
@@ -676,29 +676,29 @@ type PageState = 'loading' | 'no_report' | 'generate' | 'generating' | 'complete
 
         <!-- ========== Currently Taking (Part B) ========== -->
         @if (currentMedications().length > 0) {
-          <div class="bg-sky-50 border border-sky-200 rounded-xl p-4">
-            <div class="flex justify-between items-center cursor-pointer" (click)="toggleCurrentMeds()">
+          <div class="card card-p-md bg-sky-50 border border-sky-200">
+            <div class="section-header cursor-pointer" (click)="toggleCurrentMeds()">
               <span class="font-semibold text-sm text-sky-800">
                 💊 Currently Taking ({{ currentMedications().length }} items)
               </span>
-              <span class="text-gray-400 text-xs">{{ showCurrentMeds() ? '▲' : '▼' }}</span>
+              <span class="text-xs" style="color: var(--hg-text-tertiary);">{{ showCurrentMeds() ? '▲' : '▼' }}</span>
             </div>
             @if (showCurrentMeds()) {
               <div class="mt-3 flex flex-col gap-1.5">
                 @for (med of currentMedications(); track med.id) {
                   <div class="flex items-center gap-2 text-xs">
                     <span>{{ med.medicines?.medication_type === 'supplement' ? '💚' : '💊' }}</span>
-                    <span class="font-medium text-gray-800">{{ med.medicines?.brand_name || med.medication_name }}</span>
+                    <span class="font-medium" style="color: var(--hg-text-primary);">{{ med.medicines?.brand_name || med.medication_name }}</span>
                     @if (med.dosage) {
-                      <span class="text-gray-500">— {{ med.dosage }}</span>
+                      <span style="color: var(--hg-text-secondary);">— {{ med.dosage }}</span>
                     }
                     @if (med.frequency) {
-                      <span class="text-gray-400">({{ med.frequency }})</span>
+                      <span style="color: var(--hg-text-tertiary);">({{ med.frequency }})</span>
                     }
                   </div>
                 }
               </div>
-              <div class="mt-2 text-[11px] text-gray-400">
+              <div class="mt-2 text-[11px]" style="color: var(--hg-text-tertiary);">
                 ℹ️ The AI treatment engine accounts for these when making new recommendations.
               </div>
             }
@@ -706,11 +706,11 @@ type PageState = 'loading' | 'no_report' | 'generate' | 'generating' | 'complete
         }
 
         <!-- ========== Evidence Validation ========== -->
-        <div class="card p-4">
+        <div class="card card-p-md">
           @if (planValidation()) {
-            <div class="flex justify-between items-center mb-3">
-              <span class="text-xs font-bold text-gray-700">🔬 Evidence Validation</span>
-              <span class="text-[10px] text-gray-400">{{ planValidation()!.total_items }} items checked</span>
+            <div class="section-header mb-3">
+              <span class="section-header-title">🔬 Evidence Validation</span>
+              <span class="text-[10px]" style="color: var(--hg-text-tertiary);">{{ planValidation()!.total_items }} items checked</span>
             </div>
             <!-- Evidence bar -->
             <div class="flex gap-0.5 mb-3 h-1.5 rounded-full overflow-hidden">
@@ -731,10 +731,10 @@ type PageState = 'loading' | 'no_report' | 'generate' | 'generating' | 'complete
             </div>
             <!-- Per-item evidence badges -->
             @for (item of planValidation()!.items; track item.name + item.finding) {
-              <div class="flex justify-between items-center py-1.5 border-b border-gray-50 last:border-b-0">
+              <div class="flex justify-between items-center py-1.5 border-b border-[var(--hg-border-subtle)] last:border-b-0">
                 <div>
-                  <span class="text-xs text-gray-800">{{ item.name }}</span>
-                  <span class="text-[10px] text-gray-400 ml-1.5">for {{ item.finding }}</span>
+                  <span class="text-xs" style="color: var(--hg-text-primary);">{{ item.name }}</span>
+                  <span class="text-[10px] ml-1.5" style="color: var(--hg-text-tertiary);">for {{ item.finding }}</span>
                 </div>
                 <span class="text-[9px] px-1.5 py-0.5 rounded-full font-semibold"
                   [style.background]="getEvidenceBadgeColor(item.evidence?.evidence_strength) + '20'"
@@ -760,13 +760,13 @@ type PageState = 'loading' | 'no_report' | 'generate' | 'generating' | 'complete
               </div>
             }
           } @else {
-            <div class="flex justify-between items-center">
+            <div class="section-header">
               <div>
-                <span class="text-xs font-bold text-gray-700">🔬 Evidence Validation</span>
-                <p class="text-[10px] text-gray-400 mt-0.5">Check if each recommendation is backed by current research</p>
+                <span class="section-header-title">🔬 Evidence Validation</span>
+                <p class="text-[10px] mt-0.5" style="color: var(--hg-text-tertiary);">Check if each recommendation is backed by current research</p>
               </div>
               <button (click)="validatePlan()" [disabled]="validatingPlan()"
-                class="text-xs px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium disabled:opacity-50">
+                class="btn-primary btn-sm disabled:opacity-50">
                 @if (validatingPlan()) {
                   <span class="inline-flex items-center gap-1.5">
                     <span class="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin inline-block"></span>
@@ -781,14 +781,14 @@ type PageState = 'loading' | 'no_report' | 'generate' | 'generating' | 'complete
         </div>
 
         <!-- ========== Overall Summary ========== -->
-        <div class="card p-5">
-          <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">Summary</h3>
-          <p class="text-sm text-gray-700 leading-relaxed whitespace-pre-line">{{ finalPlan()!.overall_summary }}</p>
+        <div class="card card-p-md">
+          <h3 class="section-header-title text-xs uppercase tracking-wider mb-3">Summary</h3>
+          <p class="text-sm leading-relaxed whitespace-pre-line" style="color: var(--hg-text-primary);">{{ finalPlan()!.overall_summary }}</p>
         </div>
 
         <!-- ========== Section 2: Finding Cards ========== -->
         <div>
-          <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-3 px-1">
+          <h3 class="section-header-title text-xs uppercase tracking-wider mb-3 px-1">
             Findings & Treatment ({{ finalPlan()!.findings_treated.length }})
           </h3>
           <div class="space-y-4">
@@ -802,13 +802,13 @@ type PageState = 'loading' | 'no_report' | 'generate' | 'generating' | 'complete
                   </div>
                   <div class="flex-1 min-w-0">
                     <div class="flex items-center gap-2 flex-wrap">
-                      <h4 class="text-sm font-bold text-gray-900">{{ finding.finding }}</h4>
+                      <h4 class="text-sm font-bold" style="color: var(--hg-text-primary);">{{ finding.finding }}</h4>
                       <span class="text-[10px] px-1.5 py-0.5 rounded-full font-medium border"
                         [class]="getTierBadgeClass(finding.tier)">
                         {{ getTierLabel(finding.tier) }}
                       </span>
                     </div>
-                    <div class="flex items-center gap-3 mt-1 text-[10px] text-gray-500 flex-wrap">
+                    <div class="flex items-center gap-3 mt-1 text-[10px] flex-wrap" style="color: var(--hg-text-secondary);">
                       <span>{{ finding.current_value }} → {{ finding.target_value }}</span>
                       <span>·</span>
                       <span>{{ finding.expected_timeline }}</span>
@@ -831,7 +831,7 @@ type PageState = 'loading' | 'no_report' | 'generate' | 'generating' | 'complete
                       }
                     </div>
                   </div>
-                  <svg class="w-4 h-4 text-gray-400 shrink-0 transition-transform duration-200"
+                  <svg class="w-4 h-4 shrink-0 transition-transform duration-200" style="color: var(--hg-text-tertiary);"
                     [class.rotate-180]="expandedFinding() === finding.finding"
                     fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
@@ -840,22 +840,22 @@ type PageState = 'loading' | 'no_report' | 'generate' | 'generating' | 'complete
 
                 <!-- Expanded Detail -->
                 @if (expandedFinding() === finding.finding) {
-                  <div class="border-t border-gray-100 p-4 space-y-4 animate-fade-in">
+                  <div class="border-t border-[var(--hg-border-light)] p-4 space-y-4 animate-fade-in">
 
                     <!-- Lifestyle Changes -->
                     @if (finding.lifestyle.length > 0) {
                       <div>
-                        <h5 class="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-2">🏃 Lifestyle Changes</h5>
+                        <h5 class="section-header-title text-[10px] uppercase tracking-wider mb-2">🏃 Lifestyle Changes</h5>
                         <div class="space-y-2">
                           @for (action of finding.lifestyle; track action.action) {
-                            <div class="flex items-start gap-2 p-2.5 bg-green-50 rounded-lg">
+                            <div class="list-item flex items-start gap-2 p-2.5 bg-green-50 rounded-lg">
                               <span class="text-xs font-bold shrink-0 mt-0.5"
                                 [class]="getImpactColor(action.impact)">
                                 {{ action.impact === 'high' ? '▲' : action.impact === 'medium' ? '►' : '▼' }}
                               </span>
                               <div class="flex-1 min-w-0">
-                                <div class="text-xs font-semibold text-gray-800">{{ action.action }}</div>
-                                <div class="text-[10px] text-gray-500 mt-0.5">{{ action.why }}</div>
+                                <div class="text-xs font-semibold" style="color: var(--hg-text-primary);">{{ action.action }}</div>
+                                <div class="text-[10px] mt-0.5" style="color: var(--hg-text-secondary);">{{ action.why }}</div>
                                 @if (action.frequency) {
                                   <span class="text-[10px] text-green-600 font-medium">{{ action.frequency }}</span>
                                 }
@@ -869,22 +869,22 @@ type PageState = 'loading' | 'no_report' | 'generate' | 'generating' | 'complete
                     <!-- Supplements -->
                     @if (finding.supplements.length > 0) {
                       <div>
-                        <h5 class="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-2">💊 Supplements</h5>
+                        <h5 class="section-header-title text-[10px] uppercase tracking-wider mb-2">💊 Supplements</h5>
                         <div class="space-y-2">
                           @for (supp of finding.supplements; track supp.name) {
-                            <div class="p-2.5 bg-blue-50 rounded-lg">
+                            <div class="list-item p-2.5 bg-[var(--hg-brand-bg)] rounded-lg">
                               <div class="flex items-start gap-2">
                                 <div class="flex-1 min-w-0">
                                   <div class="flex items-center gap-2 flex-wrap">
-                                    <span class="text-xs font-semibold text-gray-800">{{ supp.name }}</span>
+                                    <span class="text-xs font-semibold" style="color: var(--hg-text-primary);">{{ supp.name }}</span>
                                     @if (supp.generic && supp.generic !== supp.name) {
-                                      <span class="text-[10px] text-gray-400">({{ supp.generic }})</span>
+                                      <span class="text-[10px]" style="color: var(--hg-text-tertiary);">({{ supp.generic }})</span>
                                     }
                                   </div>
-                                  <div class="text-[10px] text-gray-600 mt-0.5">
+                                  <div class="text-[10px] mt-0.5" style="color: var(--hg-text-secondary);">
                                     {{ supp.dosage }} · {{ supp.timing }}
                                   </div>
-                                  <div class="flex items-center gap-3 mt-1 text-[10px] text-gray-400">
+                                  <div class="flex items-center gap-3 mt-1 text-[10px]" style="color: var(--hg-text-tertiary);">
                                     @if (supp.duration) {
                                       <span>⏱ {{ supp.duration }}</span>
                                     }
@@ -910,7 +910,7 @@ type PageState = 'loading' | 'no_report' | 'generate' | 'generating' | 'complete
                                     }
                                   </button>
                                   <button
-                                    class="text-[10px] px-2 py-1 rounded-md bg-gray-100 text-blue-700 hover:bg-blue-100 transition-colors font-medium disabled:opacity-50"
+                                    class="text-[10px] px-2 py-1 rounded-md bg-[var(--hg-bg-tertiary)] hover:opacity-80 transition-colors font-medium disabled:opacity-50" style="color: var(--hg-brand);"
                                     [disabled]="researchingItem() === (supp.name + '-' + finding.finding)"
                                     (click)="researchTreatmentItem(supp, finding); $event.stopPropagation()">
                                     @if (researchingItem() === (supp.name + '-' + finding.finding)) {
@@ -923,9 +923,9 @@ type PageState = 'loading' | 'no_report' | 'generate' | 'generating' | 'complete
                               </div>
                               <!-- Inline evidence card -->
                               @if (itemResearchResults().has(supp.name + '-' + finding.finding)) {
-                                <div class="mt-2 p-2.5 bg-white rounded-md border border-blue-100" (click)="$event.stopPropagation()">
+                                <div class="mt-2 p-2.5 bg-[var(--hg-bg-secondary)] rounded-md border border-[var(--hg-border-light)]" (click)="$event.stopPropagation()">
                                   <div class="flex items-center gap-2 mb-1.5">
-                                    <span class="text-[10px] font-bold text-gray-600">📊 Evidence</span>
+                                    <span class="text-[10px] font-bold" style="color: var(--hg-text-secondary);">📊 Evidence</span>
                                     <span class="text-[9px] px-1.5 py-0.5 rounded-full font-semibold"
                                       [style.background]="getEvidenceBadgeColor(itemResearchResults().get(supp.name + '-' + finding.finding)!.evidence_strength) + '20'"
                                       [style.color]="getEvidenceBadgeColor(itemResearchResults().get(supp.name + '-' + finding.finding)!.evidence_strength)">
@@ -933,7 +933,7 @@ type PageState = 'loading' | 'no_report' | 'generate' | 'generating' | 'complete
                                       ({{ itemResearchResults().get(supp.name + '-' + finding.finding)!.evidence_score }}/10)
                                     </span>
                                   </div>
-                                  <p class="text-[10px] text-gray-700 leading-relaxed mb-1.5">
+                                  <p class="text-[10px] leading-relaxed mb-1.5" style="color: var(--hg-text-primary);">
                                     {{ itemResearchResults().get(supp.name + '-' + finding.finding)!.summary }}
                                   </p>
                                   @if (itemResearchResults().get(supp.name + '-' + finding.finding)!.personalized_interpretation) {
@@ -942,14 +942,14 @@ type PageState = 'loading' | 'no_report' | 'generate' | 'generating' | 'complete
                                     </p>
                                   }
                                   @if (itemResearchResults().get(supp.name + '-' + finding.finding)!.dosage_insights?.length) {
-                                    <p class="text-[10px] text-gray-500 mb-1">
+                                    <p class="text-[10px] mb-1" style="color: var(--hg-text-secondary);">
                                       💊 {{ itemResearchResults().get(supp.name + '-' + finding.finding)!.dosage_insights[0].dosage_range }}
                                       ({{ itemResearchResults().get(supp.name + '-' + finding.finding)!.dosage_insights[0].optimal_form }})
                                     </p>
                                   }
                                   <a [routerLink]="['/research']"
                                     [queryParams]="{ q: supp.name + ' ' + finding.finding }"
-                                    class="text-[10px] text-blue-500 hover:text-blue-700 font-medium no-underline">
+                                    class="section-header-action text-[10px] font-medium no-underline">
                                     Full research →
                                   </a>
                                 </div>
@@ -963,7 +963,7 @@ type PageState = 'loading' | 'no_report' | 'generate' | 'generating' | 'complete
                     <!-- Medications (Tier 3+) -->
                     @if (finding.medications && finding.medications.length > 0) {
                       <div>
-                        <h5 class="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-2">🏥 Medications</h5>
+                        <h5 class="section-header-title text-[10px] uppercase tracking-wider mb-2">🏥 Medications</h5>
                         <div class="p-3 bg-orange-50 rounded-lg border border-orange-200">
                           <div class="flex items-center gap-1.5 text-[10px] text-orange-700 font-semibold mb-2">
                             <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -972,7 +972,7 @@ type PageState = 'loading' | 'no_report' | 'generate' | 'generating' | 'complete
                             Discuss with your doctor before starting
                           </div>
                           @for (med of finding.medications; track med.name) {
-                            <div class="text-xs text-gray-800">
+                            <div class="text-xs" style="color: var(--hg-text-primary);">
                               <span class="font-semibold">{{ med.name }}</span>
                               @if (med.generic) { ({{ med.generic }}) }
                               — {{ med.dosage }}, {{ med.timing }}
@@ -996,7 +996,7 @@ type PageState = 'loading' | 'no_report' | 'generate' | 'generating' | 'complete
 
                     <!-- Retest -->
                     @if (finding.retest) {
-                      <div class="flex items-center gap-2 text-[10px] text-gray-500">
+                      <div class="flex items-center gap-2 text-[10px]" style="color: var(--hg-text-secondary);">
                         <span>🔄</span>
                         <span>Retest {{ finding.retest.tests.join(', ') }} after {{ finding.retest.after_months }} months</span>
                       </div>
@@ -1011,25 +1011,25 @@ type PageState = 'loading' | 'no_report' | 'generate' | 'generating' | 'complete
 
         <!-- ========== Section 3: Daily Schedule ========== -->
         @if (finalPlan()!.unified_daily_schedule) {
-          <div class="card p-5">
-            <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-4">⏰ Daily Supplement Schedule</h3>
+          <div class="card card-p-md">
+            <h3 class="section-header-title text-xs uppercase tracking-wider mb-4">⏰ Daily Supplement Schedule</h3>
             <div class="space-y-3">
               @for (slot of getScheduleSlots(); track slot.key) {
                 @if (slot.items.length > 0) {
-                  <div class="p-3 rounded-lg border border-gray-100 bg-gray-50">
+                  <div class="p-3 rounded-lg border border-[var(--hg-border-light)] bg-[var(--hg-bg-primary)]">
                     <div class="flex items-center gap-2 mb-2">
                       <span class="text-xs">{{ slot.icon }}</span>
-                      <span class="text-[10px] font-bold text-gray-700 uppercase">{{ slot.label }}</span>
-                      <span class="text-[10px] text-gray-400 ml-auto">{{ slot.time }}</span>
+                      <span class="text-[10px] font-bold uppercase" style="color: var(--hg-text-primary);">{{ slot.label }}</span>
+                      <span class="text-[10px] ml-auto" style="color: var(--hg-text-tertiary);">{{ slot.time }}</span>
                     </div>
                     <div class="space-y-1.5">
                       @for (item of slot.items; track item.name) {
                         <div class="flex items-center gap-2 text-xs">
-                          <span class="w-1.5 h-1.5 rounded-full bg-primary-400 shrink-0"></span>
-                          <span class="font-medium text-gray-800">{{ item.name }}</span>
-                          <span class="text-gray-400">{{ item.dosage }}</span>
+                          <span class="w-1.5 h-1.5 rounded-full bg-[var(--hg-brand)] shrink-0"></span>
+                          <span class="font-medium" style="color: var(--hg-text-primary);">{{ item.name }}</span>
+                          <span style="color: var(--hg-text-tertiary);">{{ item.dosage }}</span>
                           @if (item.note) {
-                            <span class="text-[10px] text-gray-400 ml-auto hidden sm:inline">{{ item.note }}</span>
+                            <span class="text-[10px] ml-auto hidden sm:inline" style="color: var(--hg-text-tertiary);">{{ item.note }}</span>
                           }
                         </div>
                       }
@@ -1043,19 +1043,19 @@ type PageState = 'loading' | 'no_report' | 'generate' | 'generating' | 'complete
 
         <!-- ========== Section 4: Retest Timeline ========== -->
         @if (finalPlan()!.retest_schedule && finalPlan()!.retest_schedule.length > 0) {
-          <div class="card p-5">
-            <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">🔄 Retest Schedule</h3>
+          <div class="card card-p-md">
+            <h3 class="section-header-title text-xs uppercase tracking-wider mb-3">🔄 Retest Schedule</h3>
             <div class="space-y-2">
               @for (retest of finalPlan()!.retest_schedule; track retest.test) {
-                <div class="flex items-center gap-3 p-2.5 bg-gray-50 rounded-lg">
-                  <div class="w-8 h-8 bg-primary-100 rounded-full flex items-center justify-center shrink-0">
+                <div class="list-item flex items-center gap-3 p-2.5 bg-[var(--hg-bg-primary)] rounded-lg">
+                  <div class="icon-container-sm bg-[var(--hg-brand-bg)] shrink-0">
                     <span class="text-xs">🧪</span>
                   </div>
                   <div class="flex-1 min-w-0">
-                    <div class="text-xs font-semibold text-gray-800">{{ retest.test }}</div>
-                    <div class="text-[10px] text-gray-500">{{ retest.why }}</div>
+                    <div class="text-xs font-semibold" style="color: var(--hg-text-primary);">{{ retest.test }}</div>
+                    <div class="text-[10px]" style="color: var(--hg-text-secondary);">{{ retest.why }}</div>
                   </div>
-                  <span class="text-[10px] font-medium text-primary-600 shrink-0 bg-primary-50 px-2 py-0.5 rounded-full">
+                  <span class="badge badge-info text-[10px] shrink-0">
                     {{ retest.when }}
                   </span>
                 </div>
@@ -1066,30 +1066,30 @@ type PageState = 'loading' | 'no_report' | 'generate' | 'generating' | 'complete
 
         <!-- ========== Section 4B: Treatment Progress ========== -->
         @if (treatmentTargets().length > 0) {
-          <div class="card p-5">
-            <div class="flex items-center justify-between mb-3">
-              <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wider">📊 Treatment Progress</h3>
-              <button (click)="router.navigate(['/longitudinal'])" class="text-[10px] text-primary-600 hover:text-primary-700 font-medium">View Full Trends →</button>
+          <div class="card card-p-md">
+            <div class="section-header mb-3">
+              <h3 class="section-header-title text-xs uppercase tracking-wider">📊 Treatment Progress</h3>
+              <button (click)="router.navigate(['/longitudinal'])" class="section-header-action text-[10px] font-medium">View Full Trends →</button>
             </div>
 
             @if (treatmentProgressLoading()) {
               <div class="flex items-center justify-center py-4">
-                <div class="w-5 h-5 border-2 border-primary-200 border-t-primary-600 rounded-full animate-spin"></div>
+                <div class="w-5 h-5 border-2 border-[var(--hg-brand-bg)] border-t-[var(--hg-brand)] rounded-full animate-spin"></div>
               </div>
             } @else if (showProgressSection()) {
               <!-- Has follow-up data -->
-              <p class="text-[10px] text-gray-400 mb-3">Based on your follow-up reports</p>
+              <p class="text-[10px] mb-3" style="color: var(--hg-text-tertiary);">Based on your follow-up reports</p>
 
               <!-- Overall progress bar -->
               <div class="flex items-center gap-3 mb-4">
-                <span class="text-xs text-gray-600 font-medium">Overall: {{ progressAchievedCount() }} of {{ progressTotalCount() }} targets achieved</span>
-                <div class="flex-1 h-2 bg-gray-100 rounded-full overflow-hidden">
+                <span class="text-xs font-medium" style="color: var(--hg-text-secondary);">Overall: {{ progressAchievedCount() }} of {{ progressTotalCount() }} targets achieved</span>
+                <div class="flex-1 h-2 bg-[var(--hg-bg-tertiary)] rounded-full overflow-hidden">
                   <div class="h-full rounded-full transition-all duration-500"
                     [class]="progressOverallPct() >= 75 ? 'bg-green-500' : progressOverallPct() >= 25 ? 'bg-amber-500' : 'bg-red-400'"
                     [style.width.%]="progressOverallPct()">
                   </div>
                 </div>
-                <span class="text-[10px] text-gray-500 font-medium">{{ progressOverallPct() }}%</span>
+                <span class="text-[10px] font-medium" style="color: var(--hg-text-secondary);">{{ progressOverallPct() }}%</span>
               </div>
 
               <!-- Achieved targets -->
@@ -1125,27 +1125,27 @@ type PageState = 'loading' | 'no_report' | 'generate' | 'generating' | 'complete
                   <p class="text-[10px] font-semibold text-blue-700 mb-1.5">📈 IN PROGRESS</p>
                   <div class="space-y-2">
                     @for (target of groupedTargets().active; track target.id) {
-                      <div class="bg-white border border-gray-200 rounded-lg p-3">
+                      <div class="bg-[var(--hg-bg-secondary)] border border-[var(--hg-border-light)] rounded-lg p-3">
                         <div class="flex items-center justify-between mb-1.5">
-                          <span class="text-xs font-semibold text-gray-800">{{ target.biomarker_name }}</span>
+                          <span class="text-xs font-semibold" style="color: var(--hg-text-primary);">{{ target.biomarker_name }}</span>
                           <span class="text-[10px] font-medium"
                             [class]="(target.progress_pct ?? 0) >= 75 ? 'text-green-600' : (target.progress_pct ?? 0) >= 25 ? 'text-amber-600' : 'text-red-600'">
                             {{ target.progress_pct ?? 0 }}%
                             {{ (target.progress_pct ?? 0) >= 75 ? '⚡ Near!' : '' }}
                           </span>
                         </div>
-                        <div class="text-[10px] text-gray-600">
+                        <div class="text-[10px]" style="color: var(--hg-text-secondary);">
                           {{ target.baseline_value }} → {{ target.latest_value ?? target.baseline_value }} {{ target.baseline_unit ?? '' }}
-                          <span class="text-gray-400 ml-1">Target: {{ target.target_direction === 'lower' ? '<' : '>' }} {{ target.target_value }} {{ target.baseline_unit ?? '' }}</span>
+                          <span class="ml-1" style="color: var(--hg-text-tertiary);">Target: {{ target.target_direction === 'lower' ? '<' : '>' }} {{ target.target_value }} {{ target.baseline_unit ?? '' }}</span>
                         </div>
-                        <div class="h-1.5 bg-gray-100 rounded-full overflow-hidden mt-1.5">
+                        <div class="h-1.5 bg-[var(--hg-bg-tertiary)] rounded-full overflow-hidden mt-1.5">
                           <div class="h-full rounded-full transition-all duration-500"
                             [class]="(target.progress_pct ?? 0) >= 75 ? 'bg-green-500' : (target.progress_pct ?? 0) >= 25 ? 'bg-amber-500' : 'bg-red-400'"
                             [style.width.%]="Math.max(0, Math.min(target.progress_pct ?? 0, 100))">
                           </div>
                         </div>
                         @if (target.target_deadline) {
-                          <p class="text-[9px] text-gray-400 mt-1">Deadline: {{ formatProgressDate(target.target_deadline) }} ({{ getTimeRemaining(target.target_deadline) }})</p>
+                          <p class="text-[9px] mt-1" style="color: var(--hg-text-tertiary);">Deadline: {{ formatProgressDate(target.target_deadline) }} ({{ getTimeRemaining(target.target_deadline) }})</p>
                         }
                       </div>
                     }
@@ -1182,11 +1182,11 @@ type PageState = 'loading' | 'no_report' | 'generate' | 'generating' | 'complete
             } @else {
               <!-- No follow-up data yet -->
               <div class="text-center py-3">
-                <p class="text-xs text-gray-500 mb-2">
+                <p class="text-xs mb-2" style="color: var(--hg-text-secondary);">
                   {{ treatmentTargets().length }} targets set from your treatment plan.
                   Upload a follow-up blood report to track progress against your targets.
                 </p>
-                <button (click)="router.navigate(['/records'])" class="text-xs text-primary-600 hover:text-primary-700 font-medium">Upload Follow-up Report →</button>
+                <button (click)="router.navigate(['/records'])" class="section-header-action text-xs font-medium">Upload Follow-up Report →</button>
               </div>
             }
           </div>
@@ -1194,18 +1194,18 @@ type PageState = 'loading' | 'no_report' | 'generate' | 'generating' | 'complete
 
         <!-- ========== Section 5: Doctor Visits ========== -->
         @if (finalPlan()!.doctor_visits_needed && finalPlan()!.doctor_visits_needed.length > 0) {
-          <div class="card p-5">
-            <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">🏥 Doctor Visits Needed</h3>
+          <div class="card card-p-md">
+            <h3 class="section-header-title text-xs uppercase tracking-wider mb-3">🏥 Doctor Visits Needed</h3>
             <div class="space-y-2">
               @for (visit of finalPlan()!.doctor_visits_needed; track visit.specialist) {
-                <div class="p-3 bg-orange-50 rounded-lg border border-orange-200">
+                <div class="list-item p-3 bg-orange-50 rounded-lg border border-orange-200">
                   <div class="flex items-center justify-between mb-1">
                     <span class="text-xs font-bold text-orange-800">{{ visit.specialist }}</span>
                     <span class="text-[10px] text-orange-600 font-medium">{{ visit.urgency }}</span>
                   </div>
                   <div class="text-[10px] text-orange-700">{{ visit.reason }}</div>
                   @if (visit.what_to_discuss) {
-                    <div class="text-[10px] text-gray-500 mt-1 italic">Discuss: {{ visit.what_to_discuss }}</div>
+                    <div class="text-[10px] mt-1 italic" style="color: var(--hg-text-secondary);">Discuss: {{ visit.what_to_discuss }}</div>
                   }
                 </div>
               }
@@ -1215,9 +1215,9 @@ type PageState = 'loading' | 'no_report' | 'generate' | 'generating' | 'complete
 
         <!-- ========== Section 6: Safety Review ========== -->
         @if (plan()?.pharmacologist_review) {
-          <div class="card p-5">
-            <div class="flex items-center justify-between mb-3">
-              <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wider">🔬 Safety Review</h3>
+          <div class="card card-p-md">
+            <div class="section-header mb-3">
+              <h3 class="section-header-title text-xs uppercase tracking-wider">🔬 Safety Review</h3>
               <span class="text-[10px] px-2 py-0.5 rounded-full font-medium border"
                 [class]="getSafetyBadgeClass(plan()!.pharmacologist_review!.overall_safety)">
                 {{ getSafetyLabel(plan()!.pharmacologist_review!.overall_safety) }}
@@ -1227,7 +1227,7 @@ type PageState = 'loading' | 'no_report' | 'generate' | 'generating' | 'complete
             <!-- Interactions -->
             @if (plan()!.pharmacologist_review!.interactions && plan()!.pharmacologist_review!.interactions.length > 0) {
               <div class="mb-3">
-                <h4 class="text-[10px] font-semibold text-gray-600 mb-2">Interactions Found</h4>
+                <h4 class="text-[10px] font-semibold mb-2" style="color: var(--hg-text-secondary);">Interactions Found</h4>
                 <div class="space-y-1.5">
                   @for (interaction of plan()!.pharmacologist_review!.interactions; track interaction.item1 + interaction.item2) {
                     <div class="flex items-start gap-2 p-2 rounded-lg text-xs"
@@ -1243,14 +1243,14 @@ type PageState = 'loading' | 'no_report' | 'generate' | 'generating' | 'complete
             <!-- Modifications -->
             @if (plan()!.pharmacologist_review!.modifications && plan()!.pharmacologist_review!.modifications.length > 0) {
               <div>
-                <h4 class="text-[10px] font-semibold text-gray-600 mb-2">Modifications Made</h4>
+                <h4 class="text-[10px] font-semibold mb-2" style="color: var(--hg-text-secondary);">Modifications Made</h4>
                 <div class="space-y-1.5">
                   @for (mod of plan()!.pharmacologist_review!.modifications; track mod.reason) {
                     <div class="p-2 bg-yellow-50 rounded-lg text-[10px]">
-                      <span class="line-through text-gray-400">{{ mod.original }}</span>
+                      <span class="line-through" style="color: var(--hg-text-tertiary);">{{ mod.original }}</span>
                       <span class="mx-1">→</span>
-                      <span class="font-medium text-gray-800">{{ mod.modified }}</span>
-                      <div class="text-gray-500 mt-0.5">{{ mod.reason }}</div>
+                      <span class="font-medium" style="color: var(--hg-text-primary);">{{ mod.modified }}</span>
+                      <div class="mt-0.5" style="color: var(--hg-text-secondary);">{{ mod.reason }}</div>
                     </div>
                   }
                 </div>
@@ -1261,10 +1261,10 @@ type PageState = 'loading' | 'no_report' | 'generate' | 'generating' | 'complete
 
         <!-- ========== Key Message ========== -->
         @if (finalPlan()!.key_message) {
-          <div class="card p-5 bg-gradient-to-r from-green-50 to-emerald-50 border-green-200">
+          <div class="card card-p-md bg-gradient-to-r from-green-50 to-emerald-50 border-green-200">
             <div class="flex items-center gap-3">
               <span class="text-2xl">💚</span>
-              <p class="text-sm font-medium text-green-800 leading-relaxed">{{ finalPlan()!.key_message }}</p>
+              <p class="text-sm font-medium font-display text-green-800 leading-relaxed">{{ finalPlan()!.key_message }}</p>
             </div>
           </div>
         }
@@ -1273,16 +1273,16 @@ type PageState = 'loading' | 'no_report' | 'generate' | 'generating' | 'complete
         @if (archivedPlans().length > 0) {
           <div class="mt-2">
             <div (click)="toggleArchive()"
-              class="cursor-pointer text-sm text-gray-500 flex items-center gap-1.5 hover:text-gray-700 transition-colors">
+              class="cursor-pointer text-sm flex items-center gap-1.5 transition-colors" style="color: var(--hg-text-secondary);">
               📋 Previous Plans ({{ archivedPlans().length }})
               <span class="text-xs">{{ showArchive() ? '▲' : '▼' }}</span>
             </div>
             @if (showArchive()) {
               <div class="mt-2 space-y-2">
                 @for (archivedPlan of archivedPlans(); track archivedPlan.id) {
-                  <div class="p-3 bg-gray-50 border border-gray-200 rounded-lg text-xs flex items-center justify-between">
-                    <span class="text-gray-600">{{ formatPlanDate(archivedPlan.created_at) }}</span>
-                    <span class="text-gray-400">superseded</span>
+                  <div class="p-3 bg-[var(--hg-bg-primary)] border border-[var(--hg-border-light)] rounded-lg text-xs flex items-center justify-between">
+                    <span style="color: var(--hg-text-secondary);">{{ formatPlanDate(archivedPlan.created_at) }}</span>
+                    <span style="color: var(--hg-text-tertiary);">superseded</span>
                   </div>
                 }
               </div>
@@ -1291,7 +1291,7 @@ type PageState = 'loading' | 'no_report' | 'generate' | 'generating' | 'complete
         }
 
         <!-- ========== Generation Metadata ========== -->
-        <div class="flex items-center justify-center gap-3 text-[10px] text-gray-400 py-2">
+        <div class="flex items-center justify-center gap-3 text-[10px] py-2" style="color: var(--hg-text-muted);">
           <span>Generated in {{ plan()!.generation_time_seconds }}s</span>
           <span>·</span>
           <span>Cost: &#36;{{ plan()!.total_cost.toFixed(4) }}</span>
