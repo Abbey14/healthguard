@@ -31,17 +31,17 @@ type ReportsView = 'list' | 'upload' | 'detail';
       <!-- Page Header -->
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 class="text-xl font-bold text-gray-900">Medical Records</h1>
-          <p class="text-xs sm:text-sm text-gray-500 mt-0.5">Upload reports, track results, and monitor trends across all your lab tests.</p>
+          <h1 class="text-xl font-bold font-display" style="color: var(--hg-text-primary);">Medical Records</h1>
+          <p class="text-xs sm:text-sm mt-0.5" style="color: var(--hg-text-secondary);">Upload reports, track results, and monitor trends across all your lab tests.</p>
         </div>
         <button
           (click)="runStatusAudit()"
           [disabled]="auditRunning()"
-          class="w-full sm:w-auto shrink-0 flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors"
-          [class]="auditRunning() ? 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed' : 'bg-white text-gray-600 border-gray-300 hover:bg-gray-50 hover:text-gray-800'"
+          class="btn-secondary btn-sm w-full sm:w-auto shrink-0"
+          [class]="auditRunning() ? 'opacity-50 cursor-not-allowed' : ''"
         >
           @if (auditRunning()) {
-            <div class="w-3.5 h-3.5 border-2 border-gray-400 border-t-transparent rounded-full animate-spin"></div>
+            <div class="w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin"></div>
             Auditing...
           } @else {
             <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -54,22 +54,22 @@ type ReportsView = 'list' | 'upload' | 'detail';
 
       <!-- Audit Result Banner -->
       @if (auditResult(); as result) {
-        <div class="rounded-lg border p-3" [class]="result.corrections_count > 0 ? 'bg-green-50 border-green-200' : 'bg-blue-50 border-blue-200'">
+        <div class="card card-p-md" [class]="result.corrections_count > 0 ? 'border-success-500/30' : 'border-primary-500/30'">
           <div class="flex items-center justify-between">
             <div class="flex items-center gap-2">
               @if (result.corrections_count > 0) {
-                <svg class="w-4 h-4 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <svg class="w-4 h-4 text-success-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
                 </svg>
-                <span class="text-xs font-semibold text-green-800">{{ result.corrections_count }} status corrections applied</span>
+                <span class="text-xs font-semibold text-success-600">{{ result.corrections_count }} status corrections applied</span>
               } @else {
-                <svg class="w-4 h-4 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <svg class="w-4 h-4" style="color: var(--hg-brand);" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
                 </svg>
-                <span class="text-xs font-semibold text-blue-800">All {{ result.total_results }} test statuses verified correct</span>
+                <span class="text-xs font-semibold" style="color: var(--hg-brand);">All {{ result.total_results }} test statuses verified correct</span>
               }
             </div>
-            <button (click)="auditResult.set(null)" class="text-gray-400 hover:text-gray-600">
+            <button (click)="auditResult.set(null)" style="color: var(--hg-text-tertiary);" class="hover:opacity-70">
               <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
               </svg>
@@ -78,7 +78,7 @@ type ReportsView = 'list' | 'upload' | 'detail';
           @if (result.corrections_count > 0) {
             <div class="mt-2 space-y-1">
               @for (c of result.corrections; track c.test_name) {
-                <p class="text-[10px] text-green-700">
+                <p class="text-[10px] text-success-600">
                   {{ c.test_name }}: <span class="line-through opacity-60">{{ c.from }}</span> → <span class="font-semibold">{{ c.to }}</span>
                   <span class="opacity-50 ml-1">{{ c.reasoning }}</span>
                 </p>
@@ -91,25 +91,25 @@ type ReportsView = 'list' | 'upload' | 'detail';
       @if (loading()) {
         <div class="flex items-center justify-center py-24">
           <div class="text-center">
-            <div class="w-12 h-12 mx-auto mb-4 rounded-xl bg-primary-50 flex items-center justify-center">
-              <svg class="animate-spin h-6 w-6 text-primary-600" viewBox="0 0 24 24">
+            <div class="icon-container-lg mx-auto mb-4 bg-[var(--hg-brand-bg)]">
+              <svg class="animate-spin h-6 w-6" style="color: var(--hg-brand);" viewBox="0 0 24 24">
                 <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" fill="none"></circle>
                 <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
               </svg>
             </div>
-            <p class="text-sm text-gray-500 font-medium">Loading medical records...</p>
+            <p class="text-sm font-medium" style="color: var(--hg-text-secondary);">Loading medical records...</p>
           </div>
         </div>
       } @else if (initError()) {
-        <div class="card p-8 text-center">
-          <div class="w-14 h-14 bg-warning-100 rounded-xl flex items-center justify-center mx-auto mb-4">
+        <div class="card card-p-xl text-center">
+          <div class="icon-container-lg bg-warning-100 mx-auto mb-4">
             <svg class="w-7 h-7 text-warning-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
               <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z" />
             </svg>
           </div>
-          <h3 class="text-lg font-semibold text-gray-800 mb-2">Setup Required</h3>
-          <p class="text-sm text-gray-500 mb-5 max-w-md mx-auto">Medical records tables haven't been created yet. Please run migrations 004_medical_records.sql and 005_test_catalog.sql in Supabase.</p>
-          <button (click)="initialize()" class="btn-primary">
+          <h3 class="text-lg font-semibold font-display mb-2" style="color: var(--hg-text-primary);">Setup Required</h3>
+          <p class="text-sm mb-5 max-w-md mx-auto" style="color: var(--hg-text-secondary);">Medical records tables haven't been created yet. Please run migrations 004_medical_records.sql and 005_test_catalog.sql in Supabase.</p>
+          <button (click)="initialize()" class="btn-primary btn-md">
             Retry
           </button>
         </div>
@@ -125,7 +125,7 @@ type ReportsView = 'list' | 'upload' | 'detail';
                 <span class="w-4 h-4" [innerHTML]="tab.icon"></span>
                 {{ tab.label }}
                 @if (tab.id === 'all-results' && totalResultsCount() > 0) {
-                  <span class="text-[10px] bg-gray-100 text-gray-500 px-1.5 py-0.5 rounded-full font-medium">{{ totalResultsCount() }}</span>
+                  <span class="badge badge-sm badge-gray">{{ totalResultsCount() }}</span>
                 }
               </button>
             }

@@ -13,14 +13,14 @@ import {
   imports: [FormsModule],
   template: `
     <!-- Header -->
-    <div class="flex items-center justify-between mb-6">
+    <div class="section-header mb-6">
       <div>
-        <h1 class="text-2xl font-bold text-gray-800">Medical Records</h1>
-        <p class="text-sm text-gray-500 mt-1">Upload and manage your lab reports and medical documents</p>
+        <h1 class="section-header-title text-xl" style="color: var(--hg-text-primary);">Medical Records</h1>
+        <p class="text-sm mt-1" style="color: var(--hg-text-secondary);">Upload and manage your lab reports and medical documents</p>
       </div>
       <button
         (click)="uploadClicked.emit()"
-        class="flex items-center gap-2 px-4 py-2.5 bg-primary-700 text-white rounded-lg text-sm font-medium hover:bg-primary-800 transition-colors"
+        class="btn-primary btn-md"
       >
         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
           <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
@@ -31,20 +31,20 @@ import {
 
     <!-- Filters -->
     <div class="flex flex-col sm:flex-row gap-3 mb-5">
-      <div class="flex-1 relative">
-        <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+      <div class="flex-1 input-with-icon">
+        <svg class="input-icon w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
           <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
         </svg>
         <input
           type="text"
           placeholder="Search by file name, lab, or report type..."
-          class="w-full pl-10 pr-4 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:border-primary-400 focus:ring-1 focus:ring-primary-400"
+          class="form-input"
           [ngModel]="searchValue"
           (ngModelChange)="onSearchChange($event)"
         />
       </div>
       <select
-        class="px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:border-primary-400 bg-white min-w-[180px]"
+        class="form-select min-w-[180px]"
         [ngModel]="filterValue"
         (ngModelChange)="onFilterChange($event)"
       >
@@ -57,17 +57,17 @@ import {
 
     <!-- Records Grid -->
     @if (records().length === 0) {
-      <div class="bg-white rounded-xl border border-gray-100 p-12 text-center">
-        <div class="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
-          <svg class="w-8 h-8 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+      <div class="card empty-state">
+        <div class="empty-state-icon" style="color: var(--hg-text-tertiary);">
+          <svg class="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
             <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
           </svg>
         </div>
-        <h3 class="text-lg font-semibold text-gray-700 mb-1">No records yet</h3>
-        <p class="text-sm text-gray-500 mb-5">Upload your first lab report to get started</p>
+        <h3 class="empty-state-title">No records yet</h3>
+        <p class="empty-state-desc">Upload your first lab report to get started</p>
         <button
           (click)="uploadClicked.emit()"
-          class="px-5 py-2.5 bg-primary-700 text-white rounded-lg text-sm font-medium hover:bg-primary-800 transition-colors"
+          class="btn-primary btn-md"
         >
           Upload Your First Report
         </button>
@@ -76,13 +76,14 @@ import {
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         @for (record of records(); track record.id) {
           <div
-            class="bg-white rounded-xl border border-gray-100 p-5 hover:border-primary-200 hover:shadow-md transition-all cursor-pointer group relative"
+            class="card-hover card-p-md cursor-pointer group relative"
             (click)="recordSelected.emit(record)"
           >
             <!-- Delete button -->
             <button
               (click)="confirmDelete($event, record)"
-              class="absolute top-3 right-3 p-1.5 rounded-lg text-gray-300 hover:text-red-500 hover:bg-red-50 opacity-0 group-hover:opacity-100 transition-all"
+              class="absolute top-3 right-3 p-1.5 rounded-lg text-danger-500 hover:bg-danger-50 opacity-0 group-hover:opacity-100 transition-all"
+              style="color: var(--hg-text-tertiary);"
               title="Delete record"
             >
               <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -92,29 +93,29 @@ import {
 
             <!-- File icon + Status -->
             <div class="flex items-start gap-3 mb-3">
-              <div class="w-10 h-10 rounded-lg flex items-center justify-center shrink-0" [class]="getFileIconBg(record)">
+              <div class="icon-container" [class]="getFileIconBg(record)">
                 @if (isImage(record)) {
-                  <svg class="w-5 h-5 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <svg class="w-5 h-5" style="color: var(--hg-brand);" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
                   </svg>
                 } @else {
-                  <svg class="w-5 h-5 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <svg class="w-5 h-5 text-danger-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                   </svg>
                 }
               </div>
               <div class="min-w-0 flex-1">
-                <p class="text-sm font-semibold text-gray-800 truncate group-hover:text-primary-700 transition-colors">
+                <p class="text-sm font-semibold truncate group-hover:text-primary-700 transition-colors" style="color: var(--hg-text-primary);">
                   {{ record.report_type ?? record.original_file_name }}
                 </p>
                 @if (record.report_type) {
-                  <p class="text-xs text-gray-400 truncate">{{ record.original_file_name }}</p>
+                  <p class="text-xs truncate" style="color: var(--hg-text-tertiary);">{{ record.original_file_name }}</p>
                 }
               </div>
             </div>
 
             <!-- Metadata -->
-            <div class="space-y-1.5 text-xs text-gray-500">
+            <div class="space-y-1.5 text-xs" style="color: var(--hg-text-secondary);">
               @if (record.report_date) {
                 <div class="flex items-center gap-1.5">
                   <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -134,16 +135,16 @@ import {
             </div>
 
             <!-- Footer: Situation tag + Status -->
-            <div class="flex items-center justify-between mt-3 pt-3 border-t border-gray-50">
+            <div class="flex items-center justify-between mt-3 pt-3" style="border-top: 1px solid var(--hg-border-light);">
               @if (record.situation_tag) {
-                <span class="text-[10px] font-medium px-2 py-0.5 rounded-full" [class]="getTagColor(record.situation_tag)">
+                <span class="badge badge-sm" [class]="getTagColor(record.situation_tag)">
                   {{ getTagLabel(record.situation_tag) }}
                 </span>
               } @else {
                 <span></span>
               }
 
-              <span class="text-[10px] font-medium px-2 py-0.5 rounded-full" [class]="getStatusColor(record.processing_status)">
+              <span class="badge badge-sm" [class]="getStatusColor(record.processing_status)">
                 @if (record.processing_status === 'pending' || record.processing_status === 'processing') {
                   <span class="inline-flex items-center gap-1">
                     <svg class="w-3 h-3 animate-spin" viewBox="0 0 24 24">
@@ -194,7 +195,7 @@ export class RecordsListComponent {
   }
 
   getFileIconBg(record: MedicalRecord): string {
-    return this.isImage(record) ? 'bg-blue-50' : 'bg-red-50';
+    return this.isImage(record) ? 'bg-primary-50' : 'bg-danger-50';
   }
 
   getTagColor(tag: string): string {
@@ -207,11 +208,11 @@ export class RecordsListComponent {
 
   getStatusColor(status: string): string {
     switch (status) {
-      case 'pending': return 'bg-yellow-100 text-yellow-700';
-      case 'processing': return 'bg-blue-100 text-blue-700';
-      case 'completed': return 'bg-green-100 text-green-700';
-      case 'failed': return 'bg-red-100 text-red-700';
-      default: return 'bg-gray-100 text-gray-600';
+      case 'pending': return 'badge-amber';
+      case 'processing': return 'badge-blue';
+      case 'completed': return 'badge-green';
+      case 'failed': return 'badge-red';
+      default: return 'badge-gray';
     }
   }
 
