@@ -11,109 +11,11 @@ import { filter } from 'rxjs/operators';
   selector: 'app-header',
   standalone: true,
   template: `
-    <!-- ============================
-         DESKTOP TOP BAR
-         ============================ -->
-    @if (!screen.isMobile()) {
-      <header class="sticky top-0 z-10 bg-white border-b px-7 py-4 flex justify-between items-center"
-              style="border-color: var(--hg-border-subtle);">
-        <div>
-          <div class="text-[11px] font-medium tracking-wider uppercase" style="color: var(--hg-text-tertiary); letter-spacing: 0.03em;">
-            {{ todayDateUpper() }}
-          </div>
-          <div class="font-display text-[22px] font-bold mt-0.5" style="color: var(--hg-text-primary);">
-            {{ greeting() }}, {{ firstName() }}
-          </div>
-        </div>
-
-        <div class="flex items-center gap-3">
-          <!-- Notification Bell -->
-          <button
-            (click)="toggleNotifPanel()"
-            class="relative w-9 h-9 rounded-[10px] flex items-center justify-center text-[15px] cursor-pointer transition-colors hover:bg-gray-100"
-            style="background: var(--hg-bg-primary); border: 1px solid var(--hg-border-light);"
-            title="Notifications"
-          >
-            🔔
-            @if (notifService.unreadCount() > 0) {
-              <div class="absolute -top-0.5 -right-0.5 min-w-[14px] h-[14px] rounded-full bg-red-500 border-2 border-white text-[8px] font-bold text-white flex items-center justify-center px-0.5 leading-none">
-                {{ notifService.unreadCount() > 9 ? '9+' : notifService.unreadCount() }}
-              </div>
-            }
-          </button>
-
-          <!-- User avatar + sign out -->
-          @if (userAvatarUrl()) {
-            <img
-              [src]="userAvatarUrl()"
-              [alt]="userName() || 'User'"
-              class="w-9 h-9 rounded-full object-cover border border-gray-200 cursor-pointer"
-              referrerpolicy="no-referrer"
-              (click)="onSignOut()"
-              title="Sign out"
-            >
-          } @else {
-            <div
-              class="w-9 h-9 rounded-full flex items-center justify-center text-xs font-semibold cursor-pointer"
-              style="background: var(--hg-bg-tertiary); color: var(--hg-text-secondary);"
-              (click)="onSignOut()"
-              title="Sign out"
-            >
-              {{ userInitial() }}
-            </div>
-          }
-        </div>
-      </header>
-    }
-
-    <!-- ============================
-         MOBILE HEADER
-         ============================ -->
-    @if (screen.isMobile()) {
-      <header class="bg-white border-b px-4 py-3 flex justify-between items-center"
-              style="border-color: var(--hg-border-subtle);">
-        <!-- Left: Logo -->
-        <div class="flex items-center gap-2">
-          <div class="w-[30px] h-[30px] rounded-lg flex items-center justify-center text-white text-xs font-bold"
-               style="background: linear-gradient(135deg, #22c55e, #16a34a);">
-            ♥
-          </div>
-          <span class="font-bold text-[15px]" style="color: var(--hg-text-primary);">HealthGuard</span>
-        </div>
-
-        <!-- Right: Bell + Avatar -->
-        <div class="flex items-center gap-2">
-          <!-- Notification Bell -->
-          <button
-            (click)="toggleNotifPanel()"
-            class="relative w-8 h-8 rounded-lg flex items-center justify-center text-[14px]"
-            style="background: var(--hg-bg-primary);"
-          >
-            🔔
-            @if (notifService.unreadCount() > 0) {
-              <div class="absolute -top-0.5 -right-0.5 min-w-[12px] h-[12px] rounded-full bg-red-500 border-[1.5px] border-white text-[7px] font-bold text-white flex items-center justify-center leading-none">
-                {{ notifService.unreadCount() > 9 ? '9+' : notifService.unreadCount() }}
-              </div>
-            }
-          </button>
-
-          <!-- Profile avatar -->
-          @if (userAvatarUrl()) {
-            <img
-              [src]="userAvatarUrl()"
-              [alt]="userName() || 'User'"
-              class="w-8 h-8 rounded-full object-cover border border-gray-200"
-              referrerpolicy="no-referrer"
-            >
-          } @else {
-            <div class="w-8 h-8 rounded-full flex items-center justify-center text-[10px] font-semibold"
-                 style="background: var(--hg-bg-tertiary); color: var(--hg-text-secondary);">
-              {{ userInitial() }}
-            </div>
-          }
-        </div>
-      </header>
-    }
+    <!-- ============================================
+         React Layout: NO visible header bar.
+         Greeting is in the dashboard page itself.
+         This component now only hosts the notification panel.
+         ============================================ -->
 
     <!-- ============================================ -->
     <!-- NOTIFICATION PANEL                            -->

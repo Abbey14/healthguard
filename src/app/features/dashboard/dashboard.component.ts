@@ -44,7 +44,7 @@ import { FeatureModulesService } from '../../core/services/feature-modules.servi
       <!-- ============================================ -->
       <!-- REACT HEADER: Date + Greeting                -->
       <!-- ============================================ -->
-      <header class="space-y-1 lg:hidden">
+      <header class="space-y-1">
         <p class="text-xs text-gray-400 font-medium">{{ todayDate() }}</p>
         <h1 class="font-display text-2xl font-bold text-gray-900">
           {{ greeting() }}, <span class="text-primary-600">{{ (data()?.userName || 'there').split(' ')[0] }}</span>

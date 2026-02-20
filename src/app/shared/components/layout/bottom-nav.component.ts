@@ -19,60 +19,49 @@ interface SubItem {
   visibleWhen?: 'cycle_tracking_enabled';
 }
 
+// React bottom nav: 5 tabs — Home, Records, Chat, Diary, Me
+// "Me" opens a sub-menu for profile/settings/achievements etc.
 const TABS: BottomTab[] = [
   {
     id: 'home',
     label: 'Home',
-    emoji: '\uD83C\uDFE0',
+    emoji: '🏠',
     route: '/dashboard',
   },
   {
-    id: 'data',
-    label: 'Data',
-    emoji: '\uD83D\uDCCA',
-    subItems: [
-      { label: 'Samsung Health', emoji: '\u231A', route: '/samsung-health' },
-      { label: 'Glucose / CGM', emoji: '\uD83E\uDE78', route: '/glucose' },
-      { label: 'Medical Records', emoji: '\uD83D\uDD2C', route: '/records' },
-      { label: 'Lifestyle Diary', emoji: '\uD83D\uDCDD', route: '/diary' },
-      { label: 'Body Composition', emoji: '\uD83D\uDCCF', route: '/body-composition' },
-      { label: 'Screening Tests', emoji: '\uD83D\uDD0D', route: '/screening' },
-    ],
+    id: 'records',
+    label: 'Records',
+    emoji: '📋',
+    route: '/records',
   },
   {
-    id: 'ai',
-    label: 'AI',
-    emoji: '\uD83E\uDDE0',
-    subItems: [
-      { label: 'AI Insights', emoji: '\uD83E\uDDE0', route: '/insights' },
-      { label: 'Diagnosis', emoji: '\uD83E\uDE7A', route: '/diagnosis' },
-      { label: 'Chat with Doctor', emoji: '\uD83D\uDCAC', route: '/chat' },
-      { label: 'Research Radar', emoji: '\uD83D\uDCDA', route: '/research' },
-    ],
+    id: 'chat',
+    label: 'Chat',
+    emoji: '💬',
+    route: '/chat',
   },
   {
-    id: 'care',
-    label: 'Care',
-    emoji: '\uD83D\uDC8A',
-    subItems: [
-      { label: 'Medications', emoji: '\uD83D\uDC8A', route: '/medications' },
-      { label: "Women's Health", emoji: '\uD83C\uDF38', route: '/womens-health', visibleWhen: 'cycle_tracking_enabled' },
-      { label: 'Medicine Database', emoji: '\uD83D\uDC89', route: '/medicine-database' },
-      { label: 'My Routine', emoji: '\uD83D\uDD04', route: '/my-routine' },
-      { label: 'Daily Checklist', emoji: '\u2705', route: '/checklist' },
-      { label: 'Treatment', emoji: '\uD83C\uDFE5', route: '/treatment' },
-    ],
+    id: 'diary',
+    label: 'Diary',
+    emoji: '📖',
+    route: '/diary',
   },
   {
     id: 'me',
     label: 'Me',
-    emoji: '\uD83D\uDC64',
+    emoji: '👤',
     subItems: [
-      { label: 'Health Profile', emoji: '\uD83D\uDC64', route: '/profile' },
-      { label: 'Achievements', emoji: '\uD83C\uDFC6', route: '/achievements' },
-      { label: 'Export Report', emoji: '\uD83D\uDCE4', route: '/export' },
-      { label: 'Family Profiles', emoji: '\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67', route: '/profiles' },
-      { label: 'Settings', emoji: '\u2699\uFE0F', route: '/settings' },
+      { label: 'Health Profile', emoji: '👤', route: '/profile' },
+      { label: 'AI Insights', emoji: '🧠', route: '/insights' },
+      { label: 'Medications', emoji: '💊', route: '/medications' },
+      { label: 'Diagnosis', emoji: '🩺', route: '/diagnosis' },
+      { label: 'Treatment', emoji: '🏥', route: '/treatment' },
+      { label: 'Daily Checklist', emoji: '✅', route: '/checklist' },
+      { label: 'My Routine', emoji: '🔄', route: '/my-routine' },
+      { label: 'Achievements', emoji: '🏆', route: '/achievements' },
+      { label: 'Family Profiles', emoji: '👨‍👩‍👧', route: '/profiles' },
+      { label: "Women's Health", emoji: '🌸', route: '/womens-health', visibleWhen: 'cycle_tracking_enabled' },
+      { label: 'Settings', emoji: '⚙️', route: '/settings' },
     ],
   },
 ];
@@ -84,23 +73,23 @@ const TABS: BottomTab[] = [
   template: `
     <!-- Sub-menu overlay -->
     @if (openSubMenu()) {
-      <div class="fixed inset-0 z-[880] bg-black/20" (click)="openSubMenu.set(null)"></div>
+      <div class="fixed inset-0 z-[880] bg-black/20 backdrop-blur-sm" (click)="openSubMenu.set(null)"></div>
 
-      <!-- Sub-menu sheet -->
-      <div class="fixed bottom-[56px] left-0 right-0 z-[890] bg-white border-t border-gray-200 rounded-t-2xl shadow-lg pb-[env(safe-area-inset-bottom)] animate-slide-in">
+      <!-- Sub-menu sheet (glass style) -->
+      <div class="fixed bottom-16 left-0 right-0 z-[890] glass rounded-t-2xl shadow-lg safe-bottom animate-slide-in">
         <div class="px-4 pt-4 pb-3">
-          <div class="text-[13px] font-semibold mb-3" style="color: var(--hg-text-primary);">
+          <div class="text-[13px] font-semibold mb-3 text-gray-900">
             {{ getTabLabel(openSubMenu()!) }}
           </div>
           <div class="grid grid-cols-3 gap-2">
             @for (item of getSubItems(openSubMenu()!); track item.route) {
               <a
                 [routerLink]="item.route"
-                class="flex flex-col items-center gap-1.5 p-3 rounded-xl hover:bg-gray-50 active:bg-gray-100 transition-colors no-underline"
+                class="flex flex-col items-center gap-1.5 p-3 rounded-xl hover:bg-white/60 active:bg-white/80 transition-colors no-underline"
                 (click)="openSubMenu.set(null)"
               >
                 <span class="text-[20px]">{{ item.emoji }}</span>
-                <span class="text-[11px] font-medium text-center leading-tight" style="color: var(--hg-text-secondary);">{{ item.label }}</span>
+                <span class="text-[11px] font-medium text-center leading-tight text-gray-600">{{ item.label }}</span>
               </a>
             }
           </div>
@@ -108,67 +97,46 @@ const TABS: BottomTab[] = [
       </div>
     }
 
-    <!-- Tab Bar -->
-    <nav class="fixed bottom-0 left-0 right-0 z-[900] bg-white border-t pb-[env(safe-area-inset-bottom)] lg:hidden"
-         style="border-color: var(--hg-border-light);">
-      <div class="flex items-stretch justify-around h-[56px]">
-        @for (tab of tabs(); track tab.id) {
-          @if (tab.route) {
-            <!-- Direct nav tab (Home) -->
-            <a
-              [routerLink]="tab.route"
-              class="bottom-tab"
-              [class.bottom-tab-active]="isTabActive(tab)"
-              (click)="openSubMenu.set(null)"
-            >
-              <span class="text-[18px]">{{ tab.emoji }}</span>
-              <span class="bottom-tab-label" [class.bottom-tab-label-active]="isTabActive(tab)">{{ tab.label }}</span>
-            </a>
-          } @else {
-            <!-- Sub-menu tab -->
-            <button
-              class="bottom-tab"
-              [class.bottom-tab-active]="isTabActive(tab) || openSubMenu() === tab.id"
-              (click)="toggleSubMenu(tab.id)"
-            >
-              <span class="text-[18px]">{{ tab.emoji }}</span>
-              <span class="bottom-tab-label" [class.bottom-tab-label-active]="isTabActive(tab) || openSubMenu() === tab.id">{{ tab.label }}</span>
-            </button>
+    <!-- Tab Bar (React: glass, h-16, lg:hidden) -->
+    <nav class="fixed bottom-0 left-0 right-0 z-[900] lg:hidden">
+      <div class="glass safe-bottom">
+        <div class="flex items-center justify-around h-16">
+          @for (tab of tabs(); track tab.id) {
+            @if (tab.route) {
+              <!-- Direct nav tab (Home, Records, Chat, Diary) -->
+              <a
+                [routerLink]="tab.route"
+                class="relative flex flex-col items-center justify-center gap-0.5 w-16 py-2 transition-colors duration-200 no-underline"
+                [class]="isTabActive(tab) ? 'text-primary-600' : 'text-gray-400'"
+                (click)="openSubMenu.set(null)"
+              >
+                @if (isTabActive(tab)) {
+                  <div class="absolute -top-0.5 w-8 h-1 rounded-full gradient-primary"></div>
+                }
+                <span class="text-[18px] w-5 h-5 flex items-center justify-center">{{ tab.emoji }}</span>
+                <span class="text-[10px] font-medium">{{ tab.label }}</span>
+              </a>
+            } @else {
+              <!-- Sub-menu tab (Me) -->
+              <button
+                class="relative flex flex-col items-center justify-center gap-0.5 w-16 py-2 transition-colors duration-200 bg-transparent border-none cursor-pointer"
+                [class]="(isTabActive(tab) || openSubMenu() === tab.id) ? 'text-primary-600' : 'text-gray-400'"
+                (click)="toggleSubMenu(tab.id)"
+              >
+                @if (isTabActive(tab) && !openSubMenu()) {
+                  <div class="absolute -top-0.5 w-8 h-1 rounded-full gradient-primary"></div>
+                }
+                <span class="text-[18px] w-5 h-5 flex items-center justify-center">{{ tab.emoji }}</span>
+                <span class="text-[10px] font-medium">{{ tab.label }}</span>
+              </button>
+            }
           }
-        }
+        </div>
       </div>
     </nav>
   `,
   styles: [`
     :host { display: block; }
-    .bottom-tab {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 2px;
-      cursor: pointer;
-      color: var(--hg-text-tertiary);
-      transition: color 0.15s;
-      background: none;
-      border: none;
-      text-decoration: none;
-    }
-    .bottom-tab:active {
-      background: #f8fafc;
-    }
-    .bottom-tab-active {
-      color: var(--hg-brand) !important;
-    }
-    .bottom-tab-label {
-      font-size: 10px;
-      font-weight: 500;
-    }
-    .bottom-tab-label-active {
-      font-weight: 600;
-      color: var(--hg-brand);
-    }
   `],
 })
 export class BottomNavComponent {

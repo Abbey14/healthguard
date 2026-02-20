@@ -19,32 +19,26 @@ import { ScreenService } from '../../../core/services/screen.service';
       class="h-[3px] w-full fixed top-0 left-0 z-[1000] transition-colors duration-300"
     ></div>
 
-    <div class="h-screen flex overflow-hidden pt-[3px]" style="background: var(--hg-bg-primary);">
-      <!-- Sidebar (hidden on mobile — use bottom nav instead) -->
+    <div class="min-h-screen min-h-[100dvh] gradient-mesh pt-[3px]">
+      <!-- Main Content Area (offset for sidebar on desktop) -->
+      <main class="pb-20 lg:pb-0 lg:pl-64">
+        <div class="max-w-2xl mx-auto px-4 py-4 lg:py-6">
+          <router-outlet />
+        </div>
+      </main>
+
+      <!-- Mobile Bottom Navigation -->
+      <app-bottom-nav />
+
+      <!-- Desktop Sidebar — hidden on mobile -->
       <app-sidebar
         [mobileOpen]="sidebarOpen()"
         (closeMobile)="sidebarOpen.set(false)"
       />
 
-      <!-- Main content area -->
-      <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
-        <!-- Header / Top Bar -->
-        <app-header (toggleSidebar)="sidebarOpen.set(!sidebarOpen())" />
-
-        <!-- Page content — extra bottom padding on mobile for bottom nav -->
-        <main
-          class="flex-1 overflow-y-auto"
-          [class]="screen.isMobile() ? 'p-4 pb-24' : 'p-6 lg:px-7'"
-        >
-          <router-outlet />
-        </main>
-      </div>
+      <!-- Header (notification panel, profile logic — no visible top bar) -->
+      <app-header (toggleSidebar)="sidebarOpen.set(!sidebarOpen())" />
     </div>
-
-    <!-- Bottom Navigation (mobile only) -->
-    @if (screen.isMobile()) {
-      <app-bottom-nav />
-    }
 
     <!-- Floating Diary Button (all authenticated pages) -->
     <app-diary-fab />
