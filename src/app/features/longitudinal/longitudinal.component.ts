@@ -42,10 +42,10 @@ interface CategoryGroup {
       <!-- ============================================ -->
       <!-- Header                                        -->
       <!-- ============================================ -->
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 sm:px-0">
         <div>
-          <h1 class="text-xl font-bold text-gray-900">Health Trends</h1>
-          <p class="text-xs sm:text-sm text-gray-500 mt-0.5">
+          <h1 class="font-display text-2xl font-bold text-gray-900">Biomarker Trends</h1>
+          <p class="text-sm text-gray-500 mt-1">
             @if (pageState() === 'ready') {
               Track your biomarker changes across reports
             } @else if (pageState() === 'loading' || pageState() === 'initializing') {
@@ -58,9 +58,9 @@ interface CategoryGroup {
         @if (pageState() === 'ready') {
           <a
             routerLink="/export"
-            class="shrink-0 text-xs text-gray-400 hover:text-primary-600 font-medium flex items-center gap-1.5 transition-colors"
+            class="shrink-0 inline-flex items-center gap-2 px-4 py-2.5 text-xs text-gray-500 hover:text-primary-600 font-medium bg-white border border-gray-200 rounded-xl hover:border-primary-200 hover:bg-primary-50 transition-all min-h-[44px]"
           >
-            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
               <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
             </svg>
             Export PDF
@@ -136,40 +136,68 @@ interface CategoryGroup {
         <!-- =========================================== -->
         <!-- SECTION A: Overview Stat Cards               -->
         <!-- =========================================== -->
-        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+        <div class="grid grid-cols-3 gap-3 sm:gap-4">
+          <!-- Improved -->
+          <div class="bg-white border border-gray-100 rounded-2xl p-5 text-center">
+            <div class="w-12 h-12 mx-auto mb-3 rounded-2xl bg-green-50 flex items-center justify-center">
+              <svg class="w-6 h-6 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/>
+              </svg>
+            </div>
+            <div class="text-2xl font-bold text-gray-900">{{ summary()!.improving_count }}</div>
+            <div class="text-xs text-green-600 font-medium mt-1">Improved</div>
+          </div>
+          <!-- Needs Focus -->
+          <div class="bg-white border border-gray-100 rounded-2xl p-5 text-center">
+            <div class="w-12 h-12 mx-auto mb-3 rounded-2xl bg-red-50 flex items-center justify-center">
+              <svg class="w-6 h-6 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+              </svg>
+            </div>
+            <div class="text-2xl font-bold text-gray-900">{{ summary()!.worsening_count }}</div>
+            <div class="text-xs text-red-500 font-medium mt-1">Needs Focus</div>
+          </div>
+          <!-- Total Tracked -->
+          <div class="bg-white border border-gray-100 rounded-2xl p-5 text-center">
+            <div class="w-12 h-12 mx-auto mb-3 rounded-2xl bg-blue-50 flex items-center justify-center">
+              <svg class="w-6 h-6 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+              </svg>
+            </div>
+            <div class="text-2xl font-bold text-gray-900">{{ summary()!.timelines.length }}</div>
+            <div class="text-xs text-gray-500 font-medium mt-1">Total Tracked</div>
+          </div>
+        </div>
+
+        <!-- Secondary stat row: Reports + Targets -->
+        <div class="grid grid-cols-2 gap-3">
           <!-- Reports -->
-          <div class="bg-white border border-gray-100 rounded-xl p-4">
-            <div class="text-2xl mb-1">📊</div>
-            <div class="text-lg font-bold text-gray-900">{{ summary()!.report_count }}</div>
-            <div class="text-[10px] text-gray-500 font-medium">Reports</div>
-            @if (summary()!.date_range_start && summary()!.date_range_end) {
-              <div class="text-[9px] text-gray-400 mt-0.5">{{ formatDateShort(summary()!.date_range_start!) }} — {{ formatDateShort(summary()!.date_range_end!) }}</div>
-            }
-          </div>
-          <!-- Improving -->
-          <div class="bg-green-50 border border-green-100 rounded-xl p-4">
-            <div class="text-2xl mb-1">✅</div>
-            <div class="text-lg font-bold text-green-700">{{ summary()!.improving_count }}</div>
-            <div class="text-[10px] text-green-600 font-medium">Improving</div>
-          </div>
-          <!-- Worsening -->
-          <div class="bg-red-50 border border-red-100 rounded-xl p-4">
-            <div class="text-2xl mb-1">⚠️</div>
-            <div class="text-lg font-bold text-red-700">{{ summary()!.worsening_count }}</div>
-            <div class="text-[10px] text-red-600 font-medium">Worsening</div>
-          </div>
-          <!-- Tracked -->
-          <div class="bg-white border border-gray-100 rounded-xl p-4">
-            <div class="text-2xl mb-1">📈</div>
-            <div class="text-lg font-bold text-gray-900">{{ summary()!.timelines.length }}</div>
-            <div class="text-[10px] text-gray-500 font-medium">Tracked Biomarkers</div>
+          <div class="bg-white border border-gray-100 rounded-xl p-4 flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-purple-50 flex items-center justify-center shrink-0">
+              <svg class="w-5 h-5 text-purple-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+              </svg>
+            </div>
+            <div>
+              <div class="text-lg font-bold text-gray-900">{{ summary()!.report_count }}</div>
+              <div class="text-xs text-gray-500 font-medium">Reports</div>
+              @if (summary()!.date_range_start && summary()!.date_range_end) {
+                <div class="text-[10px] text-gray-400 mt-0.5">{{ formatDateShort(summary()!.date_range_start!) }} - {{ formatDateShort(summary()!.date_range_end!) }}</div>
+              }
+            </div>
           </div>
           <!-- Targets -->
           @if (summary()!.targets.length > 0) {
-            <div class="bg-blue-50 border border-blue-100 rounded-xl p-4">
-              <div class="text-2xl mb-1">🎯</div>
-              <div class="text-lg font-bold text-blue-700">{{ summary()!.target_achieved_count }}/{{ summary()!.targets.length }}</div>
-              <div class="text-[10px] text-blue-600 font-medium">Targets Achieved</div>
+            <div class="bg-white border border-gray-100 rounded-xl p-4 flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-amber-50 flex items-center justify-center shrink-0">
+                <svg class="w-5 h-5 text-amber-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z"/>
+                </svg>
+              </div>
+              <div>
+                <div class="text-lg font-bold text-gray-900">{{ summary()!.target_achieved_count }}/{{ summary()!.targets.length }}</div>
+                <div class="text-xs text-gray-500 font-medium">Targets Achieved</div>
+              </div>
             </div>
           }
         </div>
@@ -177,10 +205,11 @@ interface CategoryGroup {
         <!-- Overall trajectory badge -->
         @if (overallTrajectory()) {
           <div class="flex justify-center">
-            <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border"
+            <div class="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl text-sm font-semibold border shadow-sm"
               [class]="trajectoryBadgeClass()">
-              {{ trajectoryIcon() }} Overall: {{ uppercase(overallTrajectory()!) }}
-            </span>
+              <span class="text-base">{{ trajectoryIcon() }}</span>
+              <span>Overall: {{ uppercase(overallTrajectory()!) }}</span>
+            </div>
           </div>
         }
 

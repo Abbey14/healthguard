@@ -29,38 +29,36 @@ type ViewState = 'loading' | 'incomplete' | 'error' | 'recommendations' | 'check
     PlanChecklistComponent,
   ],
   template: `
-    <div class="max-w-4xl mx-auto animate-fade-in">
-      <!-- Header -->
-      <div class="flex items-start justify-between mb-5">
+    <div class="max-w-4xl mx-auto px-1">
+      <!-- Header (React-style prominent) -->
+      <div class="flex items-center justify-between mb-6">
         <div>
-          <h1 class="text-xl font-bold text-gray-900">Screening Recommendations</h1>
-          <p class="text-sm text-gray-500 mt-0.5">Personalized preventive health screening panel based on your profile</p>
+          <h1 class="text-2xl font-bold text-gray-900">Screening Recommendations</h1>
+          <p class="text-sm text-gray-500 mt-1">Personalized preventive health screening panel based on your profile</p>
         </div>
         @if (viewState() === 'recommendations' || viewState() === 'checklist') {
           <button
             (click)="regeneratePlan()"
-            class="text-xs text-gray-400 hover:text-primary-600 flex items-center gap-1.5 transition-colors mt-1 shrink-0"
+            class="w-11 h-11 rounded-xl flex items-center justify-center text-gray-400 hover:text-primary-600 hover:bg-primary-50 transition-all active:scale-95 shrink-0"
           >
-            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
               <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
             </svg>
-            Refresh
           </button>
         }
       </div>
 
-      <!-- Loading -->
+      <!-- Loading (React-style polished) -->
       @if (viewState() === 'loading') {
-        <div class="flex items-center justify-center py-20">
-          <div class="text-center">
-            <div class="w-12 h-12 mx-auto mb-4 rounded-xl bg-primary-50 flex items-center justify-center">
-              <svg class="animate-spin h-6 w-6 text-primary-600" viewBox="0 0 24 24">
-                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" fill="none"></circle>
-                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
-              </svg>
-            </div>
-            <p class="text-sm text-gray-500 font-medium">{{ loadingMessage() }}</p>
+        <div class="flex flex-col items-center justify-center py-20">
+          <div class="w-16 h-16 mx-auto mb-5 rounded-2xl flex items-center justify-center shadow-sm" style="background: linear-gradient(135deg, #eef2ff, #e0e7ff);">
+            <svg class="animate-spin h-7 w-7 text-primary-600" viewBox="0 0 24 24">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" fill="none"></circle>
+              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+            </svg>
           </div>
+          <p class="text-sm text-gray-600 font-semibold mb-1">{{ loadingMessage() }}</p>
+          <p class="text-xs text-gray-400">This may take a moment</p>
         </div>
       }
 
@@ -71,19 +69,20 @@ type ViewState = 'loading' | 'incomplete' | 'error' | 'recommendations' | 'check
 
       <!-- Error State (e.g. migration not run) -->
       @if (viewState() === 'error') {
-        <div class="card flex flex-col items-center justify-center py-16 px-6 text-center">
-          <div class="w-14 h-14 bg-danger-100 rounded-xl flex items-center justify-center mb-4">
+        <div class="bg-white rounded-2xl border border-gray-100 shadow-sm flex flex-col items-center justify-center py-16 px-6 text-center">
+          <div class="w-16 h-16 rounded-2xl flex items-center justify-center mb-5" style="background: linear-gradient(135deg, #fef2f2, #fee2e2);">
             <svg class="w-7 h-7 text-danger-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
               <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z" />
             </svg>
           </div>
-          <h2 class="text-lg font-bold text-gray-800 mb-2">Setup Required</h2>
-          <p class="text-sm text-gray-500 max-w-md mb-5">
+          <h2 class="text-xl font-bold text-gray-800 mb-2">Setup Required</h2>
+          <p class="text-sm text-gray-500 max-w-md mb-6 leading-relaxed">
             The screening module tables haven't been set up yet. Please run the database migration <code class="bg-gray-100 px-1.5 py-0.5 rounded text-sm font-medium">002_screening_plans.sql</code> in your Supabase SQL Editor.
           </p>
           <button
             (click)="initialize()"
-            class="btn-primary"
+            class="px-6 py-3 text-white text-sm font-bold rounded-xl transition-all hover:shadow-lg min-h-[48px]"
+            style="background: linear-gradient(135deg, #4f46e5, #4338ca);"
           >
             Retry
           </button>
@@ -149,24 +148,25 @@ type ViewState = 'loading' | 'incomplete' | 'error' | 'recommendations' | 'check
             />
           }
 
-          <!-- Summary Bar & Finalize -->
-          <div class="card p-5">
-            <div class="flex items-center justify-between">
+          <!-- Summary Bar & Finalize (React-style gradient button) -->
+          <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
+            <div class="flex items-center justify-between gap-4">
               <div>
-                <p class="text-sm font-semibold text-gray-800">
+                <p class="text-base font-bold text-gray-800">
                   {{ selectedCount() }} tests selected
                 </p>
-                <p class="text-xs text-gray-500 mt-0.5">
+                <p class="text-xs text-gray-500 mt-1">
                   Review your selection and finalize when ready
                   @if (coveredTests().length > 0) {
-                    <span class="text-accent-600"> · {{ coveredTests().length }} already covered</span>
+                    <span class="text-accent-600 font-medium"> · {{ coveredTests().length }} already covered</span>
                   }
                 </p>
               </div>
               <button
                 (click)="finalizePlan()"
                 [disabled]="finalizing()"
-                class="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-accent-600 text-white text-sm font-medium rounded-lg hover:bg-accent-700 focus:outline-none focus:ring-2 focus:ring-accent-500 focus:ring-offset-2 transition-all duration-150 disabled:opacity-50"
+                class="inline-flex items-center justify-center gap-2 px-6 py-3 text-white text-sm font-bold rounded-xl shadow-lg hover:shadow-xl focus:outline-none focus:ring-2 focus:ring-accent-500 focus:ring-offset-2 transition-all duration-150 disabled:opacity-50 min-h-[48px] shrink-0 active:scale-95"
+                style="background: linear-gradient(135deg, #4f46e5, #4338ca);"
               >
                 @if (finalizing()) {
                   <svg class="animate-spin h-4 w-4" viewBox="0 0 24 24">

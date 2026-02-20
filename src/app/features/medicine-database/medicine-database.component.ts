@@ -30,25 +30,27 @@ type ViewMode = 'list' | 'detail' | 'edit';
       <!-- ============================================ -->
       <!-- HEADER                                       -->
       <!-- ============================================ -->
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-        <div>
-          <h1 class="text-xl font-bold text-gray-900">Medicine & Supplement Database</h1>
-          <p class="text-sm text-gray-500 mt-0.5">Community-powered, AI-verified reference database</p>
+      <div class="mb-6">
+        <div class="bg-gradient-to-r from-primary-600 to-purple-600 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h1 class="font-display text-2xl font-bold text-white">Medicine Database</h1>
+            <p class="text-sm text-white/80 mt-1">Community-powered, AI-verified reference database</p>
+          </div>
+          <button (click)="openAddNewModal()" class="min-h-[44px] px-5 py-2.5 bg-white/20 backdrop-blur-sm text-white rounded-xl text-sm font-semibold hover:bg-white/30 transition-colors shrink-0 flex items-center gap-2 border border-white/20">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+            </svg>
+            Add New
+          </button>
         </div>
-        <button (click)="openAddNewModal()" class="btn-primary shrink-0">
-          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
-          </svg>
-          + Add New
-        </button>
       </div>
 
       <!-- ============================================ -->
       <!-- SEARCH BAR                                   -->
       <!-- ============================================ -->
-      <div class="mb-5">
+      <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 mb-5">
         <div class="relative">
-          <svg class="absolute left-3.5 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <svg class="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
           </svg>
           <input
@@ -56,12 +58,12 @@ type ViewMode = 'list' | 'detail' | 'edit';
             [ngModel]="searchTerm()"
             (ngModelChange)="onSearchInput($event)"
             placeholder="Search by brand name, salt composition, or manufacturer..."
-            class="form-input !pl-11 !pr-10 w-full"
+            class="w-full pl-12 pr-10 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-gray-50"
           />
           @if (searchTerm()) {
             <button
               (click)="clearSearch()"
-              class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
+              class="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center -mr-2"
             >
               <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
@@ -75,14 +77,14 @@ type ViewMode = 'list' | 'detail' | 'edit';
       <!-- FILTER TABS + SORT                           -->
       <!-- ============================================ -->
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
-        <div class="flex items-center gap-1.5 overflow-x-auto pb-1">
+        <div class="flex items-center gap-2 overflow-x-auto pb-1 -mx-1 px-1">
           @for (tab of filterTabs; track tab.id) {
             <button
               (click)="activeFilter.set(tab.id)"
-              [class]="'px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all whitespace-nowrap ' +
+              [class]="'min-h-[44px] px-4 py-2.5 rounded-full text-xs font-medium transition-all whitespace-nowrap ' +
                 (activeFilter() === tab.id
-                  ? 'bg-primary-600 text-white shadow-sm'
-                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200')"
+                  ? 'bg-primary-600 text-white shadow-md font-semibold'
+                  : 'bg-white text-gray-600 border border-gray-200 hover:border-primary-300 hover:text-primary-600')"
             >
               {{ tab.label }}
               @if (tab.id === 'all') {
@@ -96,7 +98,7 @@ type ViewMode = 'list' | 'detail' | 'edit';
           <select
             [ngModel]="sortOption()"
             (ngModelChange)="sortOption.set($event)"
-            class="form-select !py-1.5 !text-xs !w-auto"
+            class="min-h-[44px] px-3 py-2 border border-gray-200 rounded-xl text-xs text-gray-600 focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white"
           >
             <option value="name_asc">Name A-Z</option>
             <option value="most_scanned">Most Scanned</option>
@@ -109,19 +111,31 @@ type ViewMode = 'list' | 'detail' | 'edit';
       <!-- STATS BAR                                    -->
       <!-- ============================================ -->
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
-        <div class="card p-3.5 text-center">
+        <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 text-center">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-primary-50 to-primary-100 flex items-center justify-center mx-auto mb-2">
+            <svg class="w-5 h-5 text-primary-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/></svg>
+          </div>
           <p class="text-xl font-bold text-primary-600">{{ stats().total }}</p>
           <p class="text-[11px] text-gray-500 font-medium mt-0.5">Total Medicines</p>
         </div>
-        <div class="card p-3.5 text-center">
+        <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 text-center">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-green-50 to-green-100 flex items-center justify-center mx-auto mb-2">
+            <svg class="w-5 h-5 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          </div>
           <p class="text-xl font-bold text-accent-600">{{ stats().verified }}</p>
           <p class="text-[11px] text-gray-500 font-medium mt-0.5">Verified</p>
         </div>
-        <div class="card p-3.5 text-center">
+        <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 text-center">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-50 to-blue-100 flex items-center justify-center mx-auto mb-2">
+            <svg class="w-5 h-5 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
+          </div>
           <p class="text-xl font-bold text-blue-600">{{ stats().aiIdentified }}</p>
           <p class="text-[11px] text-gray-500 font-medium mt-0.5">AI Identified</p>
         </div>
-        <div class="card p-3.5 text-center">
+        <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 text-center">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-50 to-purple-100 flex items-center justify-center mx-auto mb-2">
+            <svg class="w-5 h-5 text-purple-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          </div>
           <p class="text-xl font-bold text-purple-600">{{ stats().totalScans }}</p>
           <p class="text-[11px] text-gray-500 font-medium mt-0.5">Total Scans</p>
         </div>
@@ -133,9 +147,9 @@ type ViewMode = 'list' | 'detail' | 'edit';
       @if (loading()) {
         <div class="space-y-3">
           @for (i of [1,2,3,4,5]; track i) {
-            <div class="card p-5">
+            <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
               <div class="flex items-start gap-4">
-                <div class="w-11 h-11 bg-gray-100 rounded-xl animate-pulse"></div>
+                <div class="w-12 h-12 bg-gray-100 rounded-xl animate-pulse"></div>
                 <div class="flex-1 space-y-2.5">
                   <div class="h-4 w-48 bg-gray-100 rounded animate-pulse"></div>
                   <div class="h-3 w-72 bg-gray-50 rounded animate-pulse"></div>
@@ -155,13 +169,13 @@ type ViewMode = 'list' | 'detail' | 'edit';
         <!-- MEDICINE CARDS LIST                          -->
         <!-- ============================================ -->
         @if (filteredMedicines().length === 0) {
-          <div class="card text-center py-16">
-            <div class="w-16 h-16 mx-auto mb-4 bg-gray-100 rounded-2xl flex items-center justify-center">
+          <div class="bg-white rounded-2xl border border-gray-100 shadow-sm text-center py-16 px-6">
+            <div class="w-16 h-16 mx-auto mb-4 bg-gradient-to-br from-gray-100 to-gray-200 rounded-2xl flex items-center justify-center">
               <svg class="w-8 h-8 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
               </svg>
             </div>
-            <h3 class="text-base font-semibold text-gray-900 mb-1.5">No medicines found</h3>
+            <h3 class="text-base font-bold text-gray-900 mb-1.5">No medicines found</h3>
             <p class="text-sm text-gray-500 mb-5">
               @if (searchTerm()) {
                 No results for "{{ searchTerm() }}". Try a different search term or add a new medicine.
@@ -177,10 +191,10 @@ type ViewMode = 'list' | 'detail' | 'edit';
         } @else {
           <div class="space-y-3">
             @for (med of filteredMedicines(); track med.id) {
-              <div class="card card-hover p-5 animate-fade-in">
+              <div class="bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-md hover:border-primary-100 transition-all p-5 animate-fade-in">
                 <div class="flex items-start gap-4">
                   <!-- Icon -->
-                  <div [class]="'w-11 h-11 rounded-xl flex items-center justify-center shrink-0 text-xl ' + getMedIconBg(med)">
+                  <div [class]="'w-12 h-12 rounded-xl flex items-center justify-center shrink-0 text-xl bg-gradient-to-br ' + getMedIconBg(med)">
                     {{ getMedEmoji(med) }}
                   </div>
 
@@ -254,16 +268,16 @@ type ViewMode = 'list' | 'detail' | 'edit';
 
                     <!-- Row 5: Action Buttons -->
                     <div class="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-gray-100">
-                      <button (click)="openDetail(med)" class="btn-ghost text-xs">
-                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                      <button (click)="openDetail(med)" class="min-h-[44px] px-4 py-2 rounded-xl text-xs font-medium text-gray-600 hover:bg-gray-50 transition-colors flex items-center gap-1.5">
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                         View Details
                       </button>
-                      <button (click)="startAddToMyMedications(med)" class="btn-ghost text-xs !text-accent-700 hover:!bg-accent-50">
-                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                      <button (click)="startAddToMyMedications(med)" class="min-h-[44px] px-4 py-2 rounded-xl text-xs font-medium text-accent-700 hover:bg-accent-50 transition-colors flex items-center gap-1.5">
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
                         Add to My Medications
                       </button>
-                      <button (click)="aiEnrich(med)" class="btn-ghost text-xs !text-blue-600 hover:!bg-blue-50">
-                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
+                      <button (click)="aiEnrich(med)" class="min-h-[44px] px-4 py-2 rounded-xl text-xs font-medium text-blue-600 hover:bg-blue-50 transition-colors flex items-center gap-1.5">
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
                         AI Enrich
                       </button>
                     </div>
@@ -292,20 +306,20 @@ type ViewMode = 'list' | 'detail' | 'edit';
             (click)="$event.stopPropagation()"
           >
             <!-- Detail Header -->
-            <div class="sticky top-0 bg-white border-b border-gray-100 px-6 py-4 z-10">
+            <div class="sticky top-0 bg-gradient-to-r from-primary-600 to-purple-600 px-6 py-5 z-10">
               <div class="flex items-center justify-between">
                 <div class="flex items-center gap-3 min-w-0">
-                  <div [class]="'w-10 h-10 rounded-xl flex items-center justify-center text-lg shrink-0 ' + getMedIconBg(selectedMedicine()!)">
+                  <div [class]="'w-11 h-11 rounded-xl flex items-center justify-center text-lg shrink-0 bg-white/20 backdrop-blur-sm'">
                     {{ getMedEmoji(selectedMedicine()!) }}
                   </div>
                   <div class="min-w-0">
-                    <h2 class="text-base font-bold text-gray-900 truncate">{{ selectedMedicine()!.brand_name }}</h2>
+                    <h2 class="text-base font-bold text-white truncate">{{ selectedMedicine()!.brand_name }}</h2>
                     @if (selectedMedicine()!.manufacturer) {
-                      <p class="text-xs text-gray-400">{{ selectedMedicine()!.manufacturer }}</p>
+                      <p class="text-xs text-white/70">{{ selectedMedicine()!.manufacturer }}</p>
                     }
                   </div>
                 </div>
-                <button (click)="closeDetail()" class="btn-ghost !p-2">
+                <button (click)="closeDetail()" class="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-white/80 hover:text-white hover:bg-white/10 transition-colors">
                   <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
                   </svg>
@@ -321,7 +335,12 @@ type ViewMode = 'list' | 'detail' | 'edit';
                 <!-- EDIT MODE                  -->
                 <!-- ========================== -->
                 <div class="space-y-4">
-                  <h3 class="text-sm font-bold text-gray-700 uppercase tracking-wide">Edit Medicine</h3>
+                  <h3 class="text-sm font-bold text-gray-700 uppercase tracking-wide flex items-center gap-2">
+                    <div class="w-7 h-7 rounded-lg bg-primary-50 flex items-center justify-center flex-shrink-0">
+                      <svg class="w-3.5 h-3.5 text-primary-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                    </div>
+                    Edit Medicine
+                  </h3>
 
                   <div>
                     <label class="form-label">Brand Name *</label>
@@ -563,8 +582,13 @@ type ViewMode = 'list' | 'detail' | 'edit';
 
                 <!-- COMPOSITION SECTION -->
                 @if (selectedMedicine()!.generic_composition && selectedMedicine()!.generic_composition.length > 0) {
-                  <div class="card p-4">
-                    <h4 class="text-xs font-bold text-gray-500 uppercase tracking-wide mb-3">Composition</h4>
+                  <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
+                    <h4 class="text-xs font-bold text-gray-700 uppercase tracking-wide mb-3 flex items-center gap-2">
+                      <div class="w-7 h-7 rounded-lg bg-blue-50 flex items-center justify-center flex-shrink-0">
+                        <svg class="w-3.5 h-3.5 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/></svg>
+                      </div>
+                      Composition
+                    </h4>
                     <div class="overflow-x-auto">
                       <table class="w-full text-sm">
                         <thead>
@@ -587,8 +611,13 @@ type ViewMode = 'list' | 'detail' | 'edit';
                 }
 
                 <!-- DETAILS SECTION -->
-                <div class="card p-4">
-                  <h4 class="text-xs font-bold text-gray-500 uppercase tracking-wide mb-3">Details</h4>
+                <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
+                  <h4 class="text-xs font-bold text-gray-700 uppercase tracking-wide mb-3 flex items-center gap-2">
+                    <div class="w-7 h-7 rounded-lg bg-purple-50 flex items-center justify-center flex-shrink-0">
+                      <svg class="w-3.5 h-3.5 text-purple-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                    </div>
+                    Details
+                  </h4>
                   <div class="grid grid-cols-2 gap-3 text-sm">
                     @if (selectedMedicine()!.medication_type) {
                       <div>
@@ -652,8 +681,13 @@ type ViewMode = 'list' | 'detail' | 'edit';
                 </div>
 
                 <!-- USAGE & SAFETY SECTION -->
-                <div class="card p-4">
-                  <h4 class="text-xs font-bold text-gray-500 uppercase tracking-wide mb-3">Usage & Safety</h4>
+                <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
+                  <h4 class="text-xs font-bold text-gray-700 uppercase tracking-wide mb-3 flex items-center gap-2">
+                    <div class="w-7 h-7 rounded-lg bg-green-50 flex items-center justify-center flex-shrink-0">
+                      <svg class="w-3.5 h-3.5 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+                    </div>
+                    Usage & Safety
+                  </h4>
                   <div class="space-y-3 text-sm">
                     @if (selectedMedicine()!.common_usage) {
                       <div>
@@ -730,8 +764,13 @@ type ViewMode = 'list' | 'detail' | 'edit';
 
                 <!-- DRUG INTERACTIONS SECTION -->
                 @if (selectedMedicine()!.drug_interactions && selectedMedicine()!.drug_interactions!.length > 0) {
-                  <div class="card p-4">
-                    <h4 class="text-xs font-bold text-gray-500 uppercase tracking-wide mb-3">Drug Interactions</h4>
+                  <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
+                    <h4 class="text-xs font-bold text-gray-700 uppercase tracking-wide mb-3 flex items-center gap-2">
+                      <div class="w-7 h-7 rounded-lg bg-red-50 flex items-center justify-center flex-shrink-0">
+                        <svg class="w-3.5 h-3.5 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                      </div>
+                      Drug Interactions
+                    </h4>
                     <div class="space-y-2">
                       @for (interaction of selectedMedicine()!.drug_interactions!; track $index) {
                         <div [class]="'rounded-lg border p-3 ' + getInteractionColor(interaction.severity)">
@@ -752,8 +791,13 @@ type ViewMode = 'list' | 'detail' | 'edit';
 
                 <!-- LAB EFFECTS SECTION -->
                 @if (selectedMedicine()!.lab_effects && hasLabEffects(selectedMedicine()!)) {
-                  <div class="card p-4">
-                    <h4 class="text-xs font-bold text-gray-500 uppercase tracking-wide mb-3">Lab Effects</h4>
+                  <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
+                    <h4 class="text-xs font-bold text-gray-700 uppercase tracking-wide mb-3 flex items-center gap-2">
+                      <div class="w-7 h-7 rounded-lg bg-amber-50 flex items-center justify-center flex-shrink-0">
+                        <svg class="w-3.5 h-3.5 text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+                      </div>
+                      Lab Effects
+                    </h4>
                     <div class="grid grid-cols-2 gap-2">
                       @for (entry of getLabEffectEntries(selectedMedicine()!); track entry.key) {
                         <div class="flex items-center gap-2 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2">
@@ -770,8 +814,13 @@ type ViewMode = 'list' | 'detail' | 'edit';
                 }
 
                 <!-- META SECTION -->
-                <div class="card p-4">
-                  <h4 class="text-xs font-bold text-gray-500 uppercase tracking-wide mb-3">Meta Information</h4>
+                <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
+                  <h4 class="text-xs font-bold text-gray-700 uppercase tracking-wide mb-3 flex items-center gap-2">
+                    <div class="w-7 h-7 rounded-lg bg-gray-100 flex items-center justify-center flex-shrink-0">
+                      <svg class="w-3.5 h-3.5 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    </div>
+                    Meta Information
+                  </h4>
                   <div class="grid grid-cols-2 gap-3 text-sm">
                     @if (selectedMedicine()!.source) {
                       <div>
@@ -822,19 +871,19 @@ type ViewMode = 'list' | 'detail' | 'edit';
 
                 <!-- Detail Action Buttons -->
                 <div class="flex flex-wrap items-center gap-2 pt-4 border-t border-gray-100">
-                  <button (click)="startAddToMyMedications(selectedMedicine()!)" class="btn-primary">
+                  <button (click)="startAddToMyMedications(selectedMedicine()!)" class="min-h-[44px] px-5 py-2.5 bg-primary-600 text-white rounded-xl text-sm font-semibold hover:bg-primary-700 transition-colors shadow-sm flex items-center gap-2">
                     <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
                     Add to My Medications
                   </button>
-                  <button (click)="startEdit()" class="btn-secondary">
+                  <button (click)="startEdit()" class="min-h-[44px] px-5 py-2.5 bg-gray-100 text-gray-700 rounded-xl text-sm font-medium hover:bg-gray-200 transition-colors flex items-center gap-2">
                     <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
                     Edit
                   </button>
-                  <button (click)="aiEnrich(selectedMedicine()!)" class="btn-ghost !text-blue-600 hover:!bg-blue-50">
+                  <button (click)="aiEnrich(selectedMedicine()!)" class="min-h-[44px] px-5 py-2.5 rounded-xl text-sm font-medium text-blue-600 hover:bg-blue-50 transition-colors flex items-center gap-2">
                     <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
                     AI Enrich
                   </button>
-                  <button (click)="closeDetail()" class="btn-ghost ml-auto">Close</button>
+                  <button (click)="closeDetail()" class="min-h-[44px] px-4 py-2.5 rounded-xl text-sm font-medium text-gray-500 hover:bg-gray-50 transition-colors ml-auto">Close</button>
                 </div>
               }
             </div>

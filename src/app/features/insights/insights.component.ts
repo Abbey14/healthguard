@@ -19,8 +19,28 @@ import { SparklineComponent } from '../../shared/components/sparkline/sparkline.
       <!-- Header                                        -->
       <!-- ============================================ -->
       <div>
-        <h1 class="font-display text-2xl font-bold text-gray-900">Insights</h1>
-        <p class="text-sm text-gray-500 mt-1">AI-powered health analysis and lifestyle patterns</p>
+        <h1 class="font-display text-2xl font-bold text-gray-900">AI Insights</h1>
+        <p class="text-sm text-gray-500 mt-1">Personalized health analysis and recommendations</p>
+      </div>
+
+      <!-- ============================================ -->
+      <!-- Summary Card (gradient with Sparkles icon)    -->
+      <!-- ============================================ -->
+      <div class="rounded-2xl p-5 shadow-sm border border-white/20"
+           style="background: linear-gradient(135deg, #6366f1, #8b5cf6, #a78bfa);">
+        <div class="flex items-start gap-3">
+          <div class="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
+            <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.455 2.456L21.75 6l-1.036.259a3.375 3.375 0 00-2.455 2.456zM16.894 20.567L16.5 21.75l-.394-1.183a2.25 2.25 0 00-1.423-1.423L13.5 18.75l1.183-.394a2.25 2.25 0 001.423-1.423l.394-1.183.394 1.183a2.25 2.25 0 001.423 1.423l1.183.394-1.183.394a2.25 2.25 0 00-1.423 1.423z"/>
+            </svg>
+          </div>
+          <div class="flex-1 min-w-0">
+            <div class="text-white/90 text-xs font-semibold mb-1">Health Summary</div>
+            <div class="text-white/80 text-xs leading-relaxed">
+              Your AI-powered health analysis across nutrition, sleep, activity, stress, and biomarkers. Generate insights to see personalized recommendations.
+            </div>
+          </div>
+        </div>
       </div>
 
       <!-- ============================================ -->
@@ -28,14 +48,18 @@ import { SparklineComponent } from '../../shared/components/sparkline/sparkline.
       <!-- ============================================ -->
       <div class="flex gap-2">
         <button (click)="activeTab.set('health')"
-                class="px-3 py-1.5 rounded-lg text-xs font-medium transition-all"
-                [class]="activeTab() === 'health' ? 'bg-primary-500 text-white' : 'bg-gray-100 text-gray-600'">
-          🧠 Health AI Insights
+                class="flex items-center gap-1.5 px-4 py-2.5 rounded-full text-xs font-semibold transition-all min-h-[44px]"
+                [class]="activeTab() === 'health'
+                  ? 'bg-primary-500 text-white shadow-sm'
+                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200'">
+          <span>🧠</span> Health AI
         </button>
         <button (click)="activeTab.set('lifestyle')"
-                class="px-3 py-1.5 rounded-lg text-xs font-medium transition-all"
-                [class]="activeTab() === 'lifestyle' ? 'bg-primary-500 text-white' : 'bg-gray-100 text-gray-600'">
-          📊 Lifestyle Reports
+                class="flex items-center gap-1.5 px-4 py-2.5 rounded-full text-xs font-semibold transition-all min-h-[44px]"
+                [class]="activeTab() === 'lifestyle'
+                  ? 'bg-primary-500 text-white shadow-sm'
+                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200'">
+          <span>📊</span> Lifestyle
         </button>
       </div>
 
@@ -53,10 +77,11 @@ import { SparklineComponent } from '../../shared/components/sparkline/sparkline.
           }
           <button (click)="generateHealthInsights()"
                   [disabled]="aiGenerating() || !aiCanGenerate()"
-                  class="px-4 py-2 rounded-xl bg-primary-500 text-white text-xs font-medium hover:bg-primary-600 disabled:opacity-50 whitespace-nowrap transition-colors">
+                  class="px-5 py-3 rounded-2xl text-white text-xs font-semibold hover:opacity-90 disabled:opacity-50 whitespace-nowrap transition-all min-h-[44px] shadow-sm"
+                  style="background: linear-gradient(135deg, #6366f1, #8b5cf6);">
             @if (aiGenerating()) {
               <span class="inline-flex items-center gap-1.5">
-                <span class="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+                <span class="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
                 Analyzing...
               </span>
             } @else {
@@ -112,9 +137,15 @@ import { SparklineComponent } from '../../shared/components/sparkline/sparkline.
         @if (aiHasInsights() && !aiGenerating()) {
 
           <!-- Summary + Trend Banner -->
-          <div class="bg-gradient-to-br from-primary-50 to-blue-50 rounded-2xl border border-gray-100 shadow-sm p-4">
-            <div class="flex items-center gap-2 mb-2">
-              <span class="text-sm font-semibold" [class]="aiService.getTrendColor(aiInsights()!.overall_trend)">
+          <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 border-l-4 border-l-primary-500">
+            <div class="flex items-center gap-2 mb-2.5">
+              <div class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+                   style="background: linear-gradient(135deg, #6366f1, #8b5cf6);">
+                <svg class="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z"/>
+                </svg>
+              </div>
+              <span class="text-sm font-bold" [class]="aiService.getTrendColor(aiInsights()!.overall_trend)">
                 {{ aiService.getTrendIcon(aiInsights()!.overall_trend) }} {{ aiService.getTrendLabel(aiInsights()!.overall_trend) }} this week
               </span>
             </div>
@@ -125,24 +156,25 @@ import { SparklineComponent } from '../../shared/components/sparkline/sparkline.
           @if (aiInsights()!.risk_alerts?.length) {
             <div>
               <button (click)="toggleSection('risk_alerts')"
-                      class="flex justify-between items-center w-full text-left py-1.5">
-                <span class="text-sm font-semibold text-gray-800">⚠️ Risk Alerts</span>
+                      class="flex justify-between items-center w-full text-left py-2.5 min-h-[44px]">
+                <span class="text-sm font-bold text-gray-800">⚠️ Risk Alerts</span>
                 <span class="text-gray-400 text-xs">{{ expandedSections().has('risk_alerts') ? '▲' : '▼' }}</span>
               </button>
               @if (expandedSections().has('risk_alerts')) {
-                <div class="space-y-2 mt-1">
+                <div class="space-y-3 mt-1">
                   @for (alert of aiInsights()!.risk_alerts; track alert.title) {
-                    <div class="p-3 rounded-lg border" [class]="aiService.getSeverityColor(alert.severity)">
-                      <div class="flex items-center gap-2 mb-1">
+                    <div class="p-4 rounded-2xl border bg-white shadow-sm"
+                         [class]="alert.severity === 'high' ? 'border-l-4 border-l-red-500' : alert.severity === 'medium' ? 'border-l-4 border-l-amber-500' : 'border-l-4 border-l-blue-500'">
+                      <div class="flex items-center gap-2 mb-1.5">
                         <span class="text-sm">{{ aiService.getSeverityIcon(alert.severity) }}</span>
-                        <span class="text-xs font-semibold">{{ alert.title }}</span>
-                        <span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase ml-auto"
-                              [class]="alert.severity === 'high' ? 'bg-red-200 text-red-800' : alert.severity === 'medium' ? 'bg-amber-200 text-amber-800' : 'bg-blue-200 text-blue-800'">
+                        <span class="text-xs font-bold text-gray-900">{{ alert.title }}</span>
+                        <span class="px-2 py-0.5 rounded-full text-[9px] font-bold uppercase ml-auto"
+                              [class]="alert.severity === 'high' ? 'bg-red-100 text-red-700' : alert.severity === 'medium' ? 'bg-amber-100 text-amber-700' : 'bg-blue-100 text-blue-700'">
                           {{ alert.severity }}
                         </span>
                       </div>
-                      <div class="text-[11px] leading-relaxed mb-1.5">{{ alert.detail }}</div>
-                      <div class="text-[11px] font-medium flex items-center gap-1">
+                      <div class="text-[11px] text-gray-600 leading-relaxed mb-2">{{ alert.detail }}</div>
+                      <div class="text-[11px] font-semibold text-primary-600 flex items-center gap-1">
                         <span>→</span> {{ alert.action }}
                       </div>
                     </div>
@@ -156,23 +188,23 @@ import { SparklineComponent } from '../../shared/components/sparkline/sparkline.
           @if (aiInsights()!.cross_correlations?.length) {
             <div>
               <button (click)="toggleSection('correlations')"
-                      class="flex justify-between items-center w-full text-left py-1.5">
-                <span class="text-sm font-semibold text-gray-800">🔗 Cross-Pillar Patterns</span>
+                      class="flex justify-between items-center w-full text-left py-2.5 min-h-[44px]">
+                <span class="text-sm font-bold text-gray-800">🔗 Cross-Pillar Patterns</span>
                 <span class="text-gray-400 text-xs">{{ expandedSections().has('correlations') ? '▲' : '▼' }}</span>
               </button>
               @if (expandedSections().has('correlations')) {
-                <div class="space-y-2 mt-1">
+                <div class="space-y-3 mt-1">
                   @for (corr of aiInsights()!.cross_correlations; track corr.finding) {
-                    <div class="p-3 bg-purple-50 border border-purple-200 rounded-lg">
-                      <div class="flex items-center gap-1.5 mb-1.5">
+                    <div class="p-4 bg-white border border-gray-100 border-l-4 border-l-purple-500 rounded-2xl shadow-sm">
+                      <div class="flex flex-wrap items-center gap-1.5 mb-2">
                         @for (p of corr.pillars_involved; track p) {
-                          <span class="px-2 py-0.5 bg-purple-100 text-purple-700 rounded-full text-[9px] font-semibold">
+                          <span class="px-2.5 py-1 bg-purple-50 text-purple-700 rounded-full text-[10px] font-semibold">
                             {{ aiService.getPillarIcon(p) }} {{ aiService.getPillarLabel(p) }}
                           </span>
                         }
                       </div>
-                      <div class="text-xs text-gray-700 leading-relaxed mb-1.5">{{ corr.finding }}</div>
-                      <div class="text-[11px] text-purple-700 font-medium flex items-center gap-1">
+                      <div class="text-xs text-gray-700 leading-relaxed mb-2">{{ corr.finding }}</div>
+                      <div class="text-[11px] text-purple-600 font-semibold flex items-center gap-1">
                         <span>→</span> {{ corr.action }}
                       </div>
                     </div>
@@ -186,33 +218,34 @@ import { SparklineComponent } from '../../shared/components/sparkline/sparkline.
           @if (aiInsights()!.pillar_insights?.length) {
             <div>
               <button (click)="toggleSection('pillar_insights')"
-                      class="flex justify-between items-center w-full text-left py-1.5">
-                <span class="text-sm font-semibold text-gray-800">📋 Pillar Insights</span>
+                      class="flex justify-between items-center w-full text-left py-2.5 min-h-[44px]">
+                <span class="text-sm font-bold text-gray-800">📋 Pillar Insights</span>
                 <span class="text-gray-400 text-xs">{{ expandedSections().has('pillar_insights') ? '▲' : '▼' }}</span>
               </button>
               @if (expandedSections().has('pillar_insights')) {
-                <div class="space-y-2 mt-1">
+                <div class="space-y-3 mt-1">
                   @for (pi of aiInsights()!.pillar_insights; track pi.pillar) {
-                    <div class="p-3 rounded-lg border" [class]="aiService.getPillarStatusColor(pi.status)">
-                      <div class="flex items-center justify-between mb-1.5">
-                        <span class="text-xs font-semibold flex items-center gap-1.5">
+                    <div class="p-4 bg-white rounded-2xl border border-gray-100 shadow-sm"
+                         [class]="pi.status === 'excellent' ? 'border-l-4 border-l-green-500' : pi.status === 'good' ? 'border-l-4 border-l-blue-500' : pi.status === 'needs_attention' ? 'border-l-4 border-l-amber-500' : 'border-l-4 border-l-red-500'">
+                      <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-bold text-gray-900 flex items-center gap-1.5">
                           {{ aiService.getPillarIcon(pi.pillar) }} {{ aiService.getPillarLabel(pi.pillar) }}
                         </span>
-                        <span class="px-2 py-0.5 rounded-full text-[9px] font-bold capitalize"
+                        <span class="px-2.5 py-0.5 rounded-full text-[9px] font-bold capitalize"
                               [class]="pi.status === 'excellent' ? 'bg-green-100 text-green-700' : pi.status === 'good' ? 'bg-blue-100 text-blue-700' : pi.status === 'needs_attention' ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-700'">
                           {{ pi.status === 'needs_attention' ? 'Needs Attention' : pi.status }}
                         </span>
                       </div>
-                      <div class="text-[11px] text-gray-700 leading-relaxed mb-1.5">{{ pi.insight }}</div>
-                      <div class="text-[11px] font-medium flex items-start gap-1">
+                      <div class="text-[11px] text-gray-600 leading-relaxed mb-2">{{ pi.insight }}</div>
+                      <div class="text-[11px] font-semibold text-primary-600 flex items-start gap-1">
                         <span class="shrink-0">💡</span>
                         <span>{{ pi.recommendation }}</span>
                       </div>
                       @if (pi.related_pillars?.length) {
-                        <div class="mt-1.5 flex items-center gap-1">
+                        <div class="mt-2 flex flex-wrap items-center gap-1.5">
                           <span class="text-[9px] text-gray-400">Affects:</span>
                           @for (rp of pi.related_pillars; track rp) {
-                            <span class="text-[9px] text-gray-500">{{ aiService.getPillarIcon(rp) }} {{ aiService.getPillarLabel(rp) }}</span>
+                            <span class="text-[9px] text-gray-500 bg-gray-50 px-1.5 py-0.5 rounded-full">{{ aiService.getPillarIcon(rp) }} {{ aiService.getPillarLabel(rp) }}</span>
                           }
                         </div>
                       }
@@ -227,14 +260,14 @@ import { SparklineComponent } from '../../shared/components/sparkline/sparkline.
           @if (aiInsights()!.positive_highlights?.length) {
             <div>
               <button (click)="toggleSection('positives')"
-                      class="flex justify-between items-center w-full text-left py-1.5">
-                <span class="text-sm font-semibold text-gray-800">✅ Positive Highlights</span>
+                      class="flex justify-between items-center w-full text-left py-2.5 min-h-[44px]">
+                <span class="text-sm font-bold text-gray-800">✅ Positive Highlights</span>
                 <span class="text-gray-400 text-xs">{{ expandedSections().has('positives') ? '▲' : '▼' }}</span>
               </button>
               @if (expandedSections().has('positives')) {
-                <div class="space-y-1.5 mt-1">
+                <div class="space-y-2.5 mt-1">
                   @for (highlight of aiInsights()!.positive_highlights; track highlight) {
-                    <div class="flex items-start gap-2 p-2.5 bg-green-50 border border-green-200 rounded-lg">
+                    <div class="flex items-start gap-2.5 p-3.5 bg-white border border-gray-100 border-l-4 border-l-green-500 rounded-2xl shadow-sm">
                       <span class="text-sm shrink-0">✨</span>
                       <span class="text-xs text-gray-700 leading-relaxed">{{ highlight }}</span>
                     </div>
@@ -248,20 +281,20 @@ import { SparklineComponent } from '../../shared/components/sparkline/sparkline.
           @if (aiInsights()!.weekly_goals?.length) {
             <div>
               <button (click)="toggleSection('goals')"
-                      class="flex justify-between items-center w-full text-left py-1.5">
-                <span class="text-sm font-semibold text-gray-800">🎯 This Week's Goals</span>
+                      class="flex justify-between items-center w-full text-left py-2.5 min-h-[44px]">
+                <span class="text-sm font-bold text-gray-800">🎯 This Week's Goals</span>
                 <span class="text-gray-400 text-xs">{{ expandedSections().has('goals') ? '▲' : '▼' }}</span>
               </button>
               @if (expandedSections().has('goals')) {
-                <div class="space-y-2 mt-1">
+                <div class="space-y-3 mt-1">
                   @for (goal of aiInsights()!.weekly_goals; track goal.goal) {
-                    <div class="flex gap-2.5 p-3 bg-white rounded-2xl border border-gray-100 shadow-sm">
-                      <span class="text-sm shrink-0">{{ aiService.getPillarIcon(goal.pillar) }}</span>
+                    <div class="flex gap-3 p-4 bg-white rounded-2xl border border-gray-100 border-l-4 border-l-indigo-500 shadow-sm">
+                      <span class="text-lg shrink-0">{{ aiService.getPillarIcon(goal.pillar) }}</span>
                       <div class="flex-1 min-w-0">
-                        <div class="text-xs font-medium text-gray-800">{{ goal.goal }}</div>
-                        <div class="text-[10px] text-gray-400 mt-0.5">{{ goal.rationale }}</div>
+                        <div class="text-xs font-semibold text-gray-900">{{ goal.goal }}</div>
+                        <div class="text-[10px] text-gray-400 mt-0.5 leading-relaxed">{{ goal.rationale }}</div>
                       </div>
-                      <span class="px-2 py-0.5 bg-gray-100 text-gray-500 rounded-full text-[9px] h-fit shrink-0">
+                      <span class="px-2.5 py-1 bg-indigo-50 text-indigo-600 rounded-full text-[9px] font-semibold h-fit shrink-0">
                         {{ aiService.getPillarLabel(goal.pillar) }}
                       </span>
                     </div>
@@ -275,8 +308,8 @@ import { SparklineComponent } from '../../shared/components/sparkline/sparkline.
           @if (aiInsights()!.data_gaps?.length) {
             <div>
               <button (click)="toggleSection('data_gaps')"
-                      class="flex justify-between items-center w-full text-left py-1.5">
-                <span class="text-sm font-semibold text-gray-800">📊 Data Gaps</span>
+                      class="flex justify-between items-center w-full text-left py-2.5 min-h-[44px]">
+                <span class="text-sm font-bold text-gray-800">📊 Data Gaps</span>
                 <span class="text-gray-400 text-xs">{{ expandedSections().has('data_gaps') ? '▲' : '▼' }}</span>
               </button>
               @if (expandedSections().has('data_gaps')) {
@@ -335,13 +368,17 @@ import { SparklineComponent } from '../../shared/components/sparkline/sparkline.
           <!-- Weekly / Monthly toggle -->
           <div class="flex gap-2">
             <button (click)="switchPeriodType('weekly')"
-                    class="px-3 py-1.5 rounded-lg text-xs font-medium transition-all"
-                    [class]="periodType() === 'weekly' ? 'bg-primary-500 text-white' : 'bg-gray-100 text-gray-600'">
+                    class="flex items-center gap-1.5 px-4 py-2.5 rounded-full text-xs font-semibold transition-all min-h-[44px]"
+                    [class]="periodType() === 'weekly'
+                      ? 'bg-primary-500 text-white shadow-sm'
+                      : 'bg-gray-100 text-gray-600 hover:bg-gray-200'">
               Weekly
             </button>
             <button (click)="switchPeriodType('monthly')"
-                    class="px-3 py-1.5 rounded-lg text-xs font-medium transition-all"
-                    [class]="periodType() === 'monthly' ? 'bg-primary-500 text-white' : 'bg-gray-100 text-gray-600'">
+                    class="flex items-center gap-1.5 px-4 py-2.5 rounded-full text-xs font-semibold transition-all min-h-[44px]"
+                    [class]="periodType() === 'monthly'
+                      ? 'bg-primary-500 text-white shadow-sm'
+                      : 'bg-gray-100 text-gray-600 hover:bg-gray-200'">
               Monthly
             </button>
           </div>
@@ -349,7 +386,7 @@ import { SparklineComponent } from '../../shared/components/sparkline/sparkline.
           <!-- Period dropdown -->
           <select [ngModel]="selectedPeriodIndex()"
                   (ngModelChange)="onPeriodChange($event)"
-                  class="px-3 py-2 rounded-xl bg-white border border-gray-100 text-xs font-medium text-gray-700 cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary-400">
+                  class="px-4 py-2.5 rounded-2xl bg-white border border-gray-200 text-xs font-medium text-gray-700 cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary-400 min-h-[44px]">
             @for (period of availablePeriods(); track period.start; let i = $index) {
               <option [value]="i">{{ period.label }}</option>
             }
@@ -357,10 +394,11 @@ import { SparklineComponent } from '../../shared/components/sparkline/sparkline.
 
           <!-- Generate button -->
           <button (click)="generateReport()" [disabled]="generating()"
-                  class="px-4 py-2 rounded-xl bg-primary-500 text-white text-xs font-medium hover:bg-primary-600 disabled:opacity-50 ml-auto whitespace-nowrap transition-colors">
+                  class="px-5 py-3 rounded-2xl text-white text-xs font-semibold hover:opacity-90 disabled:opacity-50 ml-auto whitespace-nowrap transition-all min-h-[44px] shadow-sm"
+                  style="background: linear-gradient(135deg, #6366f1, #8b5cf6);">
             @if (generating()) {
               <span class="inline-flex items-center gap-1.5">
-                <span class="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+                <span class="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
                 Generating...
               </span>
             } @else {
@@ -513,8 +551,16 @@ import { SparklineComponent } from '../../shared/components/sparkline/sparkline.
 
           <!-- AI Summary -->
           @if (summary()!.ai_insights?.summary) {
-            <div class="bg-gradient-to-br from-primary-50 to-blue-50 rounded-2xl border border-gray-100 shadow-sm p-4">
-              <div class="text-xs text-blue-800 leading-relaxed">{{ summary()!.ai_insights!.summary }}</div>
+            <div class="bg-white rounded-2xl border border-gray-100 border-l-4 border-l-blue-500 shadow-sm p-4">
+              <div class="flex items-start gap-2.5">
+                <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
+                     style="background: linear-gradient(135deg, #3b82f6, #6366f1);">
+                  <svg class="w-3.5 h-3.5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z"/>
+                  </svg>
+                </div>
+                <div class="text-xs text-gray-700 leading-relaxed">{{ summary()!.ai_insights!.summary }}</div>
+              </div>
             </div>
           }
 
@@ -522,15 +568,15 @@ import { SparklineComponent } from '../../shared/components/sparkline/sparkline.
           @if (summary()!.ai_insights?.highlights?.length) {
             <div>
               <button (click)="toggleSection('highlights')"
-                      class="flex justify-between items-center w-full text-left py-1.5">
-                <span class="text-sm font-semibold text-gray-800">✨ Highlights</span>
+                      class="flex justify-between items-center w-full text-left py-2.5 min-h-[44px]">
+                <span class="text-sm font-bold text-gray-800">✨ Highlights</span>
                 <span class="text-gray-400 text-xs">{{ expandedSections().has('highlights') ? '▲' : '▼' }}</span>
               </button>
               @if (expandedSections().has('highlights')) {
-                <div class="space-y-2 mt-1">
+                <div class="space-y-2.5 mt-1">
                   @for (h of summary()!.ai_insights!.highlights; track h.text) {
-                    <div class="flex items-start gap-2 p-2.5 rounded-lg"
-                         [class]="h.type === 'positive' ? 'bg-green-50 border border-green-200' : h.type === 'warning' ? 'bg-amber-50 border border-amber-200' : 'bg-gray-50 border border-gray-200'">
+                    <div class="flex items-start gap-2.5 p-3.5 bg-white rounded-2xl border border-gray-100 shadow-sm"
+                         [class]="h.type === 'positive' ? 'border-l-4 border-l-green-500' : h.type === 'warning' ? 'border-l-4 border-l-amber-500' : 'border-l-4 border-l-gray-400'">
                       <span class="text-sm shrink-0">{{ h.emoji || (h.type === 'positive' ? '✅' : h.type === 'warning' ? '⚠️' : 'ℹ️') }}</span>
                       <span class="text-xs text-gray-700 leading-relaxed">{{ h.text }}</span>
                     </div>
@@ -544,24 +590,24 @@ import { SparklineComponent } from '../../shared/components/sparkline/sparkline.
           @if (summary()!.ai_insights?.correlations?.length) {
             <div>
               <button (click)="toggleSection('lifestyle_correlations')"
-                      class="flex justify-between items-center w-full text-left py-1.5">
-                <span class="text-sm font-semibold text-gray-800">🔗 Correlations Found</span>
+                      class="flex justify-between items-center w-full text-left py-2.5 min-h-[44px]">
+                <span class="text-sm font-bold text-gray-800">🔗 Correlations Found</span>
                 <span class="text-gray-400 text-xs">{{ expandedSections().has('lifestyle_correlations') ? '▲' : '▼' }}</span>
               </button>
               @if (expandedSections().has('lifestyle_correlations')) {
-                <div class="space-y-2 mt-1">
+                <div class="space-y-3 mt-1">
                   @for (c of summary()!.ai_insights!.correlations; track c.description) {
-                    <div class="p-2.5 bg-purple-50 border border-purple-200 rounded-lg">
-                      <div class="flex items-center gap-1.5 mb-1">
-                        <span class="px-2 py-0.5 rounded-full text-[9px] font-semibold text-white"
+                    <div class="p-4 bg-white border border-gray-100 border-l-4 border-l-purple-500 rounded-2xl shadow-sm">
+                      <div class="flex items-center gap-2 mb-1.5">
+                        <span class="px-2.5 py-0.5 rounded-full text-[9px] font-bold text-white"
                               [class]="c.strength === 'strong' ? 'bg-green-500' : c.strength === 'moderate' ? 'bg-amber-500' : 'bg-gray-400'">
                           {{ c.strength | uppercase }}
                         </span>
-                        <span class="text-[10px] text-purple-600">{{ c.metrics?.join(' ↔ ') }}</span>
+                        <span class="text-[10px] text-purple-600 font-medium">{{ c.metrics?.join(' ↔ ') }}</span>
                       </div>
-                      <div class="text-xs text-gray-700">{{ c.description }}</div>
+                      <div class="text-xs text-gray-700 leading-relaxed">{{ c.description }}</div>
                       @if (c.evidence) {
-                        <div class="text-[10px] text-gray-400 mt-1">📎 {{ c.evidence }}</div>
+                        <div class="text-[10px] text-gray-400 mt-1.5">📎 {{ c.evidence }}</div>
                       }
                     </div>
                   }
@@ -574,22 +620,23 @@ import { SparklineComponent } from '../../shared/components/sparkline/sparkline.
           @if (summary()!.ai_insights?.recommendations?.length) {
             <div>
               <button (click)="toggleSection('recommendations')"
-                      class="flex justify-between items-center w-full text-left py-1.5">
-                <span class="text-sm font-semibold text-gray-800">💡 Recommendations</span>
+                      class="flex justify-between items-center w-full text-left py-2.5 min-h-[44px]">
+                <span class="text-sm font-bold text-gray-800">💡 Recommendations</span>
                 <span class="text-gray-400 text-xs">{{ expandedSections().has('recommendations') ? '▲' : '▼' }}</span>
               </button>
               @if (expandedSections().has('recommendations')) {
-                <div class="space-y-2 mt-1">
+                <div class="space-y-3 mt-1">
                   @for (r of summary()!.ai_insights!.recommendations; track r.text) {
-                    <div class="flex gap-2.5 p-3 bg-white rounded-2xl border border-gray-100 shadow-sm">
-                      <span class="text-sm shrink-0">{{ r.emoji || '💡' }}</span>
+                    <div class="flex gap-3 p-4 bg-white rounded-2xl border border-gray-100 shadow-sm"
+                         [class]="r.priority === 'high' ? 'border-l-4 border-l-red-500' : r.priority === 'medium' ? 'border-l-4 border-l-amber-500' : 'border-l-4 border-l-green-500'">
+                      <span class="text-lg shrink-0">{{ r.emoji || '💡' }}</span>
                       <div class="flex-1 min-w-0">
-                        <div class="text-xs font-medium text-gray-800">{{ r.text }}</div>
+                        <div class="text-xs font-semibold text-gray-900">{{ r.text }}</div>
                         @if (r.reasoning) {
-                          <div class="text-[10px] text-gray-400 mt-0.5">{{ r.reasoning }}</div>
+                          <div class="text-[10px] text-gray-400 mt-0.5 leading-relaxed">{{ r.reasoning }}</div>
                         }
                       </div>
-                      <span class="px-2 py-0.5 rounded-full text-[9px] font-semibold h-fit shrink-0"
+                      <span class="px-2.5 py-1 rounded-full text-[9px] font-bold h-fit shrink-0"
                             [class]="r.priority === 'high' ? 'bg-red-50 text-red-600' : r.priority === 'medium' ? 'bg-amber-50 text-amber-600' : 'bg-green-50 text-green-600'">
                         {{ r.priority | uppercase }}
                       </span>
@@ -604,18 +651,18 @@ import { SparklineComponent } from '../../shared/components/sparkline/sparkline.
           @if (summary()!.ai_insights?.patterns?.length) {
             <div>
               <button (click)="toggleSection('patterns')"
-                      class="flex justify-between items-center w-full text-left py-1.5">
-                <span class="text-sm font-semibold text-gray-800">🔍 Patterns Detected</span>
+                      class="flex justify-between items-center w-full text-left py-2.5 min-h-[44px]">
+                <span class="text-sm font-bold text-gray-800">🔍 Patterns Detected</span>
                 <span class="text-gray-400 text-xs">{{ expandedSections().has('patterns') ? '▲' : '▼' }}</span>
               </button>
               @if (expandedSections().has('patterns')) {
-                <div class="flex flex-wrap gap-2 mt-1">
+                <div class="flex flex-wrap gap-3 mt-1">
                   @for (p of summary()!.ai_insights!.patterns; track p.description) {
-                    <div class="p-2.5 bg-gray-50 border border-gray-200 rounded-lg flex-1 min-w-[240px]">
-                      <div class="text-[10px] text-gray-400 uppercase mb-1">{{ getCategoryIcon(p.category) }} {{ p.category }}</div>
-                      <div class="text-xs text-gray-700">{{ p.description }}</div>
+                    <div class="p-4 bg-white border border-gray-100 border-l-4 border-l-cyan-500 rounded-2xl shadow-sm flex-1 min-w-[240px]">
+                      <div class="text-[10px] text-gray-400 uppercase font-semibold mb-1.5">{{ getCategoryIcon(p.category) }} {{ p.category }}</div>
+                      <div class="text-xs text-gray-700 leading-relaxed">{{ p.description }}</div>
                       @if (p.days_affected) {
-                        <div class="text-[10px] text-gray-400 mt-1">📅 {{ p.days_affected }}</div>
+                        <div class="text-[10px] text-gray-400 mt-1.5">📅 {{ p.days_affected }}</div>
                       }
                     </div>
                   }

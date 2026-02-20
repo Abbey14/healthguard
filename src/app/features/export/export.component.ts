@@ -9,76 +9,120 @@ import { SafePipe } from '../../shared/pipes/safe.pipe';
   standalone: true,
   imports: [SafePipe],
   template: `
-    <div class="space-y-6 animate-fade-in">
+    <div class="space-y-5 animate-fade-in">
 
       <!-- ============================================ -->
       <!-- Header                                        -->
       <!-- ============================================ -->
       <div>
-        <h1 class="text-xl font-bold text-gray-900 flex items-center gap-2">
-          <svg class="w-6 h-6 text-primary-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-          </svg>
-          Export Health Report
+        <h1 class="font-display text-2xl font-bold text-gray-900 flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-primary-500 to-primary-700 flex items-center justify-center shadow-md">
+            <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+            </svg>
+          </div>
+          Export Data
         </h1>
-        <p class="text-xs text-gray-500 mt-0.5">
-          Generate a comprehensive PDF to share with your doctor or keep for your records.
+        <p class="text-sm text-gray-500 mt-1 ml-[52px]">
+          Download your health data as a PDF report
         </p>
+      </div>
+
+      <!-- ============================================ -->
+      <!-- Your Data, Your Control Card                  -->
+      <!-- ============================================ -->
+      <div class="rounded-2xl p-5 relative overflow-hidden" style="background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 50%, #c7d2fe 100%);">
+        <div class="absolute top-0 right-0 w-32 h-32 rounded-full opacity-20" style="background: radial-gradient(circle, #818cf8 0%, transparent 70%); transform: translate(30%, -30%);"></div>
+        <div class="flex items-start gap-4 relative z-10">
+          <div class="w-12 h-12 rounded-2xl bg-white/80 backdrop-blur flex items-center justify-center shadow-sm shrink-0">
+            <svg class="w-6 h-6 text-primary-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3M3 17v3a2 2 0 002 2h14a2 2 0 002-2v-3"/>
+            </svg>
+          </div>
+          <div class="flex-1 min-w-0">
+            <h3 class="text-base font-bold text-gray-900">Your Data, Your Control</h3>
+            <p class="text-sm text-gray-600 mt-1 leading-relaxed">
+              Export your health data as a comprehensive PDF. Share it with your doctor or keep it for your personal records. Everything is processed on your device.
+            </p>
+          </div>
+        </div>
       </div>
 
       <!-- ============================================ -->
       <!-- Loading State                                 -->
       <!-- ============================================ -->
       @if (isLoading()) {
-        <div class="card p-6">
+        <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
           <div class="flex items-center gap-4">
-            <div class="w-10 h-10 flex items-center justify-center">
-              <div class="w-8 h-8 border-3 border-primary-200 border-t-primary-600 rounded-full animate-spin"></div>
+            <div class="w-12 h-12 rounded-xl bg-primary-50 flex items-center justify-center shrink-0">
+              <div class="w-7 h-7 border-3 border-primary-200 border-t-primary-600 rounded-full animate-spin"></div>
             </div>
-            <div class="flex-1">
-              <p class="text-sm font-medium text-gray-800">{{ loadingStep() }}</p>
-              <div class="mt-2 h-2 bg-gray-100 rounded-full overflow-hidden">
+            <div class="flex-1 min-w-0">
+              <p class="text-sm font-semibold text-gray-800">{{ loadingStep() }}</p>
+              <div class="mt-2.5 h-2.5 bg-gray-100 rounded-full overflow-hidden">
                 <div class="h-full bg-gradient-to-r from-primary-400 to-primary-600 rounded-full transition-all duration-500"
                   [style.width.%]="loadingProgress()"></div>
               </div>
-              <p class="text-[10px] text-gray-400 mt-1">{{ loadingProgress() }}% complete</p>
+              <p class="text-xs text-gray-400 mt-1.5">{{ loadingProgress() }}% complete</p>
             </div>
           </div>
         </div>
       }
 
       <!-- ============================================ -->
-      <!-- Report Preview                                -->
+      <!-- Report Sections (Selectable Cards)            -->
       <!-- ============================================ -->
       @if (!isLoading() && reportData()) {
-        <div class="card p-5">
-          <h2 class="text-sm font-bold text-gray-800 mb-3">Your report will include:</h2>
+        <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
+          <h2 class="text-base font-bold text-gray-900 mb-1">Report Sections</h2>
+          <p class="text-sm text-gray-500 mb-4">Your report will include the following data</p>
 
-          <div class="space-y-2">
+          <div class="space-y-2.5">
             @for (section of sections(); track section.name) {
-              <div class="flex items-center gap-3 py-1.5 px-2 rounded-lg"
-                [class]="section.available ? 'bg-green-50/60' : 'bg-gray-50'">
-                <span class="text-base">{{ section.icon }}</span>
-                <span class="text-xs font-medium flex-1"
-                  [class]="section.available ? 'text-gray-800' : 'text-gray-400'">
-                  {{ section.name }}
-                </span>
-                @if (section.count) {
-                  <span class="text-[10px] font-medium text-gray-500 bg-white px-2 py-0.5 rounded-full border border-gray-100">
-                    {{ section.count }}
-                  </span>
-                }
-                <span class="text-sm">
-                  {{ section.available ? '\u2705' : '\u2796' }}
-                </span>
+              <div class="flex items-center gap-3.5 p-3.5 rounded-xl border-2 transition-all"
+                [class]="section.available
+                  ? 'bg-white border-primary-200 ring-1 ring-primary-100 shadow-sm'
+                  : 'bg-gray-50/60 border-gray-100 opacity-60'">
+                <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
+                  [class]="section.available ? 'bg-primary-50' : 'bg-gray-100'">
+                  <span class="text-lg">{{ section.icon }}</span>
+                </div>
+                <div class="flex-1 min-w-0">
+                  <div class="text-sm font-semibold"
+                    [class]="section.available ? 'text-gray-900' : 'text-gray-400'">
+                    {{ section.name }}
+                  </div>
+                  @if (section.count) {
+                    <div class="text-xs text-gray-500 mt-0.5">{{ section.count }}</div>
+                  }
+                </div>
+                <div class="shrink-0">
+                  @if (section.available) {
+                    <div class="w-6 h-6 rounded-full bg-green-100 flex items-center justify-center">
+                      <svg class="w-3.5 h-3.5 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+                      </svg>
+                    </div>
+                  } @else {
+                    <div class="w-6 h-6 rounded-full bg-gray-100 flex items-center justify-center">
+                      <svg class="w-3.5 h-3.5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M20 12H4"/>
+                      </svg>
+                    </div>
+                  }
+                </div>
               </div>
             }
           </div>
 
-          <div class="flex items-start gap-2 mt-4 p-2.5 bg-blue-50 rounded-lg">
-            <span class="text-xs shrink-0">ℹ️</span>
-            <p class="text-[10px] text-blue-700 leading-relaxed">
-              Sections with no data will be automatically skipped. The PDF is generated entirely on your device — no data is sent to external servers.
+          <div class="flex items-start gap-3 mt-5 p-3.5 bg-blue-50/80 rounded-xl border border-blue-100">
+            <div class="w-8 h-8 rounded-lg bg-blue-100 flex items-center justify-center shrink-0">
+              <svg class="w-4 h-4 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+              </svg>
+            </div>
+            <p class="text-xs text-blue-700 leading-relaxed">
+              Sections with no data will be automatically skipped. The PDF is generated entirely on your device -- no data is sent to external servers.
             </p>
           </div>
         </div>
@@ -86,46 +130,53 @@ import { SafePipe } from '../../shared/pipes/safe.pipe';
         <!-- ============================================ -->
         <!-- Action Buttons                                -->
         <!-- ============================================ -->
-        <div class="flex flex-col sm:flex-row gap-3">
-          <button (click)="downloadPdf()"
-            [disabled]="isGenerating()"
-            class="flex-1 flex items-center justify-center gap-2 px-5 py-3 bg-primary-600 text-white rounded-xl text-sm font-semibold hover:bg-primary-700 disabled:opacity-50 transition-colors shadow-sm">
-            @if (isGenerating() && generatingMode() === 'download') {
-              <div class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-              Generating PDF...
-            } @else {
-              <svg class="w-4.5 h-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3M3 17v3a2 2 0 002 2h14a2 2 0 002-2v-3"/>
-              </svg>
-              Download PDF
-            }
-          </button>
+        <button (click)="downloadPdf()"
+          [disabled]="isGenerating()"
+          class="w-full flex items-center justify-center gap-2.5 px-6 py-4 rounded-2xl text-white text-base font-bold shadow-lg disabled:opacity-50 transition-all active:scale-[0.98]"
+          style="background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%); min-height: 52px;">
+          @if (isGenerating() && generatingMode() === 'download') {
+            <div class="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+            Generating PDF...
+          } @else {
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3M3 17v3a2 2 0 002 2h14a2 2 0 002-2v-3"/>
+            </svg>
+            Export {{ availableSectionCount() }} Sections as PDF
+          }
+        </button>
 
-          <button (click)="previewPdf()"
-            [disabled]="isGenerating()"
-            class="flex-1 flex items-center justify-center gap-2 px-5 py-3 bg-white border border-gray-200 text-gray-700 rounded-xl text-sm font-semibold hover:bg-gray-50 disabled:opacity-50 transition-colors">
-            @if (isGenerating() && generatingMode() === 'preview') {
-              <div class="w-4 h-4 border-2 border-primary-400 border-t-transparent rounded-full animate-spin"></div>
-              Generating Preview...
-            } @else {
-              <svg class="w-4.5 h-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
-                <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
-              </svg>
-              Preview PDF
-            }
-          </button>
-        </div>
+        <button (click)="previewPdf()"
+          [disabled]="isGenerating()"
+          class="w-full flex items-center justify-center gap-2.5 px-6 py-3.5 bg-white border-2 border-gray-200 text-gray-700 rounded-2xl text-sm font-semibold hover:bg-gray-50 disabled:opacity-50 transition-all active:scale-[0.98]"
+          style="min-height: 48px;">
+          @if (isGenerating() && generatingMode() === 'preview') {
+            <div class="w-4 h-4 border-2 border-primary-400 border-t-transparent rounded-full animate-spin"></div>
+            Generating Preview...
+          } @else {
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+              <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+            </svg>
+            Preview PDF
+          }
+        </button>
       }
 
       <!-- ============================================ -->
       <!-- Error State                                   -->
       <!-- ============================================ -->
       @if (!isLoading() && loadError()) {
-        <div class="card p-5 text-center">
-          <p class="text-sm text-red-600 font-medium mb-3">\u274C Failed to load report data</p>
+        <div class="bg-white rounded-2xl border border-red-100 shadow-sm p-6 text-center">
+          <div class="w-12 h-12 rounded-2xl bg-red-50 flex items-center justify-center mx-auto mb-3">
+            <svg class="w-6 h-6 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z"/>
+            </svg>
+          </div>
+          <p class="text-sm font-semibold text-gray-900 mb-1">Failed to load report data</p>
           <p class="text-xs text-gray-500 mb-4">{{ loadError() }}</p>
-          <button (click)="loadReportData()" class="px-4 py-2 bg-primary-600 text-white rounded-lg text-xs font-medium hover:bg-primary-700">
+          <button (click)="loadReportData()"
+            class="px-6 py-3 bg-primary-600 text-white rounded-xl text-sm font-semibold hover:bg-primary-700 transition-colors"
+            style="min-height: 44px;">
             Try Again
           </button>
         </div>
@@ -135,46 +186,64 @@ import { SafePipe } from '../../shared/pipes/safe.pipe';
       <!-- PDF Preview Modal                             -->
       <!-- ============================================ -->
       @if (previewUrl()) {
-        <div class="fixed inset-0 bg-black/70 z-50 flex flex-col p-4 lg:p-6">
-          <div class="flex items-center justify-between mb-3">
-            <span class="text-white text-sm font-semibold">PDF Preview</span>
-            <div class="flex gap-2">
+        <div class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex flex-col p-4 lg:p-6">
+          <div class="flex items-center justify-between mb-4">
+            <span class="text-white text-base font-bold">PDF Preview</span>
+            <div class="flex gap-2.5">
               <button (click)="downloadPdf()"
-                class="px-3 py-1.5 bg-primary-600 text-white rounded-lg text-xs font-medium hover:bg-primary-700 flex items-center gap-1.5">
-                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                class="px-4 py-2.5 bg-primary-600 text-white rounded-xl text-sm font-semibold hover:bg-primary-700 flex items-center gap-2 transition-colors"
+                style="min-height: 44px;">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3M3 17v3a2 2 0 002 2h14a2 2 0 002-2v-3"/>
                 </svg>
                 Download
               </button>
               <button (click)="closePreview()"
-                class="px-3 py-1.5 bg-gray-600 text-white rounded-lg text-xs font-medium hover:bg-gray-500">
-                \u2715 Close
+                class="px-4 py-2.5 bg-white/20 text-white rounded-xl text-sm font-semibold hover:bg-white/30 transition-colors"
+                style="min-height: 44px;">
+                Close
               </button>
             </div>
           </div>
           <iframe
             [src]="previewUrl()! | safe:'resourceUrl'"
-            class="flex-1 border-0 rounded-lg bg-white"
+            class="flex-1 border-0 rounded-2xl bg-white shadow-2xl"
           ></iframe>
         </div>
       }
 
       <!-- ============================================ -->
-      <!-- Info Card                                     -->
+      <!-- Share With Doctor Card                        -->
       <!-- ============================================ -->
       @if (!isLoading() && reportData()) {
-        <div class="card p-4">
-          <div class="flex items-start gap-3">
-            <span class="text-lg shrink-0">🩺</span>
-            <div>
-              <p class="text-xs font-semibold text-gray-700">Share with your doctor</p>
-              <p class="text-[10px] text-gray-500 mt-0.5 leading-relaxed">
-                This PDF report contains a comprehensive summary of your health data, including biomarker trends, diagnosis findings, treatment plans, and adherence statistics. Print it or email it to your healthcare provider for a thorough review.
+        <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
+          <div class="flex items-start gap-3.5">
+            <div class="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center shrink-0">
+              <svg class="w-5 h-5 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/>
+              </svg>
+            </div>
+            <div class="flex-1 min-w-0">
+              <p class="text-sm font-bold text-gray-900">Share with your doctor</p>
+              <p class="text-xs text-gray-500 mt-1 leading-relaxed">
+                This PDF includes biomarker trends, diagnosis findings, treatment plans, and adherence statistics. Print it or email it to your healthcare provider.
               </p>
             </div>
           </div>
         </div>
       }
+
+      <!-- ============================================ -->
+      <!-- Privacy Note                                  -->
+      <!-- ============================================ -->
+      <div class="flex items-center justify-center gap-2 py-3">
+        <svg class="w-4 h-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+        </svg>
+        <p class="text-xs text-gray-400">
+          Your data stays on your device. Nothing is uploaded to external servers.
+        </p>
+      </div>
 
     </div>
   `,
@@ -205,6 +274,8 @@ export class ExportComponent implements OnInit {
       { name: 'Body composition', available: !!r.body_composition?.latest, count: r.body_composition ? `${r.body_composition.scans} scans` : '', icon: '⚖️' },
     ];
   });
+
+  availableSectionCount = computed(() => this.sections().filter(s => s.available).length);
 
   constructor(
     private reportExportService: ReportExportService,
