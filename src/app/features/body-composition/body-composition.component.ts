@@ -41,7 +41,7 @@ const UNIT_STORAGE_KEY = 'hg-unit-system';
     <!-- Page Header -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
       <div>
-        <h1 class="text-2xl font-bold text-gray-900">Body Composition</h1>
+        <h1 class="font-display text-2xl font-bold text-gray-900">Body Composition</h1>
         <p class="text-xs sm:text-sm text-gray-500 mt-1">Track your body composition metrics and trends</p>
       </div>
       @if (viewState() === 'dashboard' || (!loading() && entries().length === 0)) {
@@ -762,7 +762,7 @@ const UNIT_STORAGE_KEY = 'hg-unit-system';
     <input #fileInput type="file" accept="image/*" (change)="processPhoto($event)" class="hidden">
   `,
   styles: [`
-    :host { display: block; padding: 24px; max-width: 900px; margin: 0 auto; }
+    :host { display: block; }
   `],
 })
 export class BodyCompositionComponent implements OnInit, OnDestroy {
