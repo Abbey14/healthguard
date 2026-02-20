@@ -13,92 +13,101 @@ Chart.register(...registerables);
   standalone: true,
   imports: [FormsModule, RouterLink, DecimalPipe, TitleCasePipe, DatePipe],
   template: `
-    <div class="max-w-4xl mx-auto space-y-5 pb-20 animate-fade-in">
+    <div class="space-y-5 pb-20">
 
       <!-- Header -->
-      <div class="flex items-center justify-between">
+      <header class="flex items-start justify-between">
         <div>
-          <h1 class="text-xl font-bold text-gray-900">🩸 Glucose Monitoring</h1>
-          <p class="text-xs text-gray-500 mt-0.5">CGM data, meal impact analysis & AI glucose coaching</p>
+          <h1 class="font-display text-2xl font-bold text-gray-900">Glucose Tracker</h1>
+          <p class="text-sm text-gray-500 mt-1">Monitor your blood sugar levels</p>
         </div>
         <div class="flex gap-2">
-          <button (click)="showImportModal.set(true)" class="px-3 py-1.5 text-xs font-semibold bg-white border border-gray-200 rounded-lg hover:bg-gray-50 flex items-center gap-1.5">
+          <button (click)="showImportModal.set(true)" class="flex items-center gap-2 px-3 py-2 rounded-xl bg-white border border-gray-100 text-sm font-medium text-gray-700">
             📂 Import
           </button>
-          <button (click)="showManualModal.set(true)" class="px-3 py-1.5 text-xs font-semibold bg-green-600 text-white rounded-lg hover:bg-green-700 flex items-center gap-1.5">
+          <button (click)="showManualModal.set(true)" class="flex items-center gap-2 px-3 py-2 rounded-xl bg-gradient-to-r from-primary-400 to-primary-500 text-sm font-medium text-white shadow-lg shadow-primary-300">
             + Manual
           </button>
         </div>
-      </div>
+      </header>
 
       @if (loading()) {
-        <div class="card p-8 text-center">
+        <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-8 text-center">
           <div class="text-3xl mb-2">⏳</div>
           <p class="text-sm text-gray-500">Loading glucose data...</p>
         </div>
       } @else if (!hasData()) {
         <!-- Empty State -->
-        <div class="card p-8 text-center">
+        <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-8 text-center">
           <div class="text-5xl mb-3">🩸</div>
           <h2 class="text-lg font-bold text-gray-800 mb-1">No Glucose Data Yet</h2>
           <p class="text-sm text-gray-500 mb-4">Import CGM data from your Freestyle Libre, Dexcom, or other glucose monitor.</p>
           <div class="flex gap-3 justify-center">
-            <button (click)="showImportModal.set(true)" class="px-4 py-2 text-sm font-semibold bg-green-600 text-white rounded-xl hover:bg-green-700">
+            <button (click)="showImportModal.set(true)" class="px-4 py-2 text-sm font-semibold bg-gradient-to-r from-primary-400 to-primary-500 text-white rounded-xl shadow-lg shadow-primary-300">
               📂 Import CSV / PDF
             </button>
-            <button (click)="showManualModal.set(true)" class="px-4 py-2 text-sm font-semibold bg-white border border-gray-200 rounded-xl hover:bg-gray-50">
+            <button (click)="showManualModal.set(true)" class="px-4 py-2 text-sm font-semibold bg-white border border-gray-100 rounded-xl text-gray-700">
               ✏️ Enter Manually
             </button>
           </div>
         </div>
       } @else {
 
-        <!-- ═══════ TODAY'S SUMMARY ═══════ -->
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <!-- Current / Latest -->
-          <div class="card p-3 text-center">
-            <div class="text-[10px] font-medium text-gray-400 uppercase mb-1">Latest</div>
-            <div class="text-2xl font-bold" [style.color]="getGlucoseColor(latestGlucose())">{{ latestGlucose() || '—' }}</div>
-            <div class="text-[10px] text-gray-500">mg/dL</div>
-            <div class="text-[10px] font-semibold mt-0.5" [style.color]="getGlucoseColor(latestGlucose())">{{ getGlucoseLabel(latestGlucose()) }}</div>
-          </div>
-          <!-- Avg Today -->
-          <div class="card p-3 text-center">
-            <div class="text-[10px] font-medium text-gray-400 uppercase mb-1">Avg Today</div>
-            <div class="text-2xl font-bold text-gray-800">{{ todaySummary()?.avg_glucose || '—' }}</div>
-            <div class="text-[10px] text-gray-500">mg/dL</div>
-          </div>
-          <!-- Time in Range -->
-          <div class="card p-3 text-center">
-            <div class="text-[10px] font-medium text-gray-400 uppercase mb-1">In Range</div>
-            <div class="text-2xl font-bold" [style.color]="getTIRColor(periodStats().avgTIR)">
-              {{ periodStats().avgTIR | number:'1.0-0' }}%
+        <!-- ═══════ LATEST READING + STATS ═══════ -->
+        <div class="bg-gradient-to-br from-primary-50 to-blue-50 rounded-2xl border border-gray-100 shadow-sm p-4">
+          <div class="flex items-center gap-4">
+            <div class="w-20 h-20 rounded-2xl bg-gradient-to-r from-primary-400 to-primary-500 flex items-center justify-center">
+              <span class="text-3xl">🩸</span>
             </div>
-            <div class="w-full h-1.5 bg-gray-100 rounded-full mt-1 overflow-hidden">
-              <div class="h-full rounded-full transition-all" [style.width.%]="periodStats().avgTIR" [style.background]="getTIRColor(periodStats().avgTIR)"></div>
-            </div>
-          </div>
-          <!-- Variability -->
-          <div class="card p-3 text-center">
-            <div class="text-[10px] font-medium text-gray-400 uppercase mb-1">Variability</div>
-            <div class="text-2xl font-bold" [style.color]="getCVColor(periodStats().avgCV)">
-              {{ periodStats().avgCV | number:'1.0-0' }}%
-            </div>
-            <div class="text-[10px] font-semibold" [style.color]="getCVColor(periodStats().avgCV)">
-              {{ periodStats().avgCV < 36 ? '✅ Stable' : periodStats().avgCV < 50 ? '⚠️ Unstable' : '🔴 High' }}
+            <div>
+              <div class="flex items-baseline gap-2">
+                <span class="text-5xl font-bold text-gray-900">{{ latestGlucose() || '—' }}</span>
+                <span class="text-lg text-gray-400">mg/dL</span>
+              </div>
+              <div class="text-sm font-semibold mt-1" [style.color]="getGlucoseColor(latestGlucose())">{{ getGlucoseLabel(latestGlucose()) }}</div>
             </div>
           </div>
         </div>
 
+        <!-- Stats Grid -->
+        <div class="grid grid-cols-3 gap-3">
+          <!-- Avg Today -->
+          <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-3 text-center">
+            <p class="text-xs text-gray-500 mb-1">Avg Today</p>
+            <p class="text-2xl font-bold text-gray-900">{{ todaySummary()?.avg_glucose || '—' }}</p>
+            <p class="text-[10px] text-gray-400">mg/dL</p>
+          </div>
+          <!-- Time in Range -->
+          <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-3 text-center">
+            <p class="text-xs text-gray-500 mb-1">In Range</p>
+            <p class="text-2xl font-bold" [style.color]="getTIRColor(periodStats().avgTIR)">
+              {{ periodStats().avgTIR | number:'1.0-0' }}%
+            </p>
+            <div class="w-full h-2 bg-gray-100 rounded-full mt-1 overflow-hidden">
+              <div class="h-full rounded-full transition-all" [style.width.%]="periodStats().avgTIR" [style.background]="getTIRColor(periodStats().avgTIR)"></div>
+            </div>
+          </div>
+          <!-- Variability -->
+          <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-3 text-center">
+            <p class="text-xs text-gray-500 mb-1">Variability</p>
+            <p class="text-2xl font-bold" [style.color]="getCVColor(periodStats().avgCV)">
+              {{ periodStats().avgCV | number:'1.0-0' }}%
+            </p>
+            <p class="text-[10px] font-semibold" [style.color]="getCVColor(periodStats().avgCV)">
+              {{ periodStats().avgCV < 36 ? '✅ Stable' : periodStats().avgCV < 50 ? '⚠️ Unstable' : '🔴 High' }}
+            </p>
+          </div>
+        </div>
+
         <!-- ═══════ GLUCOSE TRACE CHART ═══════ -->
-        <div class="card p-4">
+        <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
           <div class="flex items-center justify-between mb-3">
             <h2 class="text-sm font-bold text-gray-800">Glucose Trace</h2>
             <div class="flex gap-1">
               @for (range of timeRanges; track range.value) {
                 <button (click)="setTimeRange(range.value)"
-                  class="px-2 py-0.5 text-[10px] font-semibold rounded-md transition-all"
-                  [class.bg-green-600]="selectedRange() === range.value"
+                  class="px-3 py-1.5 rounded-lg text-xs font-medium transition-all"
+                  [class.bg-primary-500]="selectedRange() === range.value"
                   [class.text-white]="selectedRange() === range.value"
                   [class.bg-gray-100]="selectedRange() !== range.value"
                   [class.text-gray-600]="selectedRange() !== range.value">
@@ -113,13 +122,13 @@ Chart.register(...registerables);
         </div>
 
         <!-- ═══════ TIME IN RANGE BAR ═══════ -->
-        <div class="card p-4">
+        <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
           <div class="flex items-center justify-between mb-2">
             <h2 class="text-sm font-bold text-gray-800">Time in Range ({{ periodStats().daysWithData }} days)</h2>
             <div class="text-[10px] text-gray-400">GMI: {{ periodStats().avgGMI | number:'1.1-1' }}%</div>
           </div>
           <!-- Stacked bar -->
-          <div class="flex h-6 rounded-lg overflow-hidden mb-2">
+          <div class="flex h-6 rounded-lg overflow-hidden mb-3">
             @if (periodStats().avgTIR > 0 || periodTIR().veryLow > 0) {
               <div class="transition-all" [style.width.%]="periodTIR().veryLow" style="background: #dc2626;" [title]="'Very Low: ' + (periodTIR().veryLow | number:'1.0-0') + '%'"></div>
               <div class="transition-all" [style.width.%]="periodTIR().low" style="background: #f59e0b;" [title]="'Low: ' + (periodTIR().low | number:'1.0-0') + '%'"></div>
@@ -128,14 +137,55 @@ Chart.register(...registerables);
               <div class="transition-all" [style.width.%]="periodTIR().veryHigh" style="background: #dc2626;" [title]="'Very High: ' + (periodTIR().veryHigh | number:'1.0-0') + '%'"></div>
             }
           </div>
-          <div class="flex justify-between text-[10px] text-gray-500">
-            <span>🔴 V.Low {{ periodTIR().veryLow | number:'1.0-0' }}%</span>
-            <span>🟡 Low {{ periodTIR().low | number:'1.0-0' }}%</span>
-            <span style="color: #16a34a; font-weight: 600;">✅ In Range {{ periodTIR().inRange | number:'1.0-0' }}%</span>
-            <span>🟠 High {{ periodTIR().high | number:'1.0-0' }}%</span>
-            <span>🔴 V.High {{ periodTIR().veryHigh | number:'1.0-0' }}%</span>
+          <!-- Individual range bars -->
+          <div class="space-y-2">
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-sm text-gray-600">Very Low</span>
+                <span class="text-sm font-semibold text-red-500">{{ periodTIR().veryLow | number:'1.0-0' }}%</span>
+              </div>
+              <div class="w-full h-2 bg-gray-100 rounded-full overflow-hidden">
+                <div class="h-full bg-red-400 rounded-full" [style.width]="(periodTIR().veryLow | number:'1.0-0') + '%'"></div>
+              </div>
+            </div>
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-sm text-gray-600">Low</span>
+                <span class="text-sm font-semibold text-amber-500">{{ periodTIR().low | number:'1.0-0' }}%</span>
+              </div>
+              <div class="w-full h-2 bg-gray-100 rounded-full overflow-hidden">
+                <div class="h-full bg-amber-400 rounded-full" [style.width]="(periodTIR().low | number:'1.0-0') + '%'"></div>
+              </div>
+            </div>
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-sm text-gray-600">In Range</span>
+                <span class="text-sm font-semibold text-green-500">{{ periodTIR().inRange | number:'1.0-0' }}%</span>
+              </div>
+              <div class="w-full h-2 bg-gray-100 rounded-full overflow-hidden">
+                <div class="h-full bg-green-400 rounded-full" [style.width]="(periodTIR().inRange | number:'1.0-0') + '%'"></div>
+              </div>
+            </div>
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-sm text-gray-600">High</span>
+                <span class="text-sm font-semibold text-orange-500">{{ periodTIR().high | number:'1.0-0' }}%</span>
+              </div>
+              <div class="w-full h-2 bg-gray-100 rounded-full overflow-hidden">
+                <div class="h-full bg-orange-400 rounded-full" [style.width]="(periodTIR().high | number:'1.0-0') + '%'"></div>
+              </div>
+            </div>
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-sm text-gray-600">Very High</span>
+                <span class="text-sm font-semibold text-red-500">{{ periodTIR().veryHigh | number:'1.0-0' }}%</span>
+              </div>
+              <div class="w-full h-2 bg-gray-100 rounded-full overflow-hidden">
+                <div class="h-full bg-red-400 rounded-full" [style.width]="(periodTIR().veryHigh | number:'1.0-0') + '%'"></div>
+              </div>
+            </div>
           </div>
-          <div class="flex gap-4 mt-2 text-[11px] text-gray-600">
+          <div class="flex gap-4 mt-3 text-[11px] text-gray-600">
             <span>Avg Glucose: <strong>{{ periodStats().avgGlucose | number:'1.0-0' }} mg/dL</strong></span>
             <span>Std Dev: <strong>{{ dailySummaries().length > 0 ? (dailySummaries()[dailySummaries().length-1].std_deviation | number:'1.0-0') : '—' }}</strong></span>
             @if (periodStats().avgFasting) {
@@ -146,26 +196,32 @@ Chart.register(...registerables);
 
         <!-- ═══════ MEAL IMPACT SCOREBOARD ═══════ -->
         @if (mealCorrelations().length > 0) {
-          <div class="card p-4">
+          <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
             <h2 class="text-sm font-bold text-gray-800 mb-3">🍽️ Meal Impact Scoreboard</h2>
             <div class="space-y-2">
               @for (corr of mealCorrelations().slice(0, 8); track corr.id) {
-                <div class="flex items-center gap-3 p-2 rounded-lg bg-gray-50">
-                  <div class="w-8 h-8 rounded-lg flex items-center justify-center text-sm"
-                    [style.background]="getScoreBg(corr.glucose_response_score)">
-                    {{ getMealEmoji(corr.meal_slot) }}
-                  </div>
-                  <div class="flex-1 min-w-0">
-                    <div class="text-xs font-semibold text-gray-800 truncate">{{ corr.meal_description }}</div>
-                    <div class="text-[10px] text-gray-400">{{ corr.meal_date }} · {{ corr.meal_slot }}</div>
-                  </div>
-                  <div class="text-right shrink-0">
-                    <div class="text-xs font-bold" [style.color]="getSpikeColor(corr.glucose_rise)">+{{ corr.glucose_rise | number:'1.0-0' }} mg/dL</div>
-                    <div class="text-[10px] text-gray-400">{{ corr.recovery_time_minutes ? (corr.recovery_time_minutes + ' min') : '—' }}</div>
-                  </div>
-                  <div class="w-10 text-center">
-                    <div class="text-xs font-bold" [style.color]="getScoreColor(corr.glucose_response_score)">{{ corr.glucose_response_score }}</div>
-                    <div class="text-[8px] text-gray-400">/100</div>
+                <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-3">
+                  <div class="flex items-center gap-3">
+                    <div class="w-12 h-12 rounded-xl flex items-center justify-center text-2xl"
+                      [style.background]="getScoreBg(corr.glucose_response_score)">
+                      {{ getMealEmoji(corr.meal_slot) }}
+                    </div>
+                    <div class="flex-1 min-w-0">
+                      <div class="flex items-center justify-between">
+                        <h4 class="font-semibold text-gray-900 truncate">{{ corr.meal_description }}</h4>
+                        <div class="flex items-baseline gap-1">
+                          <span class="text-xl font-bold" [style.color]="getSpikeColor(corr.glucose_rise)">+{{ corr.glucose_rise | number:'1.0-0' }}</span>
+                          <span class="text-xs text-gray-400">mg/dL</span>
+                        </div>
+                      </div>
+                      <div class="flex items-center justify-between mt-0.5">
+                        <div class="text-[10px] text-gray-400">{{ corr.meal_date }} · {{ corr.meal_slot }}</div>
+                        <div class="flex items-center gap-2">
+                          <span class="text-[10px] text-gray-400">{{ corr.recovery_time_minutes ? (corr.recovery_time_minutes + ' min') : '—' }}</span>
+                          <span class="text-xs font-bold" [style.color]="getScoreColor(corr.glucose_response_score)">{{ corr.glucose_response_score }}<span class="text-[8px] text-gray-400">/100</span></span>
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 </div>
               }
@@ -175,7 +231,7 @@ Chart.register(...registerables);
 
         <!-- ═══════ FOOD SCORES ═══════ -->
         @if (foodScores().length > 0) {
-          <div class="card p-4">
+          <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
             <h2 class="text-sm font-bold text-gray-800 mb-3">🥗 Your Personal Food Scores</h2>
             @for (group of foodScoreGroups(); track group.label) {
               @if (group.items.length > 0) {
@@ -195,15 +251,15 @@ Chart.register(...registerables);
         }
 
         <!-- ═══════ AI GLUCOSE COACH ═══════ -->
-        <div class="card p-4">
+        <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
           <div class="flex items-center justify-between mb-3">
             <h2 class="text-sm font-bold text-gray-800">🧠 AI Glucose Coach</h2>
             <button (click)="generateInsight()" [disabled]="generatingInsight() || !canGenerate()"
-              class="px-3 py-1 text-[10px] font-semibold rounded-lg transition-all"
-              [class.bg-green-600]="canGenerate() && !generatingInsight()"
+              class="px-3 py-1.5 rounded-lg text-xs font-medium transition-all"
+              [class.bg-primary-500]="canGenerate() && !generatingInsight()"
               [class.text-white]="canGenerate() && !generatingInsight()"
               [class.bg-gray-100]="!canGenerate() || generatingInsight()"
-              [class.text-gray-400]="!canGenerate() || generatingInsight()">
+              [class.text-gray-600]="!canGenerate() || generatingInsight()">
               {{ generatingInsight() ? '⏳ Analyzing...' : canGenerate() ? '✨ Generate Analysis' : '⏱️ Available in ' + cooldownDays() + 'd' }}
             </button>
           </div>
@@ -314,7 +370,7 @@ Chart.register(...registerables);
                 }
               }
 
-              <button (click)="showFullInsight.set(!showFullInsight())" class="text-[10px] text-green-600 font-semibold">
+              <button (click)="showFullInsight.set(!showFullInsight())" class="text-[10px] text-primary-500 font-semibold">
                 {{ showFullInsight() ? '▲ Show Less' : '▼ Show Full Analysis' }}
               </button>
             </div>
@@ -327,7 +383,7 @@ Chart.register(...registerables);
 
         <!-- ═══════ IMPORT HISTORY ═══════ -->
         @if (importHistory().length > 0) {
-          <div class="card p-4">
+          <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
             <h2 class="text-sm font-bold text-gray-800 mb-2">📦 Import History</h2>
             @for (imp of importHistory(); track imp.id) {
               <div class="flex items-center justify-between py-1.5 border-b border-gray-50 last:border-0">
@@ -355,13 +411,13 @@ Chart.register(...registerables);
               @if (!parseResult()) {
                 <!-- Upload area -->
                 <div class="grid grid-cols-2 gap-3 mb-4">
-                  <div class="border-2 border-dashed border-gray-200 rounded-xl p-4 text-center cursor-pointer hover:border-green-300 hover:bg-green-50/30 transition-all"
+                  <div class="border-2 border-dashed border-gray-200 rounded-xl p-4 text-center cursor-pointer hover:border-primary-300 hover:bg-primary-50/30 transition-all"
                     (click)="csvInput.click()">
                     <div class="text-2xl mb-1">📄</div>
                     <div class="text-xs font-semibold text-gray-700">Upload CSV</div>
                     <div class="text-[10px] text-gray-400">.csv from CGM app</div>
                   </div>
-                  <div class="border-2 border-dashed border-gray-200 rounded-xl p-4 text-center cursor-pointer hover:border-green-300 hover:bg-green-50/30 transition-all"
+                  <div class="border-2 border-dashed border-gray-200 rounded-xl p-4 text-center cursor-pointer hover:border-primary-300 hover:bg-primary-50/30 transition-all"
                     (click)="pdfInput.click()">
                     <div class="text-2xl mb-1">📑</div>
                     <div class="text-xs font-semibold text-gray-700">Upload PDF Report</div>
@@ -408,7 +464,7 @@ Chart.register(...registerables);
 
                 <div class="flex gap-2">
                   <button (click)="importData()" [disabled]="cgmService.importing()"
-                    class="flex-1 py-2 text-sm font-semibold bg-green-600 text-white rounded-xl hover:bg-green-700 disabled:opacity-50">
+                    class="flex-1 py-2 text-sm font-semibold bg-gradient-to-r from-primary-400 to-primary-500 text-white rounded-xl shadow-lg shadow-primary-300 disabled:opacity-50">
                     🚀 Import {{ parseResult()!.readings.length | number }} Readings
                   </button>
                   <button (click)="parseResult.set(null)" class="px-4 py-2 text-sm font-medium bg-gray-100 rounded-xl hover:bg-gray-200">
@@ -433,7 +489,7 @@ Chart.register(...registerables);
                 <div class="flex gap-2">
                   <div class="flex-1">
                     <label class="text-[10px] font-medium text-gray-500 uppercase">Glucose</label>
-                    <input type="number" [(ngModel)]="manualGlucose" placeholder="120" class="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500">
+                    <input type="number" [(ngModel)]="manualGlucose" placeholder="120" class="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500">
                   </div>
                   <div class="w-24">
                     <label class="text-[10px] font-medium text-gray-500 uppercase">Unit</label>
@@ -462,8 +518,8 @@ Chart.register(...registerables);
                   <div class="flex flex-wrap gap-1.5">
                     @for (ctx of mealContexts; track ctx.value) {
                       <button (click)="manualContext = ctx.value"
-                        class="px-2.5 py-1 text-[11px] font-medium rounded-lg transition-all"
-                        [class.bg-green-600]="manualContext === ctx.value"
+                        class="px-3 py-1.5 rounded-lg text-xs font-medium transition-all"
+                        [class.bg-primary-500]="manualContext === ctx.value"
                         [class.text-white]="manualContext === ctx.value"
                         [class.bg-gray-100]="manualContext !== ctx.value"
                         [class.text-gray-600]="manualContext !== ctx.value">
@@ -480,7 +536,7 @@ Chart.register(...registerables);
                 </div>
 
                 <button (click)="saveManualReading()" [disabled]="!manualGlucose || savingManual()"
-                  class="w-full py-2.5 text-sm font-semibold bg-green-600 text-white rounded-xl hover:bg-green-700 disabled:opacity-50">
+                  class="w-full py-2.5 text-sm font-semibold bg-gradient-to-r from-primary-400 to-primary-500 text-white rounded-xl shadow-lg shadow-primary-300 disabled:opacity-50">
                   {{ savingManual() ? '⏳ Saving...' : '💾 Save Reading' }}
                 </button>
               </div>
@@ -489,23 +545,14 @@ Chart.register(...registerables);
         </div>
       }
 
+      <!-- FAB Button -->
+      <button (click)="showManualModal.set(true)" class="fixed bottom-24 right-4 w-14 h-14 rounded-2xl bg-gradient-to-r from-primary-400 to-primary-500 flex items-center justify-center text-white shadow-lg shadow-primary-300 lg:bottom-8">
+        <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+      </button>
+
     </div>
   `,
-  styles: [`
-    .card {
-      background: white;
-      border-radius: var(--hg-radius-md, 12px);
-      border: 1px solid var(--hg-border-light, #e9ecf1);
-      box-shadow: var(--hg-shadow-sm, 0 1px 3px rgba(0,0,0,0.03));
-    }
-    .animate-fade-in {
-      animation: fadeIn 0.3s ease;
-    }
-    @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(8px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-  `],
+  styles: [],
 })
 export class GlucoseComponent implements OnInit, AfterViewInit, OnDestroy {
   cgmService = inject(CgmService);
