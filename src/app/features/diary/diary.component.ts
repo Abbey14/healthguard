@@ -45,13 +45,13 @@ interface PhotoRecognitionResult {
       <!-- Header -->
       <div class="flex items-center justify-between">
         <div>
-          <h1 class="text-xl font-bold text-gray-900">Lifestyle Diary</h1>
-          <p class="text-xs text-gray-500 mt-0.5">Track food, drinks, supplements, exercise & symptoms</p>
+          <h1 class="font-display text-2xl font-bold text-gray-900">Lifestyle Diary</h1>
+          <p class="text-sm text-gray-500 mt-1">Track your daily habits</p>
         </div>
       </div>
 
       <!-- Date Picker -->
-      <div class="card p-3">
+      <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-3">
         <div class="flex items-center justify-between">
           <button (click)="shiftDate(-1)" [disabled]="selectedDate() <= minDate"
             class="w-8 h-8 flex items-center justify-center rounded-lg bg-gray-100 text-gray-500 hover:bg-gray-200 text-sm disabled:opacity-30 transition-colors">&larr;</button>
@@ -99,7 +99,7 @@ interface PhotoRecognitionResult {
       @if (!loading() && activeTab() === 'quick_log') {
         <!-- Quick Tap Buttons -->
         @if (!quickTapService.loading() && quickTapService.patterns().length > 0) {
-          <div class="card p-4">
+          <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
             <div class="flex items-center justify-between mb-3">
               <h2 class="text-sm font-semibold text-gray-800 flex items-center gap-1.5">
                 <span class="text-base">\u{26A1}</span> Quick Log
@@ -170,7 +170,7 @@ interface PhotoRecognitionResult {
 
         <!-- Add Pattern Modal -->
         @if (showAddPatternModal()) {
-          <div class="card p-5">
+          <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
             <h3 class="text-sm font-semibold text-gray-800 mb-3">Add Custom Quick-Tap</h3>
             <div class="grid grid-cols-2 gap-3 mb-3">
               <div>
@@ -220,7 +220,7 @@ interface PhotoRecognitionResult {
         }
 
         <!-- Text/Voice Input Area -->
-        <div class="card p-4">
+        <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
           <div class="mb-3">
             <textarea [(ngModel)]="newEntry"
               placeholder="What did you eat, drink, or do today?"
@@ -474,7 +474,7 @@ interface PhotoRecognitionResult {
 
       <!-- ==================== FOOD TAB ==================== -->
       @if (!loading() && activeTab() === 'food') {
-        <div class="card p-4">
+        <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
           <!-- My Meals Section -->
           <div class="mb-4">
             <div class="flex items-center justify-between mb-2">
@@ -588,7 +588,7 @@ interface PhotoRecognitionResult {
                   </div>
                   <div class="flex items-center gap-2">
                     @if (food.source === 'routine_auto') {
-                      <span class="text-[9px] font-medium px-1.5 py-0.5 rounded-full" style="background: #dcfce7; color: #166534;">🔄 Routine</span>
+                      <span class="text-[9px] font-medium px-1.5 py-0.5 rounded-full bg-green-100 text-green-800">🔄 Routine</span>
                     }
                     @if (food.calories) {
                       <span class="text-[10px] text-gray-400">{{ food.calories }} cal</span>
@@ -626,7 +626,7 @@ interface PhotoRecognitionResult {
 
       <!-- ==================== DRINKS TAB ==================== -->
       @if (!loading() && activeTab() === 'drinks') {
-        <div class="card p-4">
+        <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
           <!-- Water Counter -->
           <div class="mb-4 p-4 bg-blue-50 rounded-xl border border-blue-100">
             <div class="flex items-center justify-between mb-2">
@@ -714,7 +714,7 @@ interface PhotoRecognitionResult {
                       <span class="text-[10px] text-gray-400">x{{ drink.quantity_count }}</span>
                     }
                     @if (drink.source === 'routine_auto') {
-                      <span class="text-[9px] font-medium px-1.5 py-0.5 rounded-full" style="background: #dcfce7; color: #166534;">🔄 Routine</span>
+                      <span class="text-[9px] font-medium px-1.5 py-0.5 rounded-full bg-green-100 text-green-800">🔄 Routine</span>
                     }
                   </div>
                   <button (click)="deleteDrinkEntry(drink.id)"
@@ -732,7 +732,7 @@ interface PhotoRecognitionResult {
 
       <!-- ==================== SUPPLEMENTS TAB ==================== -->
       @if (!loading() && activeTab() === 'supplements') {
-        <div class="card p-4">
+        <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
           <div class="flex items-center justify-between mb-3">
             <h3 class="text-sm font-semibold text-gray-800 flex items-center gap-1.5">\u{1F48A} Today's Supplements</h3>
             <button (click)="showAddSupplement.set(!showAddSupplement())"
@@ -784,7 +784,7 @@ interface PhotoRecognitionResult {
                         <span class="text-[10px] text-gray-400 ml-2">{{ supp.dosage }}</span>
                       }
                       @if (supp.source === 'routine_auto') {
-                        <span class="text-[9px] font-medium px-1.5 py-0.5 rounded-full ml-1" style="background: #dcfce7; color: #166534;">🔄 Routine</span>
+                        <span class="text-[9px] font-medium px-1.5 py-0.5 rounded-full ml-1 bg-green-100 text-green-800">🔄 Routine</span>
                       }
                     </div>
                     <button (click)="deleteSupplementEntry(supp.id)"
@@ -819,7 +819,7 @@ interface PhotoRecognitionResult {
 
       <!-- ==================== EXERCISE TAB ==================== -->
       @if (!loading() && activeTab() === 'exercise') {
-        <div class="card p-4">
+        <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
           <div class="flex items-center justify-between mb-3">
             <h3 class="text-sm font-semibold text-gray-800 flex items-center gap-1.5">\u{1F3C3} Today's Exercise</h3>
             <button (click)="showAddExercise.set(!showAddExercise())"
@@ -925,7 +925,7 @@ interface PhotoRecognitionResult {
                         <span class="capitalize">{{ ex.intensity }}</span>
                         @if (ex.calories_burned) { <span>~{{ ex.calories_burned }} cal</span> }
                         @if (ex.source === 'samsung_health') { <span class="text-blue-400">(auto)</span> }
-                        @if (ex.source === 'routine_auto') { <span class="font-medium px-1 py-0.5 rounded-full" style="background: #dcfce7; color: #166534; font-size: 9px;">🔄 Routine</span> }
+                        @if (ex.source === 'routine_auto') { <span class="text-[9px] font-medium px-1 py-0.5 rounded-full bg-green-100 text-green-800">🔄 Routine</span> }
                       </div>
                     </div>
                   </div>
@@ -953,7 +953,7 @@ interface PhotoRecognitionResult {
 
       <!-- ==================== HEALTH LOG TAB ==================== -->
       @if (!loading() && activeTab() === 'health') {
-        <div class="card p-4">
+        <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
           <div class="flex items-center justify-between mb-3">
             <h3 class="text-sm font-semibold text-gray-800 flex items-center gap-1.5">\u{1FA7A} Health Log</h3>
             <button (click)="showAddSymptom.set(!showAddSymptom())"
@@ -1181,9 +1181,9 @@ interface PhotoRecognitionResult {
                   </div>
                   <div class="px-4 py-3 bg-gray-100 rounded-2xl rounded-tl-sm">
                     <div class="flex gap-1.5">
-                      <div class="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style="animation-delay: 0ms"></div>
-                      <div class="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style="animation-delay: 150ms"></div>
-                      <div class="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style="animation-delay: 300ms"></div>
+                      <div class="w-2 h-2 bg-gray-400 rounded-full animate-bounce [animation-delay:0ms]"></div>
+                      <div class="w-2 h-2 bg-gray-400 rounded-full animate-bounce [animation-delay:150ms]"></div>
+                      <div class="w-2 h-2 bg-gray-400 rounded-full animate-bounce [animation-delay:300ms]"></div>
                     </div>
                   </div>
                 </div>
