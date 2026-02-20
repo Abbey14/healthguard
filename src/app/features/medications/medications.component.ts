@@ -71,15 +71,15 @@ interface TimelineSlot {
   standalone: true,
   imports: [FormsModule, RouterLink],
   template: `
-    <div class="max-w-5xl mx-auto animate-fade-in">
+    <div class="animate-fade-in">
       <!-- Page Header -->
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
         <div>
-          <h1 class="text-xl font-bold font-display" style="color: var(--hg-text-primary);">Medications & Supplements</h1>
-          <p class="text-xs sm:text-sm mt-0.5" style="color: var(--hg-text-secondary);">Track your medications, check interactions, and manage your daily schedule</p>
+          <h1 class="font-display text-2xl font-bold text-gray-900">Medications</h1>
+          <p class="text-sm text-gray-500 mt-1">Track your medications, check interactions, and manage your daily schedule</p>
         </div>
         <a routerLink="/medicine-database"
-          class="btn-primary w-full sm:w-auto shrink-0"
+          class="px-4 py-2 rounded-xl bg-primary-500 text-white text-sm font-medium hover:bg-primary-600 transition-colors w-full sm:w-auto shrink-0"
         >
           <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/>
@@ -119,7 +119,7 @@ interface TimelineSlot {
 
       <!-- AI Pharmacist Review Banner -->
       @if (currentMedications().length >= 1) {
-        <div class="card p-4 mb-5 animate-slide-in" [class]="reviewService.hasReview() ? (getReviewRiskConfig().bgColor + ' border') : 'bg-gradient-to-r from-primary-50 to-blue-50 border-primary-200'">
+        <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 mb-5 animate-slide-in" [class]="reviewService.hasReview() ? (getReviewRiskConfig().bgColor + ' border') : 'bg-gradient-to-r from-primary-50 to-blue-50 border-primary-200'">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div class="flex items-start gap-3">
               <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" [class]="reviewService.hasReview() ? 'bg-white/80' : 'bg-primary-100'">
@@ -142,7 +142,7 @@ interface TimelineSlot {
                   <h3 class="text-sm font-semibold" [class]="getReviewRiskConfig().color">
                     {{ getReviewRiskConfig().label }} — {{ reviewService.reviewData()?.summary?.substring(0, 100) }}{{ (reviewService.reviewData()?.summary?.length ?? 0) > 100 ? '...' : '' }}
                   </h3>
-                  <p class="text-xs mt-0.5" style="color: var(--hg-text-secondary);">
+                  <p class="text-xs text-gray-500 mt-0.5">
                     {{ reviewService.criticalAlertCount() > 0 ? reviewService.criticalAlertCount() + ' alerts • ' : '' }}{{ reviewService.interactionCount() }} interactions found • Reviewed {{ reviewService.getReviewAge() }}
                     @if (reviewService.needsReview()) {
                       <span class="text-warning-600 font-medium ml-1">• Medications changed since last review</span>
@@ -156,13 +156,13 @@ interface TimelineSlot {
             </div>
             <div class="flex items-center gap-2 shrink-0">
               @if (reviewService.hasReview()) {
-                <button (click)="activeTab.set('ai_review')" class="btn-secondary text-xs !py-2">View Results</button>
-                <button (click)="runAIReview()" [disabled]="reviewService.reviewing()" class="btn-ghost text-xs !py-2">
+                <button (click)="activeTab.set('ai_review')" class="px-3 py-1.5 rounded-lg bg-gray-100 text-gray-700 text-xs font-medium hover:bg-gray-200 transition-colors !py-2">View Results</button>
+                <button (click)="runAIReview()" [disabled]="reviewService.reviewing()" class="px-3 py-1.5 rounded-lg text-gray-600 text-xs font-medium hover:bg-gray-100 transition-colors !py-2">
                   <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182"/></svg>
                   Refresh
                 </button>
               } @else {
-                <button (click)="runAIReview()" [disabled]="reviewService.reviewing()" class="btn-primary text-xs !py-2">
+                <button (click)="runAIReview()" [disabled]="reviewService.reviewing()" class="px-4 py-2 rounded-xl bg-primary-500 text-white text-sm font-medium hover:bg-primary-600 transition-colors text-xs !py-2">
                   @if (reviewService.reviewing()) {
                     Analyzing...
                   } @else {
@@ -179,8 +179,8 @@ interface TimelineSlot {
       }
 
       <!-- Tabs -->
-      <div class="card overflow-hidden">
-        <div class="tab-bar">
+      <div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+        <div class="flex gap-1 overflow-x-auto p-1 border-b border-gray-100">
           @for (tab of tabs; track tab.id) {
             <button
               (click)="activeTab.set(tab.id)"
@@ -189,13 +189,13 @@ interface TimelineSlot {
               <span class="w-4 h-4" [innerHTML]="tab.icon"></span>
               {{ tab.label }}
               @if (tab.id === 'current' && currentMedications().length > 0) {
-                <span class="badge badge-blue text-[10px] ml-1">{{ currentMedications().length }}</span>
+                <span class="px-2 py-0.5 rounded-full bg-primary-100 text-primary-700 text-xs font-medium text-[10px] ml-1">{{ currentMedications().length }}</span>
               }
               @if (tab.id === 'interactions' && (severeInteractions().length > 0 || duplicateSalts().length > 0)) {
-                <span class="badge badge-red text-[10px] ml-1">{{ severeInteractions().length + duplicateSalts().length }}</span>
+                <span class="px-2 py-0.5 rounded-full bg-danger-100 text-danger-700 text-xs font-medium text-[10px] ml-1">{{ severeInteractions().length + duplicateSalts().length }}</span>
               }
               @if (tab.id === 'ai_review' && reviewService.criticalAlertCount() > 0) {
-                <span class="badge badge-red text-[10px] ml-1">{{ reviewService.criticalAlertCount() }}</span>
+                <span class="px-2 py-0.5 rounded-full bg-danger-100 text-danger-700 text-xs font-medium text-[10px] ml-1">{{ reviewService.criticalAlertCount() }}</span>
               }
             </button>
           }
@@ -217,15 +217,15 @@ interface TimelineSlot {
                    ============================ -->
               @case ('current') {
                 @if (currentMedications().length === 0) {
-                  <div class="empty-state">
+                  <div class="text-center">
                     <div class="empty-state-icon">
                       <svg class="w-8 h-8 text-primary-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 12c0-1.232-.046-2.453-.138-3.662a4.006 4.006 0 00-3.7-3.7 48.678 48.678 0 00-7.324 0 4.006 4.006 0 00-3.7 3.7c-.017.22-.032.441-.046.662M19.5 12l3-3m-3 3l-3-3m-12 3c0 1.232.046 2.453.138 3.662a4.006 4.006 0 003.7 3.7 48.656 48.656 0 007.324 0 4.006 4.006 0 003.7-3.7c.017-.22.032-.441.046-.662M4.5 12l3 3m-3-3l-3 3"/>
                       </svg>
                     </div>
                     <h3 class="empty-state-title">No current medications</h3>
-                    <p class="empty-state-desc mb-5">Search and add medicines from the Medicine Database to start tracking.</p>
-                    <a routerLink="/medicine-database" class="btn-primary inline-flex">
+                    <p class="text-sm text-gray-500 mb-5">Search and add medicines from the Medicine Database to start tracking.</p>
+                    <a routerLink="/medicine-database" class="px-4 py-2 rounded-xl bg-primary-500 text-white text-sm font-medium hover:bg-primary-600 transition-colors inline-flex">
                       <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/></svg>
                       Search Medicine Database
                     </a>
@@ -233,7 +233,7 @@ interface TimelineSlot {
                 } @else {
                   <div class="space-y-3">
                     @for (med of currentMedications(); track med.id) {
-                      <div [class]="'card-hover p-4 ' + (isMedType(med) ? '!border-l-[3px] !border-l-primary-400' : '!border-l-[3px] !border-l-accent-400')">
+                      <div [class]="'hover:shadow-md transition-shadow p-4 ' + (isMedType(med) ? '!border-l-[3px] !border-l-primary-400' : '!border-l-[3px] !border-l-accent-400')">
                         <div class="flex items-start justify-between">
                           <div class="flex items-start gap-3 flex-1 min-w-0">
                             <div [class]="'w-10 h-10 rounded-xl flex items-center justify-center shrink-0 text-lg ' + (isMedType(med) ? 'bg-primary-50' : 'bg-accent-50')">
@@ -241,9 +241,9 @@ interface TimelineSlot {
                             </div>
                             <div class="flex-1 min-w-0">
                               <div class="flex items-center gap-2 flex-wrap">
-                                <h3 class="text-sm font-semibold" style="color: var(--hg-text-primary);">{{ med.medication_name }}</h3>
+                                <h3 class="text-sm font-semibold text-gray-900">{{ med.medication_name }}</h3>
                                 @if (med.medicine && med.medicine.drug_class) {
-                                  <span class="badge badge-purple text-[10px]">{{ med.medicine.drug_class }}</span>
+                                  <span class="px-2 py-0.5 rounded-full bg-purple-100 text-purple-700 text-xs font-medium text-[10px]">{{ med.medicine.drug_class }}</span>
                                 }
                                 @if (getReviewWarning(med.medication_name); as warning) {
                                   <span [class]="'badge text-[10px] ' + getWarningSeverityBadge(warning.severity)" [title]="warning.top_warning">
@@ -254,26 +254,26 @@ interface TimelineSlot {
 
                               <!-- Salt Composition Line (from medicine database) -->
                               @if (med.medicine && med.medicine.generic_composition && med.medicine.generic_composition.length) {
-                                <p class="text-xs mt-0.5 font-medium" style="color: var(--hg-text-secondary);">
+                                <p class="text-xs mt-0.5 font-medium text-gray-500">
                                   {{ getCompositionLine(med.medicine!) }}
                                 </p>
                               } @else if (med.generic_name) {
-                                <p class="text-xs mt-0.5" style="color: var(--hg-text-tertiary);">({{ med.generic_name }})</p>
+                                <p class="text-xs mt-0.5 text-gray-400">({{ med.generic_name }})</p>
                               }
 
                               <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
                                 @if (med.dosage) {
-                                  <span class="badge badge-gray">{{ med.dosage }}</span>
+                                  <span class="px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 text-xs font-medium">{{ med.dosage }}</span>
                                 }
                                 @if (med.frequency) {
-                                  <span class="badge badge-gray">{{ med.frequency }}</span>
+                                  <span class="px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 text-xs font-medium">{{ med.frequency }}</span>
                                 }
                                 @if (med.timing_instructions) {
-                                  <span class="badge badge-gray">{{ med.timing_instructions }}</span>
+                                  <span class="px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 text-xs font-medium">{{ med.timing_instructions }}</span>
                                 }
                               </div>
 
-                              <div class="flex flex-wrap items-center gap-3 mt-2 text-xs" style="color: var(--hg-text-tertiary);">
+                              <div class="flex flex-wrap items-center gap-3 mt-2 text-xs text-gray-400">
                                 @if (med.reason_purpose) {
                                   <span>For: {{ med.reason_purpose }}</span>
                                 }
@@ -286,7 +286,7 @@ interface TimelineSlot {
                               <!-- Lab Impact Section (from medicine database) -->
                               @if (getLabEffectsForMed(med).length > 0) {
                                 <div class="flex flex-wrap items-center gap-1.5 mt-2">
-                                  <span class="text-[10px] font-semibold uppercase" style="color: var(--hg-text-tertiary);">Lab Impact:</span>
+                                  <span class="text-[10px] font-semibold uppercase text-gray-400">Lab Impact:</span>
                                   @for (effect of getLabEffectsForMed(med); track effect) {
                                     <span class="text-[10px] px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200 font-medium">{{ effect }}</span>
                                   }
@@ -295,21 +295,21 @@ interface TimelineSlot {
                             </div>
                           </div>
                           <div class="flex items-center gap-1.5 shrink-0 ml-3">
-                            <span [class]="'badge ' + (isMedType(med) ? 'badge-blue' : 'badge-green')">
+                            <span [class]="'px-2 py-0.5 rounded-full text-xs font-medium ' + (isMedType(med) ? 'bg-primary-100 text-primary-700' : 'bg-green-100 text-green-700')">
                               {{ getTypeLabel(med.medication_type) }}
                             </span>
                             @if (med.prescribed_by_doctor) {
-                              <span class="badge badge-purple">Rx</span>
+                              <span class="px-2 py-0.5 rounded-full bg-purple-100 text-purple-700 text-xs font-medium">Rx</span>
                             } @else {
-                              <span class="badge badge-gray">Self</span>
+                              <span class="px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 text-xs font-medium">Self</span>
                             }
                           </div>
                         </div>
-                        <div class="flex items-center gap-1 mt-3 pt-3 border-t border-[var(--hg-border-subtle)]">
-                          <button (click)="startEdit(med)" class="btn-ghost text-xs">Edit</button>
-                          <button (click)="pauseMedication(med)" class="btn-ghost text-xs !text-warning-600 hover:!bg-warning-50">Pause</button>
-                          <button (click)="openDiscontinue(med)" class="btn-ghost text-xs !text-danger-600 hover:!bg-danger-50">Discontinue</button>
-                          <button (click)="deleteMedication(med)" class="btn-ghost text-xs hover:!text-danger-500 hover:!bg-danger-50 ml-auto" style="color: var(--hg-text-tertiary);">
+                        <div class="flex items-center gap-1 mt-3 pt-3 border-t border-gray-50">
+                          <button (click)="startEdit(med)" class="px-3 py-1.5 rounded-lg text-gray-600 text-xs font-medium hover:bg-gray-100 transition-colors">Edit</button>
+                          <button (click)="pauseMedication(med)" class="px-3 py-1.5 rounded-lg text-gray-600 text-xs font-medium hover:bg-gray-100 transition-colors !text-warning-600 hover:!bg-warning-50">Pause</button>
+                          <button (click)="openDiscontinue(med)" class="px-3 py-1.5 rounded-lg text-gray-600 text-xs font-medium hover:bg-gray-100 transition-colors !text-danger-600 hover:!bg-danger-50">Discontinue</button>
+                          <button (click)="deleteMedication(med)" class="px-3 py-1.5 rounded-lg text-gray-400 text-xs font-medium hover:bg-gray-100 transition-colors hover:!text-danger-500 hover:!bg-danger-50 ml-auto">
                             <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
                           </button>
                         </div>
@@ -324,37 +324,37 @@ interface TimelineSlot {
                    ============================ -->
               @case ('history') {
                 @if (historyMedications().length === 0) {
-                  <div class="empty-state">
+                  <div class="text-center">
                     <div class="empty-state-icon">
-                      <svg class="w-7 h-7" style="color: var(--hg-text-tertiary);" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                      <svg class="w-7 h-7 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                     </div>
-                    <p class="empty-state-desc">No medication history yet. Past medications will appear here when discontinued or completed.</p>
+                    <p class="text-sm text-gray-500">No medication history yet. Past medications will appear here when discontinued or completed.</p>
                   </div>
                 } @else {
                   <div class="space-y-3">
                     @for (med of historyMedications(); track med.id) {
-                      <div class="card p-4 opacity-80">
+                      <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 opacity-80">
                         <div class="flex items-start justify-between">
                           <div class="flex items-start gap-3 flex-1 min-w-0">
-                            <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 text-lg grayscale bg-[var(--hg-bg-tertiary)]">
+                            <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 text-lg grayscale bg-gray-100">
                               {{ getMedIcon(med) }}
                             </div>
                             <div class="flex-1">
                               <div class="flex items-center gap-2">
-                                <h3 class="text-sm font-semibold" style="color: var(--hg-text-primary);">{{ med.medication_name }}</h3>
+                                <h3 class="text-sm font-semibold text-gray-900">{{ med.medication_name }}</h3>
                                 @if (med.generic_name) {
-                                  <span class="text-xs" style="color: var(--hg-text-tertiary);">({{ med.generic_name }})</span>
+                                  <span class="text-xs text-gray-400">({{ med.generic_name }})</span>
                                 }
                               </div>
                               <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
                                 @if (med.dosage) {
-                                  <span class="badge badge-gray">{{ med.dosage }}</span>
+                                  <span class="px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 text-xs font-medium">{{ med.dosage }}</span>
                                 }
                                 @if (med.frequency) {
-                                  <span class="badge badge-gray">{{ med.frequency }}</span>
+                                  <span class="px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 text-xs font-medium">{{ med.frequency }}</span>
                                 }
                               </div>
-                              <div class="flex flex-wrap items-center gap-3 mt-2 text-xs" style="color: var(--hg-text-tertiary);">
+                              <div class="flex flex-wrap items-center gap-3 mt-2 text-xs text-gray-400">
                                 @if (med.start_date) { <span>{{ formatDate(med.start_date) }}</span> }
                                 @if (med.end_date) { <span>to {{ formatDate(med.end_date) }}</span> }
                                 @if (med.start_date) { <span>({{ getDuration(med.start_date, med.end_date) }})</span> }
@@ -364,15 +364,15 @@ interface TimelineSlot {
                               </div>
                             </div>
                           </div>
-                          <span [class]="'badge ' + (med.status === 'paused' ? 'badge-amber' : med.status === 'discontinued' ? 'badge-red' : 'badge-gray')">
+                          <span [class]="'px-2 py-0.5 rounded-full text-xs font-medium ' + (med.status === 'paused' ? 'bg-amber-100 text-amber-700' : med.status === 'discontinued' ? 'bg-danger-100 text-danger-700' : 'bg-gray-100 text-gray-600')">
                             {{ getStatusLabel(med.status) }}
                           </span>
                         </div>
-                        <div class="flex items-center gap-2 mt-3 pt-3 border-t border-[var(--hg-border-subtle)]">
+                        <div class="flex items-center gap-2 mt-3 pt-3 border-t border-gray-50">
                           @if (med.status === 'paused') {
-                            <button (click)="resumeMedication(med)" class="btn-ghost text-xs !text-accent-700 hover:!bg-accent-50">Resume</button>
+                            <button (click)="resumeMedication(med)" class="px-3 py-1.5 rounded-lg text-gray-600 text-xs font-medium hover:bg-gray-100 transition-colors !text-accent-700 hover:!bg-accent-50">Resume</button>
                           }
-                          <button (click)="deleteMedication(med)" class="btn-ghost text-xs !text-danger-500 hover:!bg-danger-50 ml-auto">Delete</button>
+                          <button (click)="deleteMedication(med)" class="px-3 py-1.5 rounded-lg text-gray-600 text-xs font-medium hover:bg-gray-100 transition-colors !text-danger-500 hover:!bg-danger-50 ml-auto">Delete</button>
                         </div>
                       </div>
                     }
@@ -385,11 +385,11 @@ interface TimelineSlot {
                    ============================ -->
               @case ('interactions') {
                 @if (currentMedications().length < 2) {
-                  <div class="empty-state">
+                  <div class="text-center">
                     <div class="empty-state-icon">
-                      <svg class="w-7 h-7" style="color: var(--hg-text-tertiary);" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z"/></svg>
+                      <svg class="w-7 h-7 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z"/></svg>
                     </div>
-                    <p class="empty-state-desc">Add at least 2 medications to check for interactions.</p>
+                    <p class="text-sm text-gray-500">Add at least 2 medications to check for interactions.</p>
                   </div>
                 } @else {
                   <!-- Duplicate Salt Warnings -->
@@ -423,7 +423,7 @@ interface TimelineSlot {
                   <!-- Salt-Level Interactions -->
                   @if (saltInteractions().length > 0) {
                     <div class="mb-5">
-                      <h3 class="text-sm font-semibold mb-3 flex items-center gap-2" style="color: var(--hg-text-primary);">
+                      <h3 class="text-sm font-semibold text-gray-900 mb-3 flex items-center gap-2">
                         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
                         Salt-Level Interactions
                       </h3>
@@ -454,7 +454,7 @@ interface TimelineSlot {
                   <!-- Traditional Brand-Level Interactions -->
                   @if (interactions().length > 0) {
                     <div>
-                      <h3 class="text-sm font-semibold mb-3 flex items-center gap-2" style="color: var(--hg-text-primary);">
+                      <h3 class="text-sm font-semibold text-gray-900 mb-3 flex items-center gap-2">
                         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z"/></svg>
                         Known Drug Interactions
                       </h3>
@@ -484,12 +484,12 @@ interface TimelineSlot {
 
                   <!-- All clear -->
                   @if (interactions().length === 0 && saltInteractions().length === 0 && duplicateSalts().length === 0) {
-                    <div class="empty-state">
+                    <div class="text-center">
                       <div class="empty-state-icon">
                         <svg class="w-8 h-8 text-accent-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                       </div>
                       <h3 class="empty-state-title">No Known Interactions</h3>
-                      <p class="empty-state-desc">Your current medications have no known interactions in our database.</p>
+                      <p class="text-sm text-gray-500">Your current medications have no known interactions in our database.</p>
                     </div>
                   }
                 }
@@ -500,20 +500,20 @@ interface TimelineSlot {
                    ============================ -->
               @case ('schedule') {
                 @if (currentMedications().length === 0) {
-                  <div class="empty-state">
+                  <div class="text-center">
                     <div class="empty-state-icon">
-                      <svg class="w-7 h-7" style="color: var(--hg-text-tertiary);" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                      <svg class="w-7 h-7 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
                     </div>
-                    <p class="empty-state-desc">No current medications to schedule.</p>
+                    <p class="text-sm text-gray-500">No current medications to schedule.</p>
                   </div>
                 } @else {
                   <!-- Schedule Header -->
                   <div class="flex items-center justify-between mb-6">
                     <div>
-                      <h2 class="text-base font-bold font-display" style="color: var(--hg-text-primary);">Your Daily Schedule</h2>
-                      <p class="text-xs mt-0.5" style="color: var(--hg-text-tertiary);">{{ currentMedications().length }} medication{{ currentMedications().length !== 1 ? 's' : '' }} across your day</p>
+                      <h2 class="text-base font-bold font-display text-gray-900">Your Daily Schedule</h2>
+                      <p class="text-xs mt-0.5 text-gray-400">{{ currentMedications().length }} medication{{ currentMedications().length !== 1 ? 's' : '' }} across your day</p>
                     </div>
-                    <button (click)="printSchedule()" class="btn-secondary text-xs no-print">
+                    <button (click)="printSchedule()" class="px-3 py-1.5 rounded-lg bg-gray-100 text-gray-700 text-xs font-medium hover:bg-gray-200 transition-colors no-print">
                       <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
                       Print Schedule
                     </button>
@@ -541,9 +541,9 @@ interface TimelineSlot {
                               <h3 [class]="'text-sm font-semibold ' + (slot.meds.length > 0 ? 'text-gray-900' : 'text-gray-400')">
                                 {{ slot.label }}
                               </h3>
-                              <span class="text-[11px] font-medium" style="color: var(--hg-text-tertiary);">{{ slot.time }}</span>
+                              <span class="text-[11px] font-medium text-gray-400">{{ slot.time }}</span>
                               @if (slot.meds.length > 0) {
-                                <span class="badge badge-blue text-[10px]">{{ slot.meds.length }}</span>
+                                <span class="px-2 py-0.5 rounded-full bg-primary-100 text-primary-700 text-xs font-medium text-[10px]">{{ slot.meds.length }}</span>
                               }
                             </div>
 
@@ -560,13 +560,13 @@ interface TimelineSlot {
                                     <div class="text-lg shrink-0 mt-0.5">{{ getMedIcon(med) }}</div>
                                     <div class="flex-1 min-w-0">
                                       <div class="flex items-center justify-between gap-2">
-                                        <span class="text-sm font-semibold" style="color: var(--hg-text-primary);">{{ med.medication_name }}</span>
+                                        <span class="text-sm font-semibold text-gray-900">{{ med.medication_name }}</span>
                                         @if (med.dosage) {
-                                          <span class="badge badge-gray text-[10px] shrink-0">{{ med.dosage }}</span>
+                                          <span class="px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 text-xs font-medium text-[10px] shrink-0">{{ med.dosage }}</span>
                                         }
                                       </div>
                                       @if (med.timing_instructions) {
-                                        <p class="text-xs mt-0.5" style="color: var(--hg-text-secondary);">{{ med.timing_instructions }}</p>
+                                        <p class="text-xs mt-0.5 text-gray-500">{{ med.timing_instructions }}</p>
                                       }
                                       <!-- Lab effect warning icons in schedule -->
                                       @if (getLabEffectsForMed(med).length > 0) {
@@ -578,8 +578,8 @@ interface TimelineSlot {
                                       }
                                       <!-- Intelligent tip -->
                                       @if (getTipForMed(med)) {
-                                        <div class="mt-2 bg-white/80 rounded-lg px-2.5 py-2 border border-[var(--hg-border-subtle)]">
-                                          <p class="text-[11px] leading-relaxed" style="color: var(--hg-text-secondary);">
+                                        <div class="mt-2 bg-white/80 rounded-lg px-2.5 py-2 border border-gray-50">
+                                          <p class="text-[11px] leading-relaxed text-gray-500">
                                             <span class="text-amber-500 mr-1">&#x1F4A1;</span>
                                             {{ getTipForMed(med) }}
                                           </p>
@@ -597,23 +597,23 @@ interface TimelineSlot {
 
                     <!-- As Needed Section -->
                     @if (asNeededMeds().length > 0) {
-                      <div class="mt-6 pt-4 border-t border-dashed border-[var(--hg-border-light)]">
+                      <div class="mt-6 pt-4 border-t border-dashed border-gray-100">
                         <div class="flex items-center gap-2 mb-3">
                           <span class="text-lg">&#x23F0;</span>
-                          <h3 class="text-sm font-semibold" style="color: var(--hg-text-primary);">As Needed</h3>
-                          <span class="badge badge-gray text-[10px]">{{ asNeededMeds().length }}</span>
+                          <h3 class="text-sm font-semibold text-gray-900">As Needed</h3>
+                          <span class="px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 text-xs font-medium text-[10px]">{{ asNeededMeds().length }}</span>
                         </div>
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                           @for (med of asNeededMeds(); track med.id) {
-                            <div class="flex items-center gap-3 rounded-xl border border-[var(--hg-border-light)] bg-[var(--hg-bg-tertiary)] p-3">
+                            <div class="flex items-center gap-3 rounded-xl border border-gray-100 bg-gray-100 p-3">
                               <span class="text-lg">{{ getMedIcon(med) }}</span>
                               <div class="flex-1 min-w-0">
-                                <span class="text-sm font-medium" style="color: var(--hg-text-primary);">{{ med.medication_name }}</span>
+                                <span class="text-sm font-medium text-gray-900">{{ med.medication_name }}</span>
                                 @if (med.dosage) {
-                                  <span class="text-xs ml-1" style="color: var(--hg-text-secondary);">{{ med.dosage }}</span>
+                                  <span class="text-xs ml-1 text-gray-500">{{ med.dosage }}</span>
                                 }
                                 @if (med.reason_purpose) {
-                                  <p class="text-xs mt-0.5" style="color: var(--hg-text-tertiary);">{{ med.reason_purpose }}</p>
+                                  <p class="text-xs mt-0.5 text-gray-400">{{ med.reason_purpose }}</p>
                                 }
                               </div>
                             </div>
@@ -624,7 +624,7 @@ interface TimelineSlot {
 
                     <!-- Interaction Warnings in Schedule -->
                     @if (interactions().length > 0) {
-                      <div class="mt-6 pt-4 border-t border-dashed border-[var(--hg-border-light)] no-print">
+                      <div class="mt-6 pt-4 border-t border-dashed border-gray-100 no-print">
                         <div class="flex items-center gap-2 mb-3">
                           <span class="text-lg">&#x26A0;&#xFE0F;</span>
                           <h3 class="text-sm font-semibold text-warning-700">Spacing Reminders</h3>
@@ -651,11 +651,11 @@ interface TimelineSlot {
                    ============================ -->
               @case ('adherence') {
                 @if (currentMedications().length === 0) {
-                  <div class="empty-state">
+                  <div class="text-center">
                     <div class="empty-state-icon">
-                      <svg class="w-7 h-7" style="color: var(--hg-text-tertiary);" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                      <svg class="w-7 h-7 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                     </div>
-                    <p class="empty-state-desc">No current medications to track adherence for.</p>
+                    <p class="text-sm text-gray-500">No current medications to track adherence for.</p>
                   </div>
                 } @else {
 
@@ -663,15 +663,15 @@ interface TimelineSlot {
                   <div class="mb-8">
                     <div class="flex items-center justify-between mb-4">
                       <div>
-                        <h2 class="text-base font-bold font-display" style="color: var(--hg-text-primary);">Today's Medications</h2>
-                        <p class="text-xs mt-0.5" style="color: var(--hg-text-tertiary);">{{ adherenceDate() === todayStr() ? 'Today' : formatDate(adherenceDate()) }} &middot; {{ dueTodayMeds().length }} medication{{ dueTodayMeds().length !== 1 ? 's' : '' }} due</p>
+                        <h2 class="text-base font-bold font-display text-gray-900">Today's Medications</h2>
+                        <p class="text-xs mt-0.5 text-gray-400">{{ adherenceDate() === todayStr() ? 'Today' : formatDate(adherenceDate()) }} &middot; {{ dueTodayMeds().length }} medication{{ dueTodayMeds().length !== 1 ? 's' : '' }} due</p>
                       </div>
                       <div class="flex items-center gap-2">
-                        <button (click)="prevAdherenceDay()" class="btn-ghost p-1.5">
+                        <button (click)="prevAdherenceDay()" class="px-3 py-1.5 rounded-lg text-gray-600 text-xs font-medium hover:bg-gray-100 transition-colors p-1.5">
                           <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
                         </button>
-                        <button (click)="adherenceDate.set(todayStr())" class="btn-ghost text-xs" [disabled]="adherenceDate() === todayStr()">Today</button>
-                        <button (click)="nextAdherenceDay()" class="btn-ghost p-1.5" [disabled]="adherenceDate() === todayStr()">
+                        <button (click)="adherenceDate.set(todayStr())" class="px-3 py-1.5 rounded-lg text-gray-600 text-xs font-medium hover:bg-gray-100 transition-colors" [disabled]="adherenceDate() === todayStr()">Today</button>
+                        <button (click)="nextAdherenceDay()" class="px-3 py-1.5 rounded-lg text-gray-600 text-xs font-medium hover:bg-gray-100 transition-colors p-1.5" [disabled]="adherenceDate() === todayStr()">
                           <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
                         </button>
                       </div>
@@ -690,13 +690,13 @@ interface TimelineSlot {
                               <div class="text-lg shrink-0">{{ getMedIcon(med) }}</div>
                               <div class="flex-1 min-w-0">
                                 <div class="flex items-center gap-2">
-                                  <span class="text-sm font-semibold" style="color: var(--hg-text-primary);">{{ med.medication_name }}</span>
+                                  <span class="text-sm font-semibold text-gray-900">{{ med.medication_name }}</span>
                                   @if (med.dosage) {
-                                    <span class="text-xs" style="color: var(--hg-text-secondary);">{{ med.dosage }}</span>
+                                    <span class="text-xs text-gray-500">{{ med.dosage }}</span>
                                   }
                                 </div>
                                 @if (med.timing_instructions) {
-                                  <p class="text-xs mt-0.5" style="color: var(--hg-text-tertiary);">{{ med.timing_instructions }}</p>
+                                  <p class="text-xs mt-0.5 text-gray-400">{{ med.timing_instructions }}</p>
                                 }
                                 <!-- Streak badge -->
                                 @let stats = getMedStats(med.id!);
@@ -730,7 +730,7 @@ interface TimelineSlot {
                                 </button>
                                 <button
                                   (click)="openIncidentForm(med)"
-                                  class="p-2 rounded-lg bg-[var(--hg-bg-tertiary)] hover:bg-purple-100 hover:text-purple-600 transition-all" style="color: var(--hg-text-tertiary);"
+                                  class="p-2 rounded-lg bg-gray-100 text-gray-400 hover:bg-purple-100 hover:text-purple-600 transition-all"
                                   title="Report Side Effect"
                                 >
                                   <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z"/></svg>
@@ -743,15 +743,15 @@ interface TimelineSlot {
 
                       <!-- Daily Summary -->
                       @if (dayAdherenceEntries().length > 0) {
-                        <div class="mt-4 flex items-center gap-3 bg-[var(--hg-bg-tertiary)] rounded-xl p-3">
+                        <div class="mt-4 flex items-center gap-3 bg-gray-100 rounded-xl p-3">
                           <div class="w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold shrink-0"
                             [class]="takenCount() === dueTodayMeds().length ? 'bg-green-100 text-green-700' : takenCount() >= dueTodayMeds().length * 0.5 ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-700'"
                           >
                             {{ getAdherencePct() }}%
                           </div>
                           <div>
-                            <p class="text-sm font-medium" style="color: var(--hg-text-primary);">{{ takenCount() }}/{{ dueTodayMeds().length }} taken today</p>
-                            <p class="text-xs" style="color: var(--hg-text-secondary);">{{ missedCount() }} missed &middot; {{ skippedCount() }} skipped</p>
+                            <p class="text-sm font-medium text-gray-900">{{ takenCount() }}/{{ dueTodayMeds().length }} taken today</p>
+                            <p class="text-xs text-gray-500">{{ missedCount() }} missed &middot; {{ skippedCount() }} skipped</p>
                           </div>
                         </div>
                       }
@@ -761,11 +761,11 @@ interface TimelineSlot {
                   <!-- Weekly Overview -->
                   @if (weeklyAdherenceStats().length > 0) {
                     <div class="mb-8">
-                      <h3 class="text-sm font-semibold mb-3" style="color: var(--hg-text-primary);">Weekly Overview</h3>
+                      <h3 class="text-sm font-semibold text-gray-900 mb-3">Weekly Overview</h3>
                       <div class="grid grid-cols-7 gap-1.5">
                         @for (day of weeklyAdherenceStats(); track day.date) {
                           <div class="text-center">
-                            <p class="text-[10px] mb-1" style="color: var(--hg-text-tertiary);">{{ getDayLabel(day.date) }}</p>
+                            <p class="text-[10px] mb-1 text-gray-400">{{ getDayLabel(day.date) }}</p>
                             <div
                               [class]="'w-full aspect-square rounded-lg flex items-center justify-center text-xs font-bold cursor-pointer transition-all ' +
                                 (day.adherence_pct >= 80 ? 'bg-green-100 text-green-700' :
@@ -785,25 +785,25 @@ interface TimelineSlot {
                   <!-- Per-Medication Stats -->
                   @if (allMedStats().length > 0) {
                     <div class="mb-6">
-                      <h3 class="text-sm font-semibold mb-3" style="color: var(--hg-text-primary);">Per-Medication Adherence (30 days)</h3>
+                      <h3 class="text-sm font-semibold text-gray-900 mb-3">Per-Medication Adherence (30 days)</h3>
                       <div class="space-y-2">
                         @for (stats of allMedStats(); track stats.medication_id) {
-                          <div class="flex items-center gap-3 p-3 rounded-xl border border-[var(--hg-border-light)]">
+                          <div class="flex items-center gap-3 p-3 rounded-xl border border-gray-100">
                             <div class="flex-1 min-w-0">
                               <div class="flex items-center gap-2">
-                                <span class="text-sm font-medium" style="color: var(--hg-text-primary);">{{ stats.medication_name }}</span>
+                                <span class="text-sm font-medium text-gray-900">{{ stats.medication_name }}</span>
                                 @if (stats.active_incidents > 0) {
-                                  <span class="badge badge-red text-[10px]">{{ stats.active_incidents }} issue{{ stats.active_incidents > 1 ? 's' : '' }}</span>
+                                  <span class="px-2 py-0.5 rounded-full bg-danger-100 text-danger-700 text-xs font-medium text-[10px]">{{ stats.active_incidents }} issue{{ stats.active_incidents > 1 ? 's' : '' }}</span>
                                 }
                               </div>
-                              <div class="w-full bg-[var(--hg-bg-tertiary)] rounded-full h-2 mt-1.5">
+                              <div class="w-full bg-gray-100 rounded-full h-2 mt-1.5">
                                 <div
                                   class="h-2 rounded-full transition-all duration-500"
                                   [class]="stats.adherence_pct >= 80 ? 'bg-green-500' : stats.adherence_pct >= 50 ? 'bg-amber-500' : 'bg-red-500'"
                                   [style.width.%]="stats.adherence_pct"
                                 ></div>
                               </div>
-                              <div class="flex items-center gap-3 mt-1 text-[10px]" style="color: var(--hg-text-tertiary);">
+                              <div class="flex items-center gap-3 mt-1 text-[10px] text-gray-400">
                                 <span>{{ stats.taken_count }} taken</span>
                                 <span>{{ stats.missed_count }} missed</span>
                                 @if (stats.current_streak > 0) {
@@ -825,14 +825,14 @@ interface TimelineSlot {
                   <!-- Insights -->
                   @if (adherenceInsights().length > 0) {
                     <div>
-                      <h3 class="text-sm font-semibold mb-3" style="color: var(--hg-text-primary);">Insights</h3>
+                      <h3 class="text-sm font-semibold text-gray-900 mb-3">Insights</h3>
                       <div class="space-y-2">
                         @for (insight of adherenceInsights(); track $index) {
                           <div [class]="'flex items-start gap-3 rounded-xl border p-3 ' + (insight.type === 'warning' ? 'bg-red-50 border-red-200' : insight.type === 'celebration' ? 'bg-green-50 border-green-200' : insight.type === 'pattern' ? 'bg-purple-50 border-purple-200' : 'bg-blue-50 border-blue-200')">
                             <span class="text-lg">{{ insight.icon }}</span>
                             <div>
-                              <h4 class="text-sm font-semibold" style="color: var(--hg-text-primary);">{{ insight.title }}</h4>
-                              <p class="text-xs mt-0.5" style="color: var(--hg-text-secondary);">{{ insight.message }}</p>
+                              <h4 class="text-sm font-semibold text-gray-900">{{ insight.title }}</h4>
+                              <p class="text-xs mt-0.5 text-gray-500">{{ insight.message }}</p>
                             </div>
                           </div>
                         }
@@ -849,10 +849,10 @@ interface TimelineSlot {
                 <!-- Report New Incident Button -->
                 <div class="flex items-center justify-between mb-5">
                   <div>
-                    <h2 class="text-base font-bold font-display" style="color: var(--hg-text-primary);">Side Effects & Incidents</h2>
-                    <p class="text-xs mt-0.5" style="color: var(--hg-text-tertiary);">Track adverse reactions and medication issues</p>
+                    <h2 class="text-base font-bold font-display text-gray-900">Side Effects & Incidents</h2>
+                    <p class="text-xs mt-0.5 text-gray-400">Track adverse reactions and medication issues</p>
                   </div>
-                  <button (click)="openIncidentForm()" class="btn-primary text-xs">
+                  <button (click)="openIncidentForm()" class="px-4 py-2 rounded-xl bg-primary-500 text-white text-sm font-medium hover:bg-primary-600 transition-colors text-xs">
                     <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
                     Report Issue
                   </button>
@@ -890,7 +890,7 @@ interface TimelineSlot {
                                 }
                               </div>
                             </div>
-                            <button (click)="resolveIncident(inc.id)" class="btn-ghost text-xs !text-green-700 hover:!bg-green-100 shrink-0">
+                            <button (click)="resolveIncident(inc.id)" class="px-3 py-1.5 rounded-lg text-gray-600 text-xs font-medium hover:bg-gray-100 transition-colors !text-green-700 hover:!bg-green-100 shrink-0">
                               Resolve
                             </button>
                           </div>
@@ -903,18 +903,18 @@ interface TimelineSlot {
                 <!-- Resolved Incidents -->
                 @if (resolvedIncidents().length > 0) {
                   <div>
-                    <h3 class="text-sm font-semibold mb-3" style="color: var(--hg-text-secondary);">Resolved ({{ resolvedIncidents().length }})</h3>
+                    <h3 class="text-sm font-semibold text-gray-500 mb-3">Resolved ({{ resolvedIncidents().length }})</h3>
                     <div class="space-y-2">
                       @for (inc of resolvedIncidents(); track inc.id) {
-                        <div class="rounded-xl border border-[var(--hg-border-light)] bg-[var(--hg-bg-tertiary)] p-4 opacity-70">
+                        <div class="rounded-xl border border-gray-100 bg-gray-100 p-4 opacity-70">
                           <div class="flex items-center gap-2 flex-wrap mb-1">
-                            <span class="text-sm font-medium" style="color: var(--hg-text-primary);">{{ inc.medication?.medication_name || 'Unknown' }}</span>
-                            <span class="badge badge-gray text-[10px]">{{ inc.severity }}</span>
-                            <span class="badge badge-gray text-[10px]">{{ getIncidentTypeLabel(inc.incident_type) }}</span>
-                            <span class="badge badge-green text-[10px]">Resolved</span>
+                            <span class="text-sm font-medium text-gray-900">{{ inc.medication?.medication_name || 'Unknown' }}</span>
+                            <span class="px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 text-xs font-medium text-[10px]">{{ inc.severity }}</span>
+                            <span class="px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 text-xs font-medium text-[10px]">{{ getIncidentTypeLabel(inc.incident_type) }}</span>
+                            <span class="px-2 py-0.5 rounded-full bg-green-100 text-green-700 text-xs font-medium text-[10px]">Resolved</span>
                           </div>
-                          <p class="text-sm" style="color: var(--hg-text-secondary);">{{ inc.description }}</p>
-                          <p class="text-[10px] mt-1" style="color: var(--hg-text-tertiary);">{{ formatDate(inc.occurred_at) }}</p>
+                          <p class="text-sm text-gray-500">{{ inc.description }}</p>
+                          <p class="text-[10px] mt-1 text-gray-400">{{ formatDate(inc.occurred_at) }}</p>
                         </div>
                       }
                     </div>
@@ -923,12 +923,12 @@ interface TimelineSlot {
 
                 <!-- Empty State -->
                 @if (allIncidents().length === 0) {
-                  <div class="empty-state">
+                  <div class="text-center">
                     <div class="empty-state-icon">
                       <svg class="w-8 h-8 text-accent-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                     </div>
                     <h3 class="empty-state-title">No Issues Reported</h3>
-                    <p class="empty-state-desc">If you experience side effects, report them here for tracking.</p>
+                    <p class="text-sm text-gray-500">If you experience side effects, report them here for tracking.</p>
                   </div>
                 }
               }
@@ -938,13 +938,13 @@ interface TimelineSlot {
                    ============================ -->
               @case ('ai_review') {
                 @if (!reviewService.hasReview() && !reviewService.reviewing()) {
-                  <div class="empty-state">
+                  <div class="text-center">
                     <div class="empty-state-icon">
                       <svg class="w-8 h-8 text-primary-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9.75 3.104v5.714a2.25 2.25 0 01-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 014.5 0m0 0v5.714c0 .597.237 1.17.659 1.591L19.8 15.3M14.25 3.104c.251.023.501.05.75.082M19.8 15.3l-1.57.393A9.065 9.065 0 0112 15a9.065 9.065 0 00-6.23.693L5 14.5m14.8.8l1.402 1.402c1.232 1.232.65 3.318-1.067 3.611A48.309 48.309 0 0112 21c-2.773 0-5.491-.235-8.135-.687-1.718-.293-2.3-2.379-1.067-3.61L5 14.5"/></svg>
                     </div>
                     <h3 class="empty-state-title">AI Pharmacist Review</h3>
-                    <p class="empty-state-desc mb-5 max-w-md mx-auto">Get a comprehensive analysis of your entire medication regimen — interactions, timing, nutrient depletions, and personalized recommendations.</p>
-                    <button (click)="runAIReview()" [disabled]="reviewService.reviewing()" class="btn-primary">
+                    <p class="text-sm text-gray-500 mb-5 max-w-md mx-auto">Get a comprehensive analysis of your entire medication regimen — interactions, timing, nutrient depletions, and personalized recommendations.</p>
+                    <button (click)="runAIReview()" [disabled]="reviewService.reviewing()" class="px-4 py-2 rounded-xl bg-primary-500 text-white text-sm font-medium hover:bg-primary-600 transition-colors">
                       <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9.75 3.104v5.714a2.25 2.25 0 01-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 014.5 0m0 0v5.714c0 .597.237 1.17.659 1.591L19.8 15.3M14.25 3.104c.251.023.501.05.75.082"/></svg>
                       Run Analysis
                     </button>
@@ -956,8 +956,8 @@ interface TimelineSlot {
                         <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" fill="none"></circle>
                         <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
                       </svg>
-                      <h3 class="text-sm font-semibold" style="color: var(--hg-text-primary);">Analyzing {{ currentMedications().length }} medications...</h3>
-                      <p class="text-xs mt-1" style="color: var(--hg-text-secondary);">Checking interactions, nutrient depletions, timing conflicts, and more.</p>
+                      <h3 class="text-sm font-semibold text-gray-900">Analyzing {{ currentMedications().length }} medications...</h3>
+                      <p class="text-xs mt-1 text-gray-500">Checking interactions, nutrient depletions, timing conflicts, and more.</p>
                     </div>
                   </div>
                 } @else if (reviewService.reviewData()) {
@@ -968,16 +968,16 @@ interface TimelineSlot {
                       <div class="flex-1">
                         <div class="flex items-center gap-2">
                           <h3 class="text-sm font-bold" [class]="getReviewRiskConfig().color">{{ getReviewRiskConfig().label }}</h3>
-                          <span class="text-xs" style="color: var(--hg-text-tertiary);">{{ reviewService.getReviewAge() }}</span>
+                          <span class="text-xs text-gray-400">{{ reviewService.getReviewAge() }}</span>
                         </div>
-                        <p class="text-sm mt-1" style="color: var(--hg-text-primary);">{{ reviewService.reviewData()!.summary }}</p>
+                        <p class="text-sm mt-1 text-gray-900">{{ reviewService.reviewData()!.summary }}</p>
                       </div>
                       <div class="flex gap-2 shrink-0">
-                        <button (click)="openDoctorReport()" class="btn-ghost text-xs" title="Share with doctor">
+                        <button (click)="openDoctorReport()" class="px-3 py-1.5 rounded-lg text-gray-600 text-xs font-medium hover:bg-gray-100 transition-colors" title="Share with doctor">
                           <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
                           Doctor Report
                         </button>
-                        <button (click)="runAIReview()" [disabled]="reviewService.reviewing()" class="btn-ghost text-xs">
+                        <button (click)="runAIReview()" [disabled]="reviewService.reviewing()" class="px-3 py-1.5 rounded-lg text-gray-600 text-xs font-medium hover:bg-gray-100 transition-colors">
                           <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182"/></svg>
                           Refresh
                         </button>
@@ -1012,7 +1012,7 @@ interface TimelineSlot {
                     <!-- Drug Interactions -->
                     @if (reviewService.reviewData()!.interactions.length > 0) {
                       <div>
-                        <h3 class="text-sm font-bold mb-3 flex items-center gap-1.5" style="color: var(--hg-text-primary);">
+                        <h3 class="text-sm font-bold text-gray-900 mb-3 flex items-center gap-1.5">
                           <svg class="w-4 h-4 text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z"/></svg>
                           Drug Interactions ({{ reviewService.reviewData()!.interactions.length }})
                         </h3>
@@ -1022,22 +1022,22 @@ interface TimelineSlot {
                               <div class="flex items-start justify-between gap-2">
                                 <div>
                                   <div class="flex items-center gap-2 flex-wrap">
-                                    <span class="text-sm font-semibold" style="color: var(--hg-text-primary);">{{ interaction.drug1 }}</span>
-                                    <span class="text-xs" style="color: var(--hg-text-tertiary);">+</span>
-                                    <span class="text-sm font-semibold" style="color: var(--hg-text-primary);">{{ interaction.drug2 }}</span>
+                                    <span class="text-sm font-semibold text-gray-900">{{ interaction.drug1 }}</span>
+                                    <span class="text-xs text-gray-400">+</span>
+                                    <span class="text-sm font-semibold text-gray-900">{{ interaction.drug2 }}</span>
                                     <span [class]="'badge text-[10px] ' + getInteractionSeverityBadge(interaction.severity)">{{ interaction.severity }}</span>
-                                    <span class="badge badge-gray text-[10px]">{{ interaction.type }}</span>
+                                    <span class="px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 text-xs font-medium text-[10px]">{{ interaction.type }}</span>
                                   </div>
                                   @if (reviewExpandedInteraction() === (interaction.drug1 + interaction.drug2)) {
                                     <div class="mt-2 space-y-1.5">
-                                      <p class="text-xs" style="color: var(--hg-text-secondary);"><strong>Mechanism:</strong> {{ interaction.mechanism }}</p>
-                                      <p class="text-xs" style="color: var(--hg-text-secondary);"><strong>Clinical Effect:</strong> {{ interaction.clinical_effect }}</p>
-                                      <p class="text-xs font-medium" style="color: var(--hg-text-primary);"><strong>Recommendation:</strong> {{ interaction.recommendation }}</p>
-                                      <span class="badge badge-gray text-[10px]">Evidence: {{ interaction.evidence }}</span>
+                                      <p class="text-xs text-gray-500"><strong>Mechanism:</strong> {{ interaction.mechanism }}</p>
+                                      <p class="text-xs text-gray-500"><strong>Clinical Effect:</strong> {{ interaction.clinical_effect }}</p>
+                                      <p class="text-xs font-medium text-gray-900"><strong>Recommendation:</strong> {{ interaction.recommendation }}</p>
+                                      <span class="px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 text-xs font-medium text-[10px]">Evidence: {{ interaction.evidence }}</span>
                                     </div>
                                   }
                                 </div>
-                                <button (click)="toggleInteractionDetail(interaction.drug1 + interaction.drug2)" class="btn-ghost text-xs !p-1 shrink-0">
+                                <button (click)="toggleInteractionDetail(interaction.drug1 + interaction.drug2)" class="px-3 py-1.5 rounded-lg text-gray-600 text-xs font-medium hover:bg-gray-100 transition-colors !p-1 shrink-0">
                                   <svg class="w-4 h-4" [class.rotate-180]="reviewExpandedInteraction() === (interaction.drug1 + interaction.drug2)" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
                                 </button>
                               </div>
@@ -1050,7 +1050,7 @@ interface TimelineSlot {
                     <!-- Optimal Schedule -->
                     @if (reviewService.reviewData()!.timing_optimization) {
                       <div>
-                        <h3 class="text-sm font-bold mb-3 flex items-center gap-1.5" style="color: var(--hg-text-primary);">
+                        <h3 class="text-sm font-bold text-gray-900 mb-3 flex items-center gap-1.5">
                           <svg class="w-4 h-4 text-primary-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                           Optimal Daily Schedule
                         </h3>
@@ -1065,17 +1065,17 @@ interface TimelineSlot {
                         <div class="space-y-2">
                           @for (slot of getScheduleSlots(); track slot.key) {
                             @if (slot.entries.length > 0) {
-                              <div class="p-3 rounded-xl border border-[var(--hg-border-subtle)] bg-[var(--hg-bg-tertiary)]">
+                              <div class="p-3 rounded-xl border border-gray-50 bg-gray-100">
                                 <div class="flex items-center gap-2 mb-2">
                                   <span class="text-base">{{ slot.emoji }}</span>
-                                  <span class="text-xs font-bold" style="color: var(--hg-text-primary);">{{ slot.label }}</span>
-                                  <span class="text-[10px]" style="color: var(--hg-text-tertiary);">{{ slot.time }}</span>
+                                  <span class="text-xs font-bold text-gray-900">{{ slot.label }}</span>
+                                  <span class="text-[10px] text-gray-400">{{ slot.time }}</span>
                                 </div>
                                 @for (entry of slot.entries; track entry.name) {
                                   <div class="ml-7 mb-1.5 last:mb-0">
-                                    <p class="text-sm font-medium" style="color: var(--hg-text-primary);">{{ entry.name }}</p>
-                                    <p class="text-xs" style="color: var(--hg-text-secondary);">{{ entry.instruction }}</p>
-                                    <p class="text-[10px] italic" style="color: var(--hg-text-tertiary);">{{ entry.reason }}</p>
+                                    <p class="text-sm font-medium text-gray-900">{{ entry.name }}</p>
+                                    <p class="text-xs text-gray-500">{{ entry.instruction }}</p>
+                                    <p class="text-[10px] italic text-gray-400">{{ entry.reason }}</p>
                                   </div>
                                 }
                               </div>
@@ -1096,42 +1096,42 @@ interface TimelineSlot {
                     <!-- Nutrient Analysis -->
                     @if (reviewService.reviewData()!.nutrient_analysis && ((reviewService.reviewData()!.nutrient_analysis.depletions?.length ?? 0) > 0 || (reviewService.reviewData()!.nutrient_analysis.excesses?.length ?? 0) > 0 || (reviewService.reviewData()!.nutrient_analysis.absorption_conflicts?.length ?? 0) > 0)) {
                       <div>
-                        <h3 class="text-sm font-bold mb-3 flex items-center gap-1.5" style="color: var(--hg-text-primary);">
+                        <h3 class="text-sm font-bold text-gray-900 mb-3 flex items-center gap-1.5">
                           <svg class="w-4 h-4 text-accent-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z"/></svg>
                           Nutrient Analysis
                         </h3>
                         @if ((reviewService.reviewData()!.nutrient_analysis.depletions?.length ?? 0) > 0) {
-                          <h4 class="text-xs font-semibold uppercase mb-2" style="color: var(--hg-text-secondary);">Depletions</h4>
+                          <h4 class="text-xs font-semibold uppercase mb-2 text-gray-500">Depletions</h4>
                           <div class="space-y-2 mb-4">
                             @for (dep of reviewService.reviewData()!.nutrient_analysis.depletions; track dep.nutrient) {
                               <div class="p-3 rounded-xl border border-amber-100 bg-amber-50/50">
-                                <p class="text-sm font-medium" style="color: var(--hg-text-primary);">{{ dep.nutrient }}</p>
-                                <p class="text-xs" style="color: var(--hg-text-secondary);">Depleted by: {{ dep.caused_by.join(', ') }}</p>
-                                <p class="text-xs" style="color: var(--hg-text-secondary);">Symptoms: {{ dep.symptoms }}</p>
+                                <p class="text-sm font-medium text-gray-900">{{ dep.nutrient }}</p>
+                                <p class="text-xs text-gray-500">Depleted by: {{ dep.caused_by.join(', ') }}</p>
+                                <p class="text-xs text-gray-500">Symptoms: {{ dep.symptoms }}</p>
                                 <p class="text-xs text-accent-700 font-medium mt-1">Suggestion: {{ dep.supplement_suggestion }}</p>
                               </div>
                             }
                           </div>
                         }
                         @if ((reviewService.reviewData()!.nutrient_analysis.excesses?.length ?? 0) > 0) {
-                          <h4 class="text-xs font-semibold uppercase mb-2" style="color: var(--hg-text-secondary);">Excesses</h4>
+                          <h4 class="text-xs font-semibold uppercase mb-2 text-gray-500">Excesses</h4>
                           <div class="space-y-2 mb-4">
                             @for (exc of reviewService.reviewData()!.nutrient_analysis.excesses; track exc.nutrient) {
                               <div class="p-3 rounded-xl border border-warning-100 bg-warning-50/50">
-                                <p class="text-sm font-medium" style="color: var(--hg-text-primary);">{{ exc.nutrient }} — {{ exc.total_daily }}</p>
-                                <p class="text-xs" style="color: var(--hg-text-secondary);">Sources: {{ exc.sources.join(', ') }} | Safe limit: {{ exc.safe_limit }}</p>
+                                <p class="text-sm font-medium text-gray-900">{{ exc.nutrient }} — {{ exc.total_daily }}</p>
+                                <p class="text-xs text-gray-500">Sources: {{ exc.sources.join(', ') }} | Safe limit: {{ exc.safe_limit }}</p>
                                 <p class="text-xs text-warning-700 font-medium mt-1">{{ exc.recommendation }}</p>
                               </div>
                             }
                           </div>
                         }
                         @if ((reviewService.reviewData()!.nutrient_analysis.absorption_conflicts?.length ?? 0) > 0) {
-                          <h4 class="text-xs font-semibold uppercase mb-2" style="color: var(--hg-text-secondary);">Absorption Conflicts</h4>
+                          <h4 class="text-xs font-semibold uppercase mb-2 text-gray-500">Absorption Conflicts</h4>
                           <div class="space-y-2">
                             @for (conflict of reviewService.reviewData()!.nutrient_analysis.absorption_conflicts; track conflict.nutrient) {
                               <div class="p-3 rounded-xl border border-blue-100 bg-blue-50/50">
-                                <p class="text-sm font-medium" style="color: var(--hg-text-primary);">{{ conflict.nutrient }}</p>
-                                <p class="text-xs" style="color: var(--hg-text-secondary);">Blocked by: {{ conflict.blocker }}</p>
+                                <p class="text-sm font-medium text-gray-900">{{ conflict.nutrient }}</p>
+                                <p class="text-xs text-gray-500">Blocked by: {{ conflict.blocker }}</p>
                                 <p class="text-xs text-blue-700 font-medium mt-1">Solution: {{ conflict.solution }}</p>
                               </div>
                             }
@@ -1143,12 +1143,12 @@ interface TimelineSlot {
                     <!-- Condition Contradictions -->
                     @if (reviewService.reviewData()!.condition_contradictions.length > 0) {
                       <div>
-                        <h3 class="text-sm font-bold mb-3" style="color: var(--hg-text-primary);">Condition Contradictions</h3>
+                        <h3 class="text-sm font-bold text-gray-900 mb-3">Condition Contradictions</h3>
                         <div class="space-y-2">
                           @for (c of reviewService.reviewData()!.condition_contradictions; track c.medication + c.condition) {
                             <div class="p-3 rounded-xl border border-danger-100 bg-danger-50/50">
-                              <p class="text-sm font-medium" style="color: var(--hg-text-primary);">{{ c.medication }} vs {{ c.condition }}</p>
-                              <p class="text-xs mt-0.5" style="color: var(--hg-text-secondary);">{{ c.risk }}</p>
+                              <p class="text-sm font-medium text-gray-900">{{ c.medication }} vs {{ c.condition }}</p>
+                              <p class="text-xs mt-0.5 text-gray-500">{{ c.risk }}</p>
                               <p class="text-xs text-danger-700 font-medium mt-1">{{ c.recommendation }}</p>
                             </div>
                           }
@@ -1159,16 +1159,16 @@ interface TimelineSlot {
                     <!-- Lifestyle Warnings -->
                     @if (reviewService.reviewData()!.lifestyle_warnings.length > 0) {
                       <div>
-                        <h3 class="text-sm font-bold mb-3" style="color: var(--hg-text-primary);">Lifestyle Warnings</h3>
+                        <h3 class="text-sm font-bold text-gray-900 mb-3">Lifestyle Warnings</h3>
                         <div class="space-y-2">
                           @for (w of reviewService.reviewData()!.lifestyle_warnings; track w.medication + w.category) {
-                            <div class="p-3 rounded-xl border border-[var(--hg-border-subtle)]">
+                            <div class="p-3 rounded-xl border border-gray-50">
                               <div class="flex items-center gap-2 mb-1">
                                 <span class="text-sm">{{ getLifestyleEmoji(w.category) }}</span>
-                                <span class="text-sm font-medium" style="color: var(--hg-text-primary);">{{ w.medication }}</span>
-                                <span class="badge badge-gray text-[10px]">{{ w.category }}</span>
+                                <span class="text-sm font-medium text-gray-900">{{ w.medication }}</span>
+                                <span class="px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 text-xs font-medium text-[10px]">{{ w.category }}</span>
                               </div>
-                              <p class="text-xs" style="color: var(--hg-text-secondary);">{{ w.warning }}</p>
+                              <p class="text-xs text-gray-500">{{ w.warning }}</p>
                               <p class="text-xs text-primary-700 font-medium mt-1">{{ w.recommendation }}</p>
                             </div>
                           }
@@ -1179,12 +1179,12 @@ interface TimelineSlot {
                     <!-- Duration Alerts -->
                     @if (reviewService.reviewData()!.duration_alerts.length > 0) {
                       <div>
-                        <h3 class="text-sm font-bold mb-3" style="color: var(--hg-text-primary);">Duration Alerts</h3>
+                        <h3 class="text-sm font-bold text-gray-900 mb-3">Duration Alerts</h3>
                         <div class="space-y-2">
                           @for (d of reviewService.reviewData()!.duration_alerts; track d.medication) {
                             <div class="p-3 rounded-xl border border-amber-100 bg-amber-50/50">
-                              <p class="text-sm font-medium" style="color: var(--hg-text-primary);">{{ d.medication }} — {{ d.duration_months }} months</p>
-                              <p class="text-xs mt-0.5" style="color: var(--hg-text-secondary);">{{ d.concern }}</p>
+                              <p class="text-sm font-medium text-gray-900">{{ d.medication }} — {{ d.duration_months }} months</p>
+                              <p class="text-xs mt-0.5 text-gray-500">{{ d.concern }}</p>
                               <p class="text-xs text-amber-700 font-medium mt-1">{{ d.recommendation }}</p>
                             </div>
                           }
@@ -1195,12 +1195,12 @@ interface TimelineSlot {
                     <!-- Missing Companions -->
                     @if (reviewService.reviewData()!.missing_companions.length > 0) {
                       <div>
-                        <h3 class="text-sm font-bold mb-3" style="color: var(--hg-text-primary);">Suggested Additions</h3>
+                        <h3 class="text-sm font-bold text-gray-900 mb-3">Suggested Additions</h3>
                         <div class="space-y-2">
                           @for (m of reviewService.reviewData()!.missing_companions; track m.current_medication + m.suggested_addition) {
                             <div class="p-3 rounded-xl border border-accent-100 bg-accent-50/50">
-                              <p class="text-sm font-medium" style="color: var(--hg-text-primary);">Add: {{ m.suggested_addition }}</p>
-                              <p class="text-xs" style="color: var(--hg-text-secondary);">Because you take: {{ m.current_medication }}</p>
+                              <p class="text-sm font-medium text-gray-900">Add: {{ m.suggested_addition }}</p>
+                              <p class="text-xs text-gray-500">Because you take: {{ m.current_medication }}</p>
                               <p class="text-xs text-accent-700 font-medium mt-1">{{ m.reason }}</p>
                             </div>
                           }
@@ -1238,21 +1238,21 @@ interface TimelineSlot {
            ============================ -->
       @if (skipPickerMed()) {
         <div class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4" (click)="skipPickerMed.set(null)">
-          <div class="bg-[var(--hg-bg-secondary)] rounded-2xl w-full max-w-sm p-6 shadow-xl animate-slide-in" (click)="$event.stopPropagation()">
-            <h3 class="text-base font-semibold mb-2" style="color: var(--hg-text-primary);">Skip Reason</h3>
-            <p class="text-sm mb-4" style="color: var(--hg-text-secondary);">Why are you skipping {{ skipPickerMed()?.medication_name }}?</p>
+          <div class="bg-gray-50 rounded-2xl w-full max-w-sm p-6 shadow-xl animate-slide-in" (click)="$event.stopPropagation()">
+            <h3 class="text-base font-semibold mb-2 text-gray-900">Skip Reason</h3>
+            <p class="text-sm mb-4 text-gray-500">Why are you skipping {{ skipPickerMed()?.medication_name }}?</p>
             <div class="space-y-2">
               @for (reason of skipReasonOptions; track reason.value) {
                 <button
                   (click)="confirmSkip(reason.value)"
-                  class="w-full text-left px-4 py-3 rounded-xl border border-[var(--hg-border-light)] hover:border-amber-400 hover:bg-amber-50 transition-all text-sm"
+                  class="w-full text-left px-4 py-3 rounded-xl border border-gray-100 hover:border-amber-400 hover:bg-amber-50 transition-all text-sm"
                 >
                   {{ reason.label }}
                 </button>
               }
             </div>
             <div class="mt-4">
-              <button (click)="skipPickerMed.set(null)" class="btn-secondary w-full">Cancel</button>
+              <button (click)="skipPickerMed.set(null)" class="px-3 py-1.5 rounded-lg bg-gray-100 text-gray-700 text-xs font-medium hover:bg-gray-200 transition-colors w-full">Cancel</button>
             </div>
           </div>
         </div>
@@ -1263,10 +1263,10 @@ interface TimelineSlot {
            ============================ -->
       @if (showIncidentForm()) {
         <div class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4" (click)="showIncidentForm.set(false)">
-          <div class="bg-[var(--hg-bg-secondary)] rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-xl animate-slide-in" (click)="$event.stopPropagation()">
-            <div class="sticky top-0 bg-[var(--hg-bg-secondary)] border-b border-[var(--hg-border-subtle)] px-6 py-4 rounded-t-2xl flex items-center justify-between z-10">
-              <h2 class="text-base font-semibold" style="color: var(--hg-text-primary);">Report Side Effect / Issue</h2>
-              <button (click)="showIncidentForm.set(false)" class="p-2 rounded-lg transition-colors" style="color: var(--hg-text-tertiary);">
+          <div class="bg-gray-50 rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-xl animate-slide-in" (click)="$event.stopPropagation()">
+            <div class="sticky top-0 bg-gray-50 border-b border-gray-50 px-6 py-4 rounded-t-2xl flex items-center justify-between z-10">
+              <h2 class="text-base font-semibold text-gray-900">Report Side Effect / Issue</h2>
+              <button (click)="showIncidentForm.set(false)" class="p-2 rounded-lg transition-colors text-gray-400">
                 <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
               </button>
             </div>
@@ -1294,7 +1294,7 @@ interface TimelineSlot {
                   @for (s of severityOptions; track s.value) {
                     <button
                       (click)="updateIncidentForm('severity', s.value)"
-                      [class]="'rounded-lg border p-2 text-center text-xs font-medium transition-all ' + (incidentForm().severity === s.value ? getIncidentSeverityColor(s.value) + ' !border-2' : 'border-[var(--hg-border-light)] hover:bg-[var(--hg-bg-tertiary)]')"
+                      [class]="'rounded-lg border p-2 text-center text-xs font-medium transition-all ' + (incidentForm().severity === s.value ? getIncidentSeverityColor(s.value) + ' !border-2' : 'border-gray-100 hover:bg-gray-100')"
                     >
                       {{ s.label }}
                     </button>
@@ -1307,7 +1307,7 @@ interface TimelineSlot {
                   [ngModel]="incidentForm().description"
                   (ngModelChange)="updateIncidentForm('description', $event)"
                   rows="3" placeholder="Describe what happened..."
-                  class="form-input resize-none"
+                  class="w-full px-3 py-2 rounded-xl bg-white border border-gray-100 text-gray-900 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 resize-none"
                 ></textarea>
               </div>
               <div>
@@ -1316,7 +1316,7 @@ interface TimelineSlot {
                   @for (symptom of commonSideEffects; track symptom) {
                     <button
                       (click)="toggleSymptom(symptom)"
-                      [class]="'text-xs px-2 py-1 rounded-full border transition-all ' + (incidentForm().symptoms?.includes(symptom) ? 'bg-purple-100 border-purple-300 text-purple-700 font-medium' : 'border-[var(--hg-border-light)] hover:bg-[var(--hg-bg-tertiary)]')"
+                      [class]="'text-xs px-2 py-1 rounded-full border transition-all ' + (incidentForm().symptoms?.includes(symptom) ? 'bg-purple-100 border-purple-300 text-purple-700 font-medium' : 'border-gray-100 hover:bg-gray-100')"
                     >
                       {{ symptom }}
                     </button>
@@ -1333,12 +1333,12 @@ interface TimelineSlot {
                 </select>
               </div>
             </div>
-            <div class="sticky bottom-0 bg-[var(--hg-bg-secondary)] border-t border-[var(--hg-border-subtle)] px-6 py-4 rounded-b-2xl flex items-center justify-end gap-3">
-              <button (click)="showIncidentForm.set(false)" class="btn-secondary">Cancel</button>
+            <div class="sticky bottom-0 bg-gray-50 border-t border-gray-50 px-6 py-4 rounded-b-2xl flex items-center justify-end gap-3">
+              <button (click)="showIncidentForm.set(false)" class="px-3 py-1.5 rounded-lg bg-gray-100 text-gray-700 text-xs font-medium hover:bg-gray-200 transition-colors">Cancel</button>
               <button
                 (click)="submitIncident()"
                 [disabled]="savingIncident() || !incidentForm().medication_id || !incidentForm().description?.trim()"
-                class="btn-primary"
+                class="px-4 py-2 rounded-xl bg-primary-500 text-white text-sm font-medium hover:bg-primary-600 transition-colors"
               >
                 @if (savingIncident()) {
                   <svg class="animate-spin h-4 w-4" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" fill="none"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
@@ -1355,15 +1355,15 @@ interface TimelineSlot {
            ============================ -->
       @if (showAddMethodChooser()) {
         <div class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4" (click)="showAddMethodChooser.set(false)">
-          <div class="bg-[var(--hg-bg-secondary)] rounded-2xl w-full max-w-md p-6 shadow-xl animate-slide-in" (click)="$event.stopPropagation()">
-            <h2 class="text-base font-semibold mb-1" style="color: var(--hg-text-primary);">Add Medication</h2>
-            <p class="text-sm mb-5" style="color: var(--hg-text-secondary);">How would you like to add your medication?</p>
+          <div class="bg-gray-50 rounded-2xl w-full max-w-md p-6 shadow-xl animate-slide-in" (click)="$event.stopPropagation()">
+            <h2 class="text-base font-semibold mb-1 text-gray-900">Add Medication</h2>
+            <p class="text-sm mb-5 text-gray-500">How would you like to add your medication?</p>
 
             <div class="space-y-3">
               <!-- Search by Name -->
               <button
                 (click)="selectAddMethod('search')"
-                class="w-full flex items-center gap-4 rounded-xl border-2 border-[var(--hg-border-light)] hover:border-primary-400 p-4 transition-all group text-left"
+                class="w-full flex items-center gap-4 rounded-xl border-2 border-gray-100 hover:border-primary-400 p-4 transition-all group text-left"
               >
                 <div class="w-12 h-12 bg-primary-50 rounded-xl flex items-center justify-center shrink-0 group-hover:bg-primary-100 transition-colors">
                   <svg class="w-6 h-6 text-primary-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -1371,15 +1371,15 @@ interface TimelineSlot {
                   </svg>
                 </div>
                 <div>
-                  <h3 class="text-sm font-semibold" style="color: var(--hg-text-primary);">Search by Name</h3>
-                  <p class="text-xs" style="color: var(--hg-text-secondary);">Find from our database of 200+ medicines</p>
+                  <h3 class="text-sm font-semibold text-gray-900">Search by Name</h3>
+                  <p class="text-xs text-gray-500">Find from our database of 200+ medicines</p>
                 </div>
               </button>
 
               <!-- Scan Photo -->
               <button
                 (click)="selectAddMethod('photo')"
-                class="w-full flex items-center gap-4 rounded-xl border-2 border-[var(--hg-border-light)] hover:border-accent-400 p-4 transition-all group text-left"
+                class="w-full flex items-center gap-4 rounded-xl border-2 border-gray-100 hover:border-accent-400 p-4 transition-all group text-left"
               >
                 <div class="w-12 h-12 bg-accent-50 rounded-xl flex items-center justify-center shrink-0 group-hover:bg-accent-100 transition-colors">
                   <svg class="w-6 h-6 text-accent-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -1388,24 +1388,24 @@ interface TimelineSlot {
                   </svg>
                 </div>
                 <div>
-                  <h3 class="text-sm font-semibold" style="color: var(--hg-text-primary);">Scan Photo</h3>
-                  <p class="text-xs" style="color: var(--hg-text-secondary);">Take a photo of the medicine strip or box</p>
+                  <h3 class="text-sm font-semibold text-gray-900">Scan Photo</h3>
+                  <p class="text-xs text-gray-500">Take a photo of the medicine strip or box</p>
                 </div>
               </button>
 
               <!-- Manual Entry -->
               <button
                 (click)="selectAddMethod('manual')"
-                class="w-full flex items-center gap-4 rounded-xl border-2 border-[var(--hg-border-light)] hover:border-gray-400 p-4 transition-all group text-left"
+                class="w-full flex items-center gap-4 rounded-xl border-2 border-gray-100 hover:border-gray-400 p-4 transition-all group text-left"
               >
-                <div class="w-12 h-12 bg-[var(--hg-bg-tertiary)] rounded-xl flex items-center justify-center shrink-0 transition-colors" style="color: var(--hg-text-secondary);">
+                <div class="w-12 h-12 bg-gray-100 rounded-xl flex items-center justify-center shrink-0 transition-colors text-gray-500">
                   <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
                   </svg>
                 </div>
                 <div>
-                  <h3 class="text-sm font-semibold" style="color: var(--hg-text-primary);">Manual Entry</h3>
-                  <p class="text-xs" style="color: var(--hg-text-secondary);">Type in all medication details yourself</p>
+                  <h3 class="text-sm font-semibold text-gray-900">Manual Entry</h3>
+                  <p class="text-xs text-gray-500">Type in all medication details yourself</p>
                 </div>
               </button>
             </div>
@@ -1418,12 +1418,12 @@ interface TimelineSlot {
            ============================ -->
       @if (showAddForm()) {
         <div class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4" (click)="closeAddForm()">
-          <div class="bg-[var(--hg-bg-secondary)] rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-xl animate-slide-in" (click)="$event.stopPropagation()">
-            <div class="sticky top-0 bg-[var(--hg-bg-secondary)] border-b border-[var(--hg-border-subtle)] px-6 py-4 rounded-t-2xl flex items-center justify-between z-10">
-              <h2 class="text-base font-semibold" style="color: var(--hg-text-primary);">
+          <div class="bg-gray-50 rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-xl animate-slide-in" (click)="$event.stopPropagation()">
+            <div class="sticky top-0 bg-gray-50 border-b border-gray-50 px-6 py-4 rounded-t-2xl flex items-center justify-between z-10">
+              <h2 class="text-base font-semibold text-gray-900">
                 {{ editingMedId() ? 'Edit Medication' : 'Add Medication' }}
               </h2>
-              <button (click)="closeAddForm()" class="p-2 rounded-lg transition-colors" style="color: var(--hg-text-tertiary);">
+              <button (click)="closeAddForm()" class="p-2 rounded-lg transition-colors text-gray-400">
                 <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
                 </svg>
@@ -1436,7 +1436,7 @@ interface TimelineSlot {
                 <div class="relative">
                   <label class="form-label">Search Medicine Database</label>
                   <div class="relative">
-                    <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4" style="color: var(--hg-text-tertiary);" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                       <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
                     </svg>
                     <input
@@ -1444,7 +1444,7 @@ interface TimelineSlot {
                       (ngModelChange)="onSearchInput($event)"
                       type="text"
                       placeholder="Type medicine name (e.g., Dolo, Glycomet, Thyronorm...)"
-                      class="form-input !pl-10"
+                      class="w-full px-3 py-2 rounded-xl bg-white border border-gray-100 text-gray-900 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 !pl-10"
                       autocomplete="off"
                     />
                     @if (searching()) {
@@ -1457,20 +1457,20 @@ interface TimelineSlot {
 
                   <!-- Search Results Dropdown -->
                   @if (showSearchDropdown() && searchResults().length > 0) {
-                    <div class="absolute z-20 mt-1 w-full bg-[var(--hg-bg-secondary)] border border-[var(--hg-border-light)] rounded-xl shadow-lg max-h-64 overflow-y-auto">
+                    <div class="absolute z-20 mt-1 w-full bg-gray-50 border border-gray-100 rounded-xl shadow-lg max-h-64 overflow-y-auto">
                       @for (result of searchResults(); track result.id) {
                         <button
                           (click)="selectSearchResult(result)"
-                          class="w-full text-left px-4 py-3 hover:bg-primary-50 border-b border-[var(--hg-border-subtle)] last:border-0 transition-colors"
+                          class="w-full text-left px-4 py-3 hover:bg-primary-50 border-b border-gray-50 last:border-0 transition-colors"
                         >
                           <div class="flex items-center justify-between">
-                            <span class="text-sm font-semibold" style="color: var(--hg-text-primary);">{{ result.brand_name }}</span>
+                            <span class="text-sm font-semibold text-gray-900">{{ result.brand_name }}</span>
                             @if (result.manufacturer) {
-                              <span class="text-[10px]" style="color: var(--hg-text-tertiary);">{{ result.manufacturer }}</span>
+                              <span class="text-[10px] text-gray-400">{{ result.manufacturer }}</span>
                             }
                           </div>
                           @if (result.generic_composition?.length) {
-                            <p class="text-xs mt-0.5" style="color: var(--hg-text-secondary);">{{ getCompositionLine(result) }}</p>
+                            <p class="text-xs mt-0.5 text-gray-500">{{ getCompositionLine(result) }}</p>
                           }
                           @if (result.drug_class) {
                             <span class="text-[10px] text-primary-600 font-medium">{{ result.drug_class }}</span>
@@ -1480,7 +1480,7 @@ interface TimelineSlot {
                       <!-- Not found option -->
                       <button
                         (click)="switchToManual()"
-                        class="w-full text-left px-4 py-3 hover:bg-[var(--hg-bg-tertiary)] text-sm italic border-t border-[var(--hg-border-light)]" style="color: var(--hg-text-secondary);"
+                        class="w-full text-left px-4 py-3 hover:bg-gray-100 text-sm italic border-t border-gray-100 text-gray-500"
                       >
                         Not in database? Add manually...
                       </button>
@@ -1488,13 +1488,13 @@ interface TimelineSlot {
                   }
 
                   @if (showSearchDropdown() && searchResults().length === 0 && searchTerm().length >= 2 && !searching()) {
-                    <div class="absolute z-20 mt-1 w-full bg-[var(--hg-bg-secondary)] border border-[var(--hg-border-light)] rounded-xl shadow-lg">
-                      <div class="px-4 py-3 text-sm" style="color: var(--hg-text-secondary);">
+                    <div class="absolute z-20 mt-1 w-full bg-gray-50 border border-gray-100 rounded-xl shadow-lg">
+                      <div class="px-4 py-3 text-sm text-gray-500">
                         No medicines found for "{{ searchTerm() }}"
                       </div>
                       <button
                         (click)="switchToManual()"
-                        class="w-full text-left px-4 py-3 hover:bg-[var(--hg-bg-tertiary)] text-sm font-medium border-t border-[var(--hg-border-light)]" style="color: var(--hg-brand);"
+                        class="w-full text-left px-4 py-3 hover:bg-gray-100 text-sm font-medium border-t border-gray-100 text-primary-600"
                       >
                         Add manually instead
                       </button>
@@ -1537,13 +1537,13 @@ interface TimelineSlot {
                       <p class="text-xs text-primary-500 mt-1">Analyzing photo with AI</p>
                     </div>
                   } @else {
-                    <label class="flex flex-col items-center justify-center py-10 border-2 border-dashed border-[var(--hg-border-light)] rounded-xl hover:border-primary-400 cursor-pointer transition-colors bg-[var(--hg-bg-tertiary)] hover:bg-primary-50/30">
-                      <svg class="w-10 h-10 mb-2" style="color: var(--hg-text-tertiary);" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+                    <label class="flex flex-col items-center justify-center py-10 border-2 border-dashed border-gray-100 rounded-xl hover:border-primary-400 cursor-pointer transition-colors bg-gray-100 hover:bg-primary-50/30">
+                      <svg class="w-10 h-10 mb-2 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
                         <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/>
                       </svg>
-                      <p class="text-sm font-medium" style="color: var(--hg-text-primary);">Tap to take photo or browse</p>
-                      <p class="text-xs mt-0.5" style="color: var(--hg-text-tertiary);">Supports: JPG, PNG, WebP</p>
+                      <p class="text-sm font-medium text-gray-900">Tap to take photo or browse</p>
+                      <p class="text-xs mt-0.5 text-gray-400">Supports: JPG, PNG, WebP</p>
                       <input
                         type="file"
                         accept="image/*"
@@ -1582,20 +1582,20 @@ interface TimelineSlot {
                   <div class="flex items-start gap-2">
                     <span class="text-lg">{{ idResult.extracted_data.product_type === 'supplement' || idResult.extracted_data.product_type === 'vitamin' || idResult.extracted_data.product_type === 'herbal' ? '🌿' : '💊' }}</span>
                     <div class="flex-1">
-                      <h3 class="text-base font-bold" style="color: var(--hg-text-primary);">{{ idResult.extracted_data.brand_name }}</h3>
+                      <h3 class="text-base font-bold text-gray-900">{{ idResult.extracted_data.brand_name }}</h3>
                       @if (idResult.extracted_data.manufacturer) {
-                        <p class="text-xs" style="color: var(--hg-text-secondary);">by {{ idResult.extracted_data.manufacturer }}</p>
+                        <p class="text-xs text-gray-500">by {{ idResult.extracted_data.manufacturer }}</p>
                       }
                     </div>
                   </div>
 
                   <!-- Generic Name / Active Ingredients -->
                   @if (idResult.extracted_data.generic_name) {
-                    <p class="text-sm mt-2 font-medium bg-white/60 px-2 py-1 rounded" style="color: var(--hg-text-primary);">
+                    <p class="text-sm mt-2 font-medium bg-white/60 px-2 py-1 rounded text-gray-900">
                       {{ idResult.extracted_data.generic_name }}
                     </p>
                   } @else if (idResult.extracted_data.generic_composition?.length) {
-                    <p class="text-sm mt-2 font-medium bg-white/60 px-2 py-1 rounded" style="color: var(--hg-text-primary);">
+                    <p class="text-sm mt-2 font-medium bg-white/60 px-2 py-1 rounded text-gray-900">
                       {{ formatExtractedComposition() }}
                     </p>
                   }
@@ -1608,7 +1608,7 @@ interface TimelineSlot {
                       </span>
                     }
                     @if (idResult.extracted_data.dosage_form) {
-                      <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-[var(--hg-bg-tertiary)] capitalize" style="color: var(--hg-text-primary);">
+                      <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-900 capitalize">
                         {{ idResult.extracted_data.dosage_form }}
                       </span>
                     }
@@ -1631,7 +1631,7 @@ interface TimelineSlot {
 
                   <!-- Pack Size & MRP -->
                   @if (idResult.extracted_data.pack_size || idResult.extracted_data.mrp) {
-                    <div class="flex items-center gap-3 mt-2 text-xs" style="color: var(--hg-text-secondary);">
+                    <div class="flex items-center gap-3 mt-2 text-xs text-gray-500">
                       @if (idResult.extracted_data.pack_size) {
                         <span>Pack: {{ idResult.extracted_data.pack_size }}</span>
                       }
@@ -1643,7 +1643,7 @@ interface TimelineSlot {
 
                   <!-- Expiry & Batch -->
                   @if (idResult.extracted_data.expiry_date || idResult.extracted_data.batch_number) {
-                    <div class="flex items-center gap-3 mt-1 text-xs" style="color: var(--hg-text-secondary);">
+                    <div class="flex items-center gap-3 mt-1 text-xs text-gray-500">
                       @if (idResult.extracted_data.expiry_date) {
                         <span>Exp: {{ idResult.extracted_data.expiry_date }}</span>
                       }
@@ -1673,7 +1673,7 @@ interface TimelineSlot {
 
                   <!-- AI Notes -->
                   @if (idResult.extracted_data.notes) {
-                    <p class="text-xs italic mt-1" style="color: var(--hg-text-secondary);">
+                    <p class="text-xs italic mt-1 text-gray-500">
                       {{ idResult.extracted_data.notes }}
                     </p>
                   }
@@ -1704,20 +1704,20 @@ interface TimelineSlot {
                       </span>
                     }
                     @if (idResult.matched_medicine?.scan_count) {
-                      <span class="text-[10px]" style="color: var(--hg-text-tertiary);">Scanned {{ idResult.matched_medicine!.scan_count }}x</span>
+                      <span class="text-[10px] text-gray-400">Scanned {{ idResult.matched_medicine!.scan_count }}x</span>
                     }
                   </div>
 
                   <!-- Action Buttons -->
-                  <div class="flex items-center gap-2 mt-3 pt-3 border-t border-[var(--hg-border-light)]">
-                    <button (click)="confirmIdentification()" class="btn-primary text-xs">
+                  <div class="flex items-center gap-2 mt-3 pt-3 border-t border-gray-100">
+                    <button (click)="confirmIdentification()" class="px-4 py-2 rounded-xl bg-primary-500 text-white text-sm font-medium hover:bg-primary-600 transition-colors text-xs">
                       <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
                       Confirm & Add
                     </button>
-                    <button (click)="editIdentification()" class="btn-secondary text-xs">Edit</button>
-                    <button (click)="retryPhoto()" class="btn-ghost text-xs">Try Again</button>
+                    <button (click)="editIdentification()" class="px-3 py-1.5 rounded-lg bg-gray-100 text-gray-700 text-xs font-medium hover:bg-gray-200 transition-colors">Edit</button>
+                    <button (click)="retryPhoto()" class="px-3 py-1.5 rounded-lg text-gray-600 text-xs font-medium hover:bg-gray-100 transition-colors">Try Again</button>
                     @if (!idResult.matched_medicine && idResult.source !== 'ai_auto_saved') {
-                      <button (click)="contributeToDatabase()" class="btn-ghost text-xs !text-accent-700">
+                      <button (click)="contributeToDatabase()" class="px-3 py-1.5 rounded-lg text-gray-600 text-xs font-medium hover:bg-gray-100 transition-colors !text-accent-700">
                         Contribute to DB
                       </button>
                     }
@@ -1733,7 +1733,7 @@ interface TimelineSlot {
                     [ngModel]="formData().medication_name"
                     (ngModelChange)="updateForm('medication_name', $event)"
                     type="text" placeholder="e.g., Dolo 650, Vitamin D3"
-                    class="form-input"
+                    class="w-full px-3 py-2 rounded-xl bg-white border border-gray-100 text-gray-900 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
                     [disabled]="!!selectedMedicine()"
                   />
                 </div>
@@ -1744,7 +1744,7 @@ interface TimelineSlot {
                     [ngModel]="formData().brand_name"
                     (ngModelChange)="updateForm('brand_name', $event)"
                     type="text" placeholder="e.g., Swisse, Himalaya, Cipla, Micro Labs"
-                    class="form-input"
+                    class="w-full px-3 py-2 rounded-xl bg-white border border-gray-100 text-gray-900 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
                     [disabled]="!!selectedMedicine()"
                   />
                 </div>
@@ -1755,7 +1755,7 @@ interface TimelineSlot {
                     [ngModel]="formData().generic_name"
                     (ngModelChange)="updateForm('generic_name', $event)"
                     type="text" placeholder="e.g., Paracetamol 650mg"
-                    class="form-input"
+                    class="w-full px-3 py-2 rounded-xl bg-white border border-gray-100 text-gray-900 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
                     [disabled]="!!selectedMedicine()"
                   />
                 </div>
@@ -1794,7 +1794,7 @@ interface TimelineSlot {
                       [ngModel]="formData().dosage"
                       (ngModelChange)="updateForm('dosage', $event)"
                       type="text" placeholder="e.g., 500mg"
-                      class="form-input"
+                      class="w-full px-3 py-2 rounded-xl bg-white border border-gray-100 text-gray-900 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
                     />
                   </div>
                   <div>
@@ -1832,7 +1832,7 @@ interface TimelineSlot {
                       [ngModel]="formData().start_date"
                       (ngModelChange)="updateForm('start_date', $event)"
                       type="date"
-                      class="form-input"
+                      class="w-full px-3 py-2 rounded-xl bg-white border border-gray-100 text-gray-900 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
                     />
                   </div>
                 </div>
@@ -1857,7 +1857,7 @@ interface TimelineSlot {
                     [ngModel]="formData().reason_purpose"
                     (ngModelChange)="updateForm('reason_purpose', $event)"
                     type="text" placeholder="e.g., for lower back pain, blood sugar management"
-                    class="form-input"
+                    class="w-full px-3 py-2 rounded-xl bg-white border border-gray-100 text-gray-900 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
                   />
                 </div>
 
@@ -1867,7 +1867,7 @@ interface TimelineSlot {
                     [ngModel]="formData().notes"
                     (ngModelChange)="updateForm('notes', $event)"
                     rows="2" placeholder="Any additional notes..."
-                    class="form-input resize-none"
+                    class="w-full px-3 py-2 rounded-xl bg-white border border-gray-100 text-gray-900 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 resize-none"
                   ></textarea>
                 </div>
 
@@ -1891,12 +1891,12 @@ interface TimelineSlot {
               }
             </div>
 
-            <div class="sticky bottom-0 bg-[var(--hg-bg-secondary)] border-t border-[var(--hg-border-subtle)] px-6 py-4 rounded-b-2xl flex items-center justify-end gap-3">
-              <button (click)="closeAddForm()" class="btn-secondary">Cancel</button>
+            <div class="sticky bottom-0 bg-gray-50 border-t border-gray-50 px-6 py-4 rounded-b-2xl flex items-center justify-end gap-3">
+              <button (click)="closeAddForm()" class="px-3 py-1.5 rounded-lg bg-gray-100 text-gray-700 text-xs font-medium hover:bg-gray-200 transition-colors">Cancel</button>
               <button
                 (click)="saveMedication()"
                 [disabled]="saving() || !formData().medication_name?.trim()"
-                class="btn-primary"
+                class="px-4 py-2 rounded-xl bg-primary-500 text-white text-sm font-medium hover:bg-primary-600 transition-colors"
               >
                 @if (saving()) {
                   <svg class="animate-spin h-4 w-4" viewBox="0 0 24 24">
@@ -1914,9 +1914,9 @@ interface TimelineSlot {
       <!-- Discontinue Modal -->
       @if (discontinuingMed()) {
         <div class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4" (click)="discontinuingMed.set(null)">
-          <div class="bg-[var(--hg-bg-secondary)] rounded-2xl w-full max-w-sm p-6 shadow-xl animate-slide-in" (click)="$event.stopPropagation()">
-            <h3 class="text-base font-semibold mb-2" style="color: var(--hg-text-primary);">Discontinue Medication</h3>
-            <p class="text-sm mb-4" style="color: var(--hg-text-secondary);">Why are you stopping {{ discontinuingMed()?.medication_name }}?</p>
+          <div class="bg-gray-50 rounded-2xl w-full max-w-sm p-6 shadow-xl animate-slide-in" (click)="$event.stopPropagation()">
+            <h3 class="text-base font-semibold mb-2 text-gray-900">Discontinue Medication</h3>
+            <p class="text-sm mb-4 text-gray-500">Why are you stopping {{ discontinuingMed()?.medication_name }}?</p>
             <select
               [ngModel]="discontinueReason()"
               (ngModelChange)="discontinueReason.set($event)"
@@ -1928,7 +1928,7 @@ interface TimelineSlot {
               }
             </select>
             <div class="flex gap-3 justify-end">
-              <button (click)="discontinuingMed.set(null)" class="btn-secondary">Cancel</button>
+              <button (click)="discontinuingMed.set(null)" class="px-3 py-1.5 rounded-lg bg-gray-100 text-gray-700 text-xs font-medium hover:bg-gray-200 transition-colors">Cancel</button>
               <button
                 (click)="confirmDiscontinue()"
                 [disabled]="!discontinueReason()"
