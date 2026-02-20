@@ -69,21 +69,21 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
       <!-- Header                                        -->
       <!-- ============================================ -->
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 class="text-xl font-bold font-display" style="color: var(--hg-text-primary);">Diagnostic Intelligence</h1>
-          <p class="text-xs sm:text-sm mt-0.5" style="color: var(--hg-text-secondary);">
+        <header class="space-y-1">
+          <h1 class="font-display text-2xl font-bold text-gray-900">AI Diagnosis</h1>
+          <p class="text-sm text-gray-500 mt-1">
             @if (pageState() === 'd2_complete') {
               Analyzed by 3 AI models with specialist consensus
             } @else {
               AI-powered analysis of your lab reports
             }
           </p>
-        </div>
+        </header>
         @if (pageState() === 'd1_ready' || pageState() === 'd2_complete' || pageState() === 'd2_failed') {
           <button
             (click)="runSpecialistAnalysis()"
             [disabled]="d2Running()"
-            class="w-full sm:w-auto shrink-0 btn-primary btn-md text-xs flex items-center gap-1.5"
+            class="w-full sm:w-auto shrink-0 px-4 py-2 rounded-xl bg-primary-500 text-white text-xs font-medium hover:bg-primary-600 transition-colors flex items-center gap-1.5"
             [class.opacity-50]="d2Running()"
           >
             @if (d2Running()) {
@@ -105,13 +105,13 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
       @if (pageState() === 'loading') {
         <div class="space-y-4">
           @for (i of [1,2,3]; track i) {
-            <div class="card card-p-md">
+            <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
               <div class="flex items-start gap-4">
-                <div class="w-10 h-10 bg-[var(--hg-bg-tertiary)] rounded-lg animate-pulse"></div>
+                <div class="w-10 h-10 bg-gray-100 rounded-lg animate-pulse"></div>
                 <div class="flex-1 space-y-2">
-                  <div class="h-4 w-48 skeleton-line rounded animate-pulse"></div>
-                  <div class="h-3 w-full skeleton-line rounded animate-pulse"></div>
-                  <div class="h-3 w-3/4 skeleton-line rounded animate-pulse"></div>
+                  <div class="h-4 w-48 bg-gray-200 rounded animate-pulse"></div>
+                  <div class="h-3 w-full bg-gray-200 rounded animate-pulse"></div>
+                  <div class="h-3 w-3/4 bg-gray-200 rounded animate-pulse"></div>
                 </div>
               </div>
             </div>
@@ -123,17 +123,17 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
       <!-- No Records — Upload CTA                      -->
       <!-- ============================================ -->
       @else if (pageState() === 'no_records') {
-        <div class="empty-state card card-p-lg">
-          <div class="empty-state-icon icon-container icon-container-lg bg-[var(--hg-brand-bg)] mb-5">
-            <svg class="w-8 h-8" style="color: var(--hg-brand);" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+        <div class="text-center bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
+          <div class="w-14 h-14 rounded-xl flex items-center justify-center bg-primary-50 mb-5 mx-auto">
+            <svg class="w-8 h-8 text-primary-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
               <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
             </svg>
           </div>
-          <h2 class="empty-state-title text-lg font-bold font-display" style="color: var(--hg-text-primary);">No Medical Reports Yet</h2>
-          <p class="empty-state-desc text-sm mt-2 max-w-md leading-relaxed" style="color: var(--hg-text-secondary);">
+          <h2 class="text-lg font-bold font-display text-gray-900">No Medical Reports Yet</h2>
+          <p class="text-sm text-gray-500 mt-2 max-w-md leading-relaxed mx-auto">
             Upload a medical report to get AI-powered specialist analysis. Each report is analyzed by a panel of 10 specialist AI doctors using 3 different AI models for consensus-driven diagnosis.
           </p>
-          <button (click)="goToRecords()" class="btn-primary btn-md mt-6">Upload a Report</button>
+          <button (click)="goToRecords()" class="px-4 py-2 rounded-xl bg-primary-500 text-white text-sm font-medium hover:bg-primary-600 transition-colors mt-6">Upload a Report</button>
         </div>
       }
 
@@ -143,16 +143,16 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
       @else if (pageState() === 'd1_ready') {
         <!-- D1 Summary Card -->
         @if (currentReport(); as report) {
-          <div class="card card-p-md bg-[var(--hg-brand-bg)] border-[var(--hg-border-light)]">
+          <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 bg-primary-50">
             <div class="flex items-start gap-4">
-              <div class="icon-container icon-container-lg bg-[var(--hg-brand-bg)] flex-shrink-0" style="border: 1px solid var(--hg-border-subtle);">
-                <svg class="w-6 h-6" style="color: var(--hg-brand);" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+              <div class="w-14 h-14 rounded-xl flex items-center justify-center bg-primary-50 flex-shrink-0 border border-gray-50">
+                <svg class="w-6 h-6 text-primary-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
                 </svg>
               </div>
               <div class="flex-1">
-                <h3 class="text-sm font-bold" style="color: var(--hg-brand);">Initial Triage Complete</h3>
-                <p class="text-xs mt-1" style="color: var(--hg-text-secondary);">
+                <h3 class="text-sm font-bold text-primary-600">Initial Triage Complete</h3>
+                <p class="text-xs mt-1 text-gray-500">
                   {{ getD1FindingsCount() }} findings detected from automated pattern matching.
                   Run the full specialist analysis for a deeper, AI-powered review by 10 specialist doctors.
                 </p>
@@ -161,7 +161,7 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
                     [class]="getUrgencyColor(report.urgency_level)">
                     {{ getUrgencyLabel(report.urgency_level) }}
                   </span>
-                  <span class="text-[10px]" style="color: var(--hg-brand);">
+                  <span class="text-[10px] text-primary-600">
                     {{ getD1FindingsCount() }} findings
                   </span>
                 </div>
@@ -170,27 +170,27 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
           </div>
 
           <!-- Run Full Analysis CTA -->
-          <div class="empty-state card card-p-lg">
-            <div class="empty-state-icon icon-container icon-container-lg bg-amber-50 mb-5">
+          <div class="text-center bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
+            <div class="w-14 h-14 rounded-xl flex items-center justify-center bg-amber-50 mb-5 mx-auto">
               <svg class="w-8 h-8 text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/>
               </svg>
             </div>
-            <h2 class="empty-state-title text-lg font-bold font-display" style="color: var(--hg-text-primary);">Ready for Full Specialist Analysis</h2>
-            <p class="empty-state-desc text-sm mt-2 max-w-md leading-relaxed" style="color: var(--hg-text-secondary);">
+            <h2 class="text-lg font-bold font-display text-gray-900">Ready for Full Specialist Analysis</h2>
+            <p class="text-sm text-gray-500 mt-2 max-w-md leading-relaxed mx-auto">
               10 AI specialist doctors (Endocrinologist, Cardiologist, Hepatologist, and more) will review your results using 3 different AI models to reach a consensus diagnosis.
             </p>
             <button
               (click)="runSpecialistAnalysis()"
               [disabled]="d2Running()"
-              class="btn-primary btn-md mt-6 flex items-center gap-2"
+              class="px-4 py-2 rounded-xl bg-primary-500 text-white text-sm font-medium hover:bg-primary-600 transition-colors mt-6 flex items-center gap-2 mx-auto"
             >
               <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>
               </svg>
               Run Full Specialist Analysis
             </button>
-            <p class="text-[10px] mt-3" style="color: var(--hg-text-tertiary);">Takes approximately 4-6 minutes</p>
+            <p class="text-[10px] mt-3 text-gray-400">Takes approximately 4-6 minutes</p>
           </div>
         }
       }
@@ -199,14 +199,14 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
       <!-- D2 Processing — Live Progress                 -->
       <!-- ============================================ -->
       @else if (pageState() === 'd2_processing') {
-        <div class="card card-p-lg">
+        <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
           <div class="flex items-center gap-3 mb-5">
-            <div class="icon-container bg-[var(--hg-brand-bg)]">
-              <div class="w-5 h-5 border-2 border-[var(--hg-brand)] border-t-transparent rounded-full animate-spin"></div>
+            <div class="w-10 h-10 rounded-xl flex items-center justify-center bg-primary-50">
+              <div class="w-5 h-5 border-2 border-primary-500 border-t-transparent rounded-full animate-spin"></div>
             </div>
             <div>
-              <h2 class="text-base font-bold font-display" style="color: var(--hg-text-primary);">Specialist Analysis in Progress</h2>
-              <p class="text-xs" style="color: var(--hg-text-secondary);">
+              <h2 class="text-base font-bold font-display text-gray-900">Specialist Analysis in Progress</h2>
+              <p class="text-xs text-gray-500">
                 @if (d2Progress(); as prog) {
                   {{ prog.completed_specialists }}/{{ prog.total_specialists }} specialists complete
                   @if (prog.current_phase === 'pharmacologist') {
@@ -225,8 +225,8 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
 
           <!-- Progress Bar -->
           @if (d2Progress(); as prog) {
-            <div class="w-full h-2 bg-[var(--hg-bg-tertiary)] rounded-full overflow-hidden mb-5">
-              <div class="h-full bg-[var(--hg-brand)] rounded-full transition-all duration-500"
+            <div class="w-full h-2 bg-gray-100 rounded-full overflow-hidden mb-5">
+              <div class="h-full bg-primary-500 rounded-full transition-all duration-500"
                 [style.width.%]="(prog.completed_specialists / prog.total_specialists) * 100">
               </div>
             </div>
@@ -234,15 +234,15 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
             <!-- Specialist Grid -->
             <div class="grid grid-cols-2 gap-2">
               @for (spec of prog.specialists; track spec.specialist_type) {
-                <div class="flex items-center gap-2 px-3 py-2 rounded-xl border border-[var(--hg-border-light)] transition-all"
+                <div class="flex items-center gap-2 px-3 py-2 rounded-xl border border-gray-100 transition-all"
                   [class]="getSpecialistProgressClass(spec.status)">
                   <span class="text-sm flex-shrink-0">{{ getSpecialistIcon(spec.specialist_type) }}</span>
                   <div class="min-w-0 flex-1">
-                    <p class="text-[11px] font-medium truncate" style="color: var(--hg-text-primary);">{{ spec.specialist_name }}</p>
-                    <p class="text-[10px] opacity-60" style="color: var(--hg-text-tertiary);">{{ getSpecialistDisplayName(spec.specialist_type) }}</p>
+                    <p class="text-[11px] font-medium truncate text-gray-900">{{ spec.specialist_name }}</p>
+                    <p class="text-[10px] opacity-60 text-gray-400">{{ getSpecialistDisplayName(spec.specialist_type) }}</p>
                   </div>
                   @if (spec.status === 'running') {
-                    <div class="w-3 h-3 border-2 border-[var(--hg-brand)] border-t-transparent rounded-full animate-spin flex-shrink-0"></div>
+                    <div class="w-3 h-3 border-2 border-primary-500 border-t-transparent rounded-full animate-spin flex-shrink-0"></div>
                   } @else if (spec.status === 'completed') {
                     <svg class="w-3.5 h-3.5 text-green-500 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
                       <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
@@ -269,7 +269,7 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
             <!-- ============================================ -->
             <!-- SECTION 0: HEADER BAR WITH SCORE + DOWNLOAD  -->
             <!-- ============================================ -->
-            <div class="card card-p-md card-elevated bg-[var(--hg-bg-secondary)]">
+            <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 bg-gray-50">
               <div class="flex items-center gap-5">
                 <!-- Health Gauge (compact) -->
                 <div class="relative flex-shrink-0">
@@ -284,27 +284,27 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
                     />
                   </svg>
                   <div class="absolute inset-0 flex flex-col items-center justify-center">
-                    <span class="text-xl font-black" style="color: var(--hg-text-primary);">{{ getHealthScore(cmo) }}</span>
-                    <span class="text-[8px] font-medium uppercase tracking-wider" style="color: var(--hg-text-tertiary);">/ 100</span>
+                    <span class="text-xl font-black text-gray-900">{{ getHealthScore(cmo) }}</span>
+                    <span class="text-[8px] font-medium uppercase tracking-wider text-gray-400">/ 100</span>
                   </div>
                 </div>
                 <!-- Summary -->
                 <div class="flex-1 min-w-0">
                   <div class="flex items-center gap-2 flex-wrap">
-                    <h3 class="text-base font-bold font-display" style="color: var(--hg-text-primary);">{{ cmo.health_score_label }}</h3>
+                    <h3 class="text-base font-bold font-display text-gray-900">{{ cmo.health_score_label }}</h3>
                     <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border"
                       [class]="getUrgencyColor(cmo.urgency_level)">
                       {{ getUrgencyLabel(cmo.urgency_level) }}
                     </span>
                   </div>
-                  <p class="text-xs mt-1 leading-relaxed line-clamp-2" style="color: var(--hg-text-secondary);">{{ cmo.overall_assessment }}</p>
-                  <div class="flex items-center gap-3 mt-2 text-[10px]" style="color: var(--hg-text-tertiary);">
+                  <p class="text-xs mt-1 leading-relaxed line-clamp-2 text-gray-500">{{ cmo.overall_assessment }}</p>
+                  <div class="flex items-center gap-3 mt-2 text-[10px] text-gray-400">
                     <span>👨‍⚕️ {{ cmo.specialist_consensus?.total_specialists || 0 }} specialists</span>
                     <span>🧪 {{ getTotalTestsAnalyzed(report) }} tests analyzed</span>
                   </div>
                 </div>
                 <!-- Download Button -->
-                <button class="flex-shrink-0 btn-secondary btn-sm flex items-center gap-1.5">
+                <button class="flex-shrink-0 px-3 py-1.5 rounded-lg bg-gray-100 text-gray-700 text-xs font-medium hover:bg-gray-200 transition-colors flex items-center gap-1.5">
                   <span>📥</span> Download
                 </button>
               </div>
@@ -314,20 +314,20 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
             <!-- SECTION 1: BODY SYSTEM STATUS GRID            -->
             <!-- ============================================ -->
             <div>
-              <h3 class="section-header-title text-[10px] font-semibold uppercase tracking-wider px-1 mb-3 flex items-center gap-1.5" style="color: var(--hg-text-tertiary);">
+              <h3 class="text-[10px] font-semibold uppercase tracking-wider px-1 mb-3 flex items-center gap-1.5 text-gray-400">
                 <span>🏥</span> Body System Status
               </h3>
               <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5">
                 @for (system of getBodySystems(report, cmo); track system.key; let i = $index) {
-                  <div class="card card-hover card-p-sm cursor-pointer transition-all border-l-3 animate-fade-in-up"
+                  <div class="bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-md transition-shadow p-3 cursor-pointer border-l-3 animate-fade-in-up"
                     [style.animation-delay]="(i * 60) + 'ms'"
                     [style.border-left-color]="getSystemStatusColor(system.score)"
                     [style.background-color]="getSystemBgColor(system.score)"
                     (click)="scrollToSection('concerns')">
                     <div class="text-2xl mb-1">{{ system.icon }}</div>
-                    <p class="text-[11px] font-semibold leading-tight" style="color: var(--hg-text-primary);">{{ system.name }}</p>
+                    <p class="text-[11px] font-semibold leading-tight text-gray-900">{{ system.name }}</p>
                     <!-- Score bar -->
-                    <div class="mt-2 w-full h-1.5 bg-[var(--hg-bg-tertiary)] rounded-full overflow-hidden">
+                    <div class="mt-2 w-full h-1.5 bg-gray-100 rounded-full overflow-hidden">
                       <div class="h-full rounded-full transition-all duration-700 animate-bar-fill"
                         [style.width.%]="system.score"
                         [style.background-color]="getSystemStatusColor(system.score)"
@@ -350,16 +350,16 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
             <!-- SECTION 2: TEST VALUES DASHBOARD              -->
             <!-- ============================================ -->
             <div id="test-values">
-              <h3 class="section-header-title text-[10px] font-semibold uppercase tracking-wider px-1 mb-3 flex items-center gap-1.5" style="color: var(--hg-text-tertiary);">
+              <h3 class="text-[10px] font-semibold uppercase tracking-wider px-1 mb-3 flex items-center gap-1.5 text-gray-400">
                 <span>📊</span> Your Test Values at a Glance
               </h3>
               <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
                 @for (tv of getKeyTestValues(report); track tv.name; let i = $index) {
-                  <div class="card card-p-sm animate-fade-in-up" [style.animation-delay]="(i * 40) + 'ms'">
-                    <p class="text-[10px] font-medium truncate" style="color: var(--hg-text-secondary);" [title]="tv.name">{{ tv.displayName }}</p>
-                    <p class="text-sm font-bold mt-0.5" style="color: var(--hg-text-primary);">{{ tv.value }} <span class="text-[9px] font-normal" style="color: var(--hg-text-tertiary);">{{ tv.unit }}</span></p>
+                  <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-3 animate-fade-in-up" [style.animation-delay]="(i * 40) + 'ms'">
+                    <p class="text-[10px] font-medium truncate text-gray-500" [title]="tv.name">{{ tv.displayName }}</p>
+                    <p class="text-sm font-bold mt-0.5 text-gray-900">{{ tv.value }} <span class="text-[9px] font-normal text-gray-400">{{ tv.unit }}</span></p>
                     <!-- Value bar -->
-                    <div class="relative mt-1.5 w-full h-2 bg-[var(--hg-bg-tertiary)] rounded-full overflow-hidden">
+                    <div class="relative mt-1.5 w-full h-2 bg-gray-100 rounded-full overflow-hidden">
                       <!-- Green zone (normal range) -->
                       <div class="absolute h-full bg-green-200/60 rounded-full"
                         [style.left.%]="tv.normalStart"
@@ -372,7 +372,7 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
                       </div>
                     </div>
                     <div class="flex items-center justify-between mt-1">
-                      <span class="text-[8px]" style="color: var(--hg-text-tertiary);">{{ tv.refLabel }}</span>
+                      <span class="text-[8px] text-gray-400">{{ tv.refLabel }}</span>
                       <span class="text-[9px] font-semibold px-1 py-0.5 rounded"
                         [style.color]="tv.statusColor"
                         [style.background-color]="tv.statusBg">
@@ -389,12 +389,12 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
             <!-- ============================================ -->
             @if (cmo.primary_concerns && cmo.primary_concerns.length > 0) {
               <div class="space-y-3" id="concerns">
-                <h3 class="section-header-title text-[10px] font-semibold uppercase tracking-wider px-1 flex items-center gap-1.5" style="color: var(--hg-text-tertiary);">
+                <h3 class="text-[10px] font-semibold uppercase tracking-wider px-1 flex items-center gap-1.5 text-gray-400">
                   <span>⚠️</span> Primary Concerns
                 </h3>
                 <div class="grid grid-cols-1 gap-3">
                   @for (concern of cmo.primary_concerns; track $index; let idx = $index) {
-                    <div class="card card-hover overflow-hidden transition-all cursor-pointer animate-fade-in-up"
+                    <div class="bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-md transition-shadow overflow-hidden cursor-pointer animate-fade-in-up"
                       [style.animation-delay]="(idx * 80) + 'ms'"
                       (click)="toggleConcern(idx)">
                       <!-- Main card content -->
@@ -410,21 +410,21 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
                           </div>
                           <!-- Info -->
                           <div class="flex-1 min-w-0">
-                            <h4 class="text-sm font-bold" style="color: var(--hg-text-primary);">{{ concern.condition }}</h4>
+                            <h4 class="text-sm font-bold text-gray-900">{{ concern.condition }}</h4>
                             <!-- Value bar for the main finding -->
                             @if (getConcernTestValue(concern, report); as tv) {
                               <div class="mt-1.5 flex items-center gap-2">
-                                <span class="text-[10px] flex-shrink-0" style="color: var(--hg-text-secondary);">{{ tv.value }} {{ tv.unit }}</span>
-                                <div class="flex-1 h-1.5 bg-[var(--hg-bg-tertiary)] rounded-full overflow-hidden relative">
+                                <span class="text-[10px] flex-shrink-0 text-gray-500">{{ tv.value }} {{ tv.unit }}</span>
+                                <div class="flex-1 h-1.5 bg-gray-100 rounded-full overflow-hidden relative">
                                   <div class="absolute h-full bg-green-200/60 rounded-full"
                                     [style.left.%]="tv.normalStart" [style.width.%]="tv.normalWidth"></div>
                                   <div class="absolute top-[-1px] w-2 h-2 rounded-full border border-white shadow-sm"
                                     [style.left.%]="tv.markerPos" [style.background-color]="tv.statusColor"></div>
                                 </div>
-                                <span class="text-[9px] flex-shrink-0" style="color: var(--hg-text-tertiary);">Normal {{ tv.refLabel }}</span>
+                                <span class="text-[9px] flex-shrink-0 text-gray-400">Normal {{ tv.refLabel }}</span>
                               </div>
                             }
-                            <p class="text-[11px] mt-1.5 line-clamp-1 leading-relaxed" style="color: var(--hg-text-secondary);">{{ concern.root_cause_explanation }}</p>
+                            <p class="text-[11px] mt-1.5 line-clamp-1 leading-relaxed text-gray-500">{{ concern.root_cause_explanation }}</p>
                             <!-- Badges row -->
                             <div class="flex items-center gap-1.5 mt-2 flex-wrap">
                               @if (getConcernReversibility(concern, report); as rev) {
@@ -438,7 +438,7 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
                                   [class]="getD2SeverityColor(sev)">{{ getD2SeverityLabel(sev) }}</span>
                               }
                               @if (concern.specialists_agreed && concern.specialists_agreed.length > 0) {
-                                <span class="text-[9px] flex items-center gap-0.5" style="color: var(--hg-text-tertiary);">👥 {{ concern.specialists_agreed.length }} agree</span>
+                                <span class="text-[9px] flex items-center gap-0.5 text-gray-400">👥 {{ concern.specialists_agreed.length }} agree</span>
                               }
                               @if (isRootCauseConcern(concern, report)) {
                                 <span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-semibold bg-purple-50 text-purple-700">↗️ Root Cause</span>
@@ -455,7 +455,7 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
                             </div>
                           </div>
                           <!-- Expand arrow -->
-                          <svg class="w-4 h-4 flex-shrink-0 transition-transform mt-1" style="color: var(--hg-text-tertiary);"
+                          <svg class="w-4 h-4 flex-shrink-0 transition-transform mt-1 text-gray-400"
                             [class.rotate-180]="expandedConcern() === idx"
                             fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
@@ -465,19 +465,19 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
 
                       <!-- Expanded Detail Panel -->
                       @if (expandedConcern() === idx) {
-                        <div class="border-t border-[var(--hg-border-light)] px-4 py-3 space-y-3 bg-[var(--hg-bg-primary)]" (click)="$event.stopPropagation()">
+                        <div class="border-t border-gray-100 px-4 py-3 space-y-3 bg-white" (click)="$event.stopPropagation()">
                           <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                             <div>
-                              <p class="text-[10px] font-semibold mb-1" style="color: var(--hg-text-secondary);">🔍 Root Cause</p>
-                              <p class="text-xs leading-relaxed" style="color: var(--hg-text-primary);">{{ concern.root_cause_explanation }}</p>
+                              <p class="text-[10px] font-semibold mb-1 text-gray-500">🔍 Root Cause</p>
+                              <p class="text-xs leading-relaxed text-gray-900">{{ concern.root_cause_explanation }}</p>
                             </div>
                             <div>
-                              <p class="text-[10px] font-semibold mb-1" style="color: var(--hg-text-secondary);">⚡ If Left Untreated</p>
-                              <p class="text-xs leading-relaxed" style="color: var(--hg-text-secondary);">{{ concern.consequence_if_untreated }}</p>
+                              <p class="text-[10px] font-semibold mb-1 text-gray-500">⚡ If Left Untreated</p>
+                              <p class="text-xs leading-relaxed text-gray-500">{{ concern.consequence_if_untreated }}</p>
                             </div>
                           </div>
                           <div>
-                            <p class="text-[10px] font-semibold mb-1" style="color: var(--hg-text-secondary);">👥 Specialists Who Agreed</p>
+                            <p class="text-[10px] font-semibold mb-1 text-gray-500">👥 Specialists Who Agreed</p>
                             <div class="flex flex-wrap gap-1.5">
                               @for (specType of concern.specialists_agreed; track specType) {
                                 <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium border"
@@ -490,17 +490,17 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
                           @if (getSpecialistFindingsForConcern(concern, report); as specFindings) {
                             @if (specFindings.length > 0) {
                               <div>
-                                <p class="text-[10px] font-semibold mb-1" style="color: var(--hg-text-secondary);">📋 Detailed Findings</p>
+                                <p class="text-[10px] font-semibold mb-1 text-gray-500">📋 Detailed Findings</p>
                                 @for (sf of specFindings; track $index) {
-                                  <div class="bg-[var(--hg-bg-secondary)] rounded-xl p-3 mb-2 border border-[var(--hg-border-light)]">
+                                  <div class="bg-gray-50 rounded-xl p-3 mb-2 border border-gray-100">
                                     <div class="flex items-center gap-2 flex-wrap">
-                                      <span class="text-xs font-semibold" style="color: var(--hg-text-primary);">{{ sf.title }}</span>
+                                      <span class="text-xs font-semibold text-gray-900">{{ sf.title }}</span>
                                       <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-semibold border"
                                         [class]="getD2SeverityColor(sf.severity)">{{ getD2SeverityLabel(sf.severity) }}</span>
-                                      <span class="text-[9px]" style="color: var(--hg-text-tertiary);">{{ getD2ReversibilityLabel(sf.reversibility) }}</span>
+                                      <span class="text-[9px] text-gray-400">{{ getD2ReversibilityLabel(sf.reversibility) }}</span>
                                     </div>
-                                    <p class="text-[11px] mt-1.5 leading-relaxed" style="color: var(--hg-text-secondary);">{{ sf.patient_explanation.simple_summary }}</p>
-                                    <p class="text-[11px] mt-1 leading-relaxed" style="color: var(--hg-text-secondary);">{{ sf.patient_explanation.what_you_can_do }}</p>
+                                    <p class="text-[11px] mt-1.5 leading-relaxed text-gray-500">{{ sf.patient_explanation.simple_summary }}</p>
+                                    <p class="text-[11px] mt-1 leading-relaxed text-gray-500">{{ sf.patient_explanation.what_you_can_do }}</p>
                                     @if (sf.patient_explanation.encouraging_note) {
                                       <p class="text-[11px] text-green-600 mt-1.5 italic">{{ sf.patient_explanation.encouraging_note }}</p>
                                     }
@@ -511,9 +511,9 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
                           }
                           <!-- Research for this finding -->
                           @if (findingResearchResults().has(concern.condition)) {
-                            <div class="p-3 bg-[var(--hg-bg-secondary)] rounded-xl border border-[var(--hg-border-light)] mt-1">
+                            <div class="p-3 bg-gray-50 rounded-xl border border-gray-100 mt-1">
                               <div class="flex justify-between items-center mb-2">
-                                <span class="text-[10px] font-bold" style="color: var(--hg-text-primary);">🔬 Research Summary</span>
+                                <span class="text-[10px] font-bold text-gray-900">🔬 Research Summary</span>
                                 <span class="text-[9px] px-1.5 py-0.5 rounded-full font-semibold"
                                   [style.background]="getEvidenceBadgeColor(findingResearchResults().get(concern.condition)!.evidence_strength) + '20'"
                                   [style.color]="getEvidenceBadgeColor(findingResearchResults().get(concern.condition)!.evidence_strength)">
@@ -521,19 +521,19 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
                                   ({{ findingResearchResults().get(concern.condition)!.evidence_score }}/10)
                                 </span>
                               </div>
-                              <p class="text-[11px] leading-relaxed mb-2" style="color: var(--hg-text-primary);">{{ findingResearchResults().get(concern.condition)!.summary }}</p>
+                              <p class="text-[11px] leading-relaxed mb-2 text-gray-900">{{ findingResearchResults().get(concern.condition)!.summary }}</p>
                               @if (findingResearchResults().get(concern.condition)!.personalized_interpretation) {
-                                <p class="text-[11px] px-2.5 py-1.5 rounded-xl mb-2 bg-[var(--hg-brand-bg)]" style="color: var(--hg-brand);">
+                                <p class="text-[11px] px-2.5 py-1.5 rounded-xl mb-2 bg-primary-50 text-primary-600">
                                   🎯 {{ findingResearchResults().get(concern.condition)!.personalized_interpretation }}
                                 </p>
                               }
                               <div class="flex items-center gap-3">
                                 <a [routerLink]="['/research']" [queryParams]="{ q: concern.condition }"
-                                  class="text-[10px] font-medium no-underline" style="color: var(--hg-brand);">
+                                  class="text-[10px] font-medium no-underline text-primary-600">
                                   View full research →
                                 </a>
                                 @if (findingResearchResults().get(concern.condition)!.sources?.length) {
-                                  <span class="text-[10px]" style="color: var(--hg-text-tertiary);">
+                                  <span class="text-[10px] text-gray-400">
                                     {{ findingResearchResults().get(concern.condition)!.sources.length }} papers cited
                                   </span>
                                 }
@@ -541,7 +541,7 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
                             </div>
                           } @else {
                             <button
-                              class="text-[10px] font-medium px-2.5 py-1 bg-[var(--hg-brand-bg)] border border-[var(--hg-border-light)] rounded-xl transition-colors mt-1" style="color: var(--hg-brand);"
+                              class="text-[10px] font-medium px-2.5 py-1 bg-primary-50 border border-gray-100 rounded-xl transition-colors mt-1 text-primary-600"
                               [disabled]="researchingFinding() === concern.condition"
                               [class.opacity-50]="researchingFinding() === concern.condition"
                               (click)="researchFinding(concern); $event.stopPropagation()">
@@ -556,7 +556,7 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
                             </button>
                           }
 
-                          <button class="text-xs font-semibold flex items-center gap-1.5 mt-1" style="color: var(--hg-brand);"
+                          <button class="text-xs font-semibold flex items-center gap-1.5 mt-1 text-primary-600"
                             (click)="discussWithDoctor(concern.condition); $event.stopPropagation()">
                             💬 Discuss with Dr. Arjun
                           </button>
@@ -570,7 +570,7 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
               <!-- View All Trends link -->
               @if (biomarkerTrends().size > 0) {
                 <div class="mt-2 flex justify-end">
-                  <a routerLink="/longitudinal" class="text-[11px] font-medium inline-flex items-center gap-1" style="color: var(--hg-brand);">
+                  <a routerLink="/longitudinal" class="text-[11px] font-medium inline-flex items-center gap-1 text-primary-600">
                     📈 View all biomarker trends →
                   </a>
                 </div>
@@ -580,9 +580,9 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
             <!-- Causal Network / Chain -->
             @if (hasNetworkData(cmo)) {
               <!-- ===== CAUSAL NETWORK (New Multi-Cause Graph) ===== -->
-              <div class="card card-p-md">
+              <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
                 <div class="flex items-center justify-between mb-3">
-                  <h3 class="section-header-title text-xs font-semibold uppercase tracking-wider" style="color: var(--hg-text-secondary);">How They Connect</h3>
+                  <h3 class="text-xs font-semibold uppercase tracking-wider text-gray-500">How They Connect</h3>
                   <div class="hidden sm:flex items-center gap-1">
                     <button
                       class="px-2 py-0.5 rounded text-[10px] font-medium transition-colors"
@@ -599,7 +599,7 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
 
                 <!-- Overall Narrative -->
                 @if (cmo.causal_network!.overall_narrative) {
-                  <p class="text-xs leading-relaxed mb-4 italic" style="color: var(--hg-text-secondary);">{{ cmo.causal_network!.overall_narrative }}</p>
+                  <p class="text-xs leading-relaxed mb-4 italic text-gray-500">{{ cmo.causal_network!.overall_narrative }}</p>
                 }
 
                 <!-- SIMPLE VIEW (default, also mobile fallback) -->
@@ -617,23 +617,23 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
                               [class]="getD2SeverityColor(node.severity)">{{ getD2SeverityLabel(node.severity) }}</span>
                           }
                         </div>
-                        <div class="text-[10px] mt-1" style="color: var(--hg-text-secondary);">{{ node.potential_causes?.length || 0 }} potential causes analyzed</div>
+                        <div class="text-[10px] mt-1 text-gray-500">{{ node.potential_causes?.length || 0 }} potential causes analyzed</div>
                       </div>
                       <!-- Downstream edges from this root -->
                       @for (edge of getDownstreamEdges(cmo, node.finding_name); track edge.to) {
                         <div class="ml-6 flex items-start gap-2 py-1.5">
                           <div class="flex flex-col items-center mt-0.5">
-                            <div class="w-px h-2 bg-[var(--hg-border-light)]"></div>
-                            <svg class="w-2.5 h-2.5" style="color: var(--hg-text-tertiary);" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
+                            <div class="w-px h-2 bg-gray-100"></div>
+                            <svg class="w-2.5 h-2.5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
                               <path stroke-linecap="round" stroke-linejoin="round" d="M19 14l-7 7m0 0l-7-7"/>
                             </svg>
                           </div>
                           <div class="cursor-pointer hover:bg-orange-50/50 rounded px-2 py-1 -ml-1 transition-colors"
                             (click)="selectNodeByName(cmo, edge.to)">
                             <span class="text-xs font-medium text-orange-700">{{ edge.to }}</span>
-                            <span class="text-[10px] ml-1.5" style="color: var(--hg-text-tertiary);">{{ edge.mechanism }}</span>
+                            <span class="text-[10px] ml-1.5 text-gray-400">{{ edge.mechanism }}</span>
                             @if (edge.probability) {
-                              <span class="text-[9px] ml-1" style="color: var(--hg-text-tertiary);">({{ (edge.probability * 100).toFixed(0) }}%)</span>
+                              <span class="text-[9px] ml-1 text-gray-400">({{ (edge.probability * 100).toFixed(0) }}%)</span>
                             }
                           </div>
                         </div>
@@ -642,12 +642,12 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
 
                     <!-- Independent Findings -->
                     @if (cmo.causal_network!.independent_findings && cmo.causal_network!.independent_findings.length > 0) {
-                      <div class="mt-3 pt-3 border-t border-[var(--hg-border-light)]">
-                        <p class="text-[10px] font-semibold uppercase mb-1.5" style="color: var(--hg-text-tertiary);">Independent Findings</p>
+                      <div class="mt-3 pt-3 border-t border-gray-100">
+                        <p class="text-[10px] font-semibold uppercase mb-1.5 text-gray-400">Independent Findings</p>
                         @for (finding of cmo.causal_network!.independent_findings; track $index) {
-                          <div class="border-l-4 border-[var(--hg-border-light)] pl-3 py-1.5 cursor-pointer hover:bg-[var(--hg-bg-primary)] rounded-r-lg transition-colors"
+                          <div class="border-l-4 border-gray-100 pl-3 py-1.5 cursor-pointer hover:bg-white rounded-r-lg transition-colors"
                             (click)="selectNodeByName(cmo, finding)">
-                            <span class="text-xs font-medium" style="color: var(--hg-text-primary);">{{ finding }}</span>
+                            <span class="text-xs font-medium text-gray-900">{{ finding }}</span>
                           </div>
                         }
                       </div>
@@ -677,8 +677,8 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
                     @if (getNodesByLayer(cmo, 'upstream').length > 0 && getNodesByLayer(cmo, 'root').length > 0) {
                       <div class="flex justify-center">
                         <div class="flex flex-col items-center">
-                          <div class="w-px h-4 bg-[var(--hg-border-light)]"></div>
-                          <svg class="w-3 h-3" style="color: var(--hg-text-tertiary);" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
+                          <div class="w-px h-4 bg-gray-100"></div>
+                          <svg class="w-3 h-3 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M19 14l-7 7m0 0l-7-7"/>
                           </svg>
                         </div>
@@ -713,8 +713,8 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
                     @if (getNodesByLayer(cmo, 'root').length > 0 && getNodesByLayer(cmo, 'downstream').length > 0) {
                       <div class="flex justify-center">
                         <div class="flex flex-col items-center">
-                          <div class="w-px h-4 bg-[var(--hg-border-light)]"></div>
-                          <svg class="w-3 h-3" style="color: var(--hg-text-tertiary);" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
+                          <div class="w-px h-4 bg-gray-100"></div>
+                          <svg class="w-3 h-3 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M19 14l-7 7m0 0l-7-7"/>
                           </svg>
                         </div>
@@ -744,12 +744,12 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
 
                     <!-- Independent Findings -->
                     @if (cmo.causal_network!.independent_findings && cmo.causal_network!.independent_findings.length > 0) {
-                      <div class="pt-3 border-t border-[var(--hg-border-light)]">
-                        <p class="text-[10px] font-semibold uppercase mb-2" style="color: var(--hg-text-secondary);">Independent Findings</p>
+                      <div class="pt-3 border-t border-gray-100">
+                        <p class="text-[10px] font-semibold uppercase mb-2 text-gray-500">Independent Findings</p>
                         <div class="flex flex-wrap gap-2">
                           @for (finding of cmo.causal_network!.independent_findings; track $index) {
                             <button
-                              class="px-3 py-1.5 rounded-xl border bg-[var(--hg-bg-primary)] border-[var(--hg-border-light)] text-xs font-medium hover:bg-[var(--hg-bg-tertiary)] transition-colors" style="color: var(--hg-text-secondary);"
+                              class="px-3 py-1.5 rounded-xl border bg-white border-gray-100 text-xs font-medium hover:bg-gray-100 transition-colors text-gray-500"
                               (click)="selectNodeByName(cmo, finding)">
                               {{ finding }}
                             </button>
@@ -762,10 +762,10 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
 
                 <!-- NODE DETAIL PANEL (slide-in) -->
                 @if (selectedNetworkNode(); as selNode) {
-                  <div class="mt-4 border-t border-[var(--hg-border-light)] pt-4">
+                  <div class="mt-4 border-t border-gray-100 pt-4">
                     <div class="flex items-center justify-between mb-3">
                       <div class="flex items-center gap-2">
-                        <h4 class="text-sm font-bold" style="color: var(--hg-text-primary);">{{ selNode.finding_name }}</h4>
+                        <h4 class="text-sm font-bold text-gray-900">{{ selNode.finding_name }}</h4>
                         @if (selNode.is_root_cause) {
                           <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-semibold bg-purple-50 text-purple-700 border border-purple-200">Root Cause</span>
                         }
@@ -774,19 +774,19 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
                             [class]="getD2SeverityColor(selNode.severity)">{{ getD2SeverityLabel(selNode.severity) }}</span>
                         }
                       </div>
-                      <button class="p-1" style="color: var(--hg-text-tertiary);" (click)="selectedNetworkNode.set(null)">
+                      <button class="p-1 text-gray-400" (click)="selectedNetworkNode.set(null)">
                         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                           <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
                         </svg>
                       </button>
                     </div>
 
-                    <p class="text-[10px] font-semibold uppercase mb-2" style="color: var(--hg-text-secondary);">Potential Causes ({{ selNode.potential_causes?.length || 0 }})</p>
+                    <p class="text-[10px] font-semibold uppercase mb-2 text-gray-500">Potential Causes ({{ selNode.potential_causes?.length || 0 }})</p>
 
                     <div class="space-y-2">
                       @for (cause of selNode.potential_causes; track $index) {
                         <div class="p-3 rounded-xl border transition-all"
-                          [class]="cause.category === 'ruled_out' ? 'bg-red-50/50 border-red-100' : 'bg-[var(--hg-bg-secondary)] border-[var(--hg-border-light)]'"
+                          [class]="cause.category === 'ruled_out' ? 'bg-red-50/50 border-red-100' : 'bg-gray-50 border-gray-100'"
                           [style.opacity]="getStrengthOpacity(cause.strength)">
                           <div class="flex items-center justify-between flex-wrap gap-1">
                             <div class="flex items-center gap-1.5">
@@ -795,7 +795,7 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
                                 [class]="getCauseCategoryColor(cause.category)">
                                 {{ getCauseCategoryLabel(cause.category) }}
                               </span>
-                              <span class="text-xs font-semibold" style="color: var(--hg-text-primary);">{{ cause.cause_name }}</span>
+                              <span class="text-xs font-semibold text-gray-900">{{ cause.cause_name }}</span>
                             </div>
                             <div class="flex items-center gap-2">
                               @if (cause.is_modifiable) {
@@ -807,10 +807,10 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
                             </div>
                           </div>
 
-                          <p class="text-[11px] mt-1.5 leading-relaxed" style="color: var(--hg-text-secondary);">{{ cause.explanation }}</p>
+                          <p class="text-[11px] mt-1.5 leading-relaxed text-gray-500">{{ cause.explanation }}</p>
 
                           <!-- Probability bar -->
-                          <div class="mt-2 w-full h-1.5 bg-[var(--hg-bg-tertiary)] rounded-full overflow-hidden">
+                          <div class="mt-2 w-full h-1.5 bg-gray-100 rounded-full overflow-hidden">
                             <div class="h-full rounded-full transition-all"
                               [class]="getProbabilityBarColor(cause.probability)"
                               [style.width.%]="cause.probability * 100">
@@ -856,8 +856,8 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
 
                 <!-- Ruled-Out / Cleared Section -->
                 @if (cmo.causal_network!.ruled_out_summary && cmo.causal_network!.ruled_out_summary.length > 0) {
-                  <details class="mt-4 pt-3 border-t border-[var(--hg-border-light)]">
-                    <summary class="text-[10px] font-semibold uppercase tracking-wider cursor-pointer flex items-center gap-1.5" style="color: var(--hg-text-secondary);">
+                  <details class="mt-4 pt-3 border-t border-gray-100">
+                    <summary class="text-[10px] font-semibold uppercase tracking-wider cursor-pointer flex items-center gap-1.5 text-gray-500">
                       <span>✅</span> Conditions Cleared ({{ cmo.causal_network!.ruled_out_summary.length }})
                     </summary>
                     <div class="mt-2 grid grid-cols-1 md:grid-cols-2 gap-1.5">
@@ -878,8 +878,8 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
               </div>
             } @else if (cmo.unified_causal_chain && cmo.unified_causal_chain.length > 0) {
               <!-- ===== FALLBACK: Old Linear Causal Chain ===== -->
-              <div class="card card-p-md">
-                <h3 class="section-header-title text-xs font-semibold uppercase tracking-wider mb-3" style="color: var(--hg-text-secondary);">How They Connect</h3>
+              <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
+                <h3 class="text-xs font-semibold uppercase tracking-wider mb-3 text-gray-500">How They Connect</h3>
                 <div class="flex flex-col items-center">
                   @for (link of cmo.unified_causal_chain; track $index; let isLast = $last) {
                     @if ($index === 0) {
@@ -887,18 +887,18 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
                         <span class="text-xs font-semibold text-purple-700">{{ link.from }}</span>
                       </div>
                       <div class="flex flex-col items-center my-1">
-                        <div class="w-px h-3 bg-[var(--hg-border-light)]"></div>
-                        <span class="text-[9px] px-2 text-center max-w-[200px]" style="color: var(--hg-text-tertiary);">{{ link.explanation }}</span>
-                        <div class="w-px h-3 bg-[var(--hg-border-light)]"></div>
-                        <svg class="w-3 h-3" style="color: var(--hg-text-tertiary);" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
+                        <div class="w-px h-3 bg-gray-100"></div>
+                        <span class="text-[9px] px-2 text-center max-w-[200px] text-gray-400">{{ link.explanation }}</span>
+                        <div class="w-px h-3 bg-gray-100"></div>
+                        <svg class="w-3 h-3 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
                           <path stroke-linecap="round" stroke-linejoin="round" d="M19 14l-7 7m0 0l-7-7"/>
                         </svg>
                       </div>
                     } @else {
                       <div class="flex flex-col items-center my-1">
-                        <span class="text-[9px] px-2 text-center max-w-[200px]" style="color: var(--hg-text-tertiary);">{{ link.explanation }}</span>
-                        <div class="w-px h-3 bg-[var(--hg-border-light)]"></div>
-                        <svg class="w-3 h-3" style="color: var(--hg-text-tertiary);" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
+                        <span class="text-[9px] px-2 text-center max-w-[200px] text-gray-400">{{ link.explanation }}</span>
+                        <div class="w-px h-3 bg-gray-100"></div>
+                        <svg class="w-3 h-3 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
                           <path stroke-linecap="round" stroke-linejoin="round" d="M19 14l-7 7m0 0l-7-7"/>
                         </svg>
                       </div>
@@ -916,18 +916,18 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
             <!-- Medication Alerts (Visual Warning Cards) -->
             @if (cmo.medication_alerts && cmo.medication_alerts.length > 0) {
               <div>
-                <h3 class="section-header-title text-[10px] font-semibold uppercase tracking-wider px-1 mb-3 flex items-center gap-1.5" style="color: var(--hg-text-tertiary);">
+                <h3 class="text-[10px] font-semibold uppercase tracking-wider px-1 mb-3 flex items-center gap-1.5 text-gray-400">
                   <span>💊</span> Medication Alerts
                 </h3>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
                   @for (alert of cmo.medication_alerts; track $index) {
-                    <div class="card card-p-sm border-l-3 transition-all card-hover"
+                    <div class="bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-md transition-shadow p-3 border-l-3"
                       [class]="alert.severity === 'critical' ? 'border-l-red-500 bg-red-50/30' : alert.severity === 'warning' ? 'border-l-amber-500 bg-amber-50/30' : 'border-l-blue-500 bg-blue-50/30'">
                       <div class="flex items-start gap-2">
                         <span class="text-lg flex-shrink-0">{{ alert.severity === 'critical' ? '🔴' : alert.severity === 'warning' ? '⚠️' : 'ℹ️' }}</span>
                         <div class="min-w-0">
-                          <p class="text-xs font-bold" style="color: var(--hg-text-primary);">{{ alert.medication }}</p>
-                          <p class="text-[11px] mt-0.5 leading-relaxed" style="color: var(--hg-text-secondary);">{{ alert.alert }}</p>
+                          <p class="text-xs font-bold text-gray-900">{{ alert.medication }}</p>
+                          <p class="text-[11px] mt-0.5 leading-relaxed text-gray-500">{{ alert.alert }}</p>
                         </div>
                       </div>
                     </div>
@@ -939,30 +939,30 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
             <!-- ============================================ -->
             <!-- SECTION 7: AI CONSENSUS PANEL (Improved)      -->
             <!-- ============================================ -->
-            <div class="card overflow-hidden">
+            <div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
               <button
-                class="w-full p-4 flex items-center justify-between hover:bg-[var(--hg-bg-primary)] transition-colors"
+                class="w-full p-4 flex items-center justify-between hover:bg-white transition-colors"
                 (click)="toggleConsensusPanel()"
               >
                 <div class="flex items-center gap-3">
-                  <div class="icon-container icon-container-sm bg-indigo-50 flex-shrink-0">
+                  <div class="w-8 h-8 rounded-xl flex items-center justify-center bg-indigo-50 flex-shrink-0">
                     <svg class="w-4 h-4 text-indigo-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                       <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
                     </svg>
                   </div>
                   <div>
                     <div class="flex items-center gap-2">
-                      <span class="text-xs font-bold" style="color: var(--hg-text-primary);">AI Consensus Panel</span>
+                      <span class="text-xs font-bold text-gray-900">AI Consensus Panel</span>
                       @if (consensusCards().length > 0) {
                         <span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-semibold bg-indigo-50 text-indigo-600 border border-indigo-200">
                           {{ consensusCards().length }} specialists
                         </span>
                       }
                     </div>
-                    <p class="text-[10px] mt-0.5" style="color: var(--hg-text-tertiary);">Each finding analyzed by 3 independent AI models</p>
+                    <p class="text-[10px] mt-0.5 text-gray-400">Each finding analyzed by 3 independent AI models</p>
                   </div>
                 </div>
-                <svg class="w-4 h-4 transition-transform" style="color: var(--hg-text-tertiary);"
+                <svg class="w-4 h-4 transition-transform text-gray-400"
                   [class.rotate-180]="consensusPanelExpanded()"
                   fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
@@ -970,39 +970,39 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
               </button>
 
               @if (consensusPanelExpanded()) {
-                <div class="border-t border-[var(--hg-border-light)]">
+                <div class="border-t border-gray-100">
                   @if (consensusLoading()) {
                     <div class="flex items-center justify-center py-8">
-                      <div class="w-5 h-5 border-2 border-[var(--hg-brand)] border-t-transparent rounded-full animate-spin mr-2"></div>
-                      <span class="text-xs" style="color: var(--hg-text-secondary);">Loading consensus data...</span>
+                      <div class="w-5 h-5 border-2 border-primary-500 border-t-transparent rounded-full animate-spin mr-2"></div>
+                      <span class="text-xs text-gray-500">Loading consensus data...</span>
                     </div>
                   } @else if (consensusCards().length === 0) {
-                    <div class="p-4 text-center text-xs" style="color: var(--hg-text-tertiary);">No consensus data available</div>
+                    <div class="p-4 text-center text-xs text-gray-400">No consensus data available</div>
                   } @else {
                     <!-- Consensus Summary Bar -->
-                    <div class="px-4 py-3 bg-[var(--hg-bg-primary)] border-b border-[var(--hg-border-light)]">
+                    <div class="px-4 py-3 bg-white border-b border-gray-100">
                       <div class="flex items-center justify-between flex-wrap gap-2">
                         <div class="flex items-center gap-4">
                           <!-- Model Legend -->
                           <div class="flex items-center gap-2">
                             <div class="flex items-center gap-1">
                               <div class="w-3.5 h-3.5 bg-purple-100 rounded flex items-center justify-center"><span class="text-[7px] font-bold text-purple-700">C</span></div>
-                              <span class="text-[9px]" style="color: var(--hg-text-secondary);">Claude</span>
+                              <span class="text-[9px] text-gray-500">Claude</span>
                             </div>
                             <div class="flex items-center gap-1">
                               <div class="w-3.5 h-3.5 bg-green-100 rounded flex items-center justify-center"><span class="text-[7px] font-bold text-green-700">G</span></div>
-                              <span class="text-[9px]" style="color: var(--hg-text-secondary);">GPT</span>
+                              <span class="text-[9px] text-gray-500">GPT</span>
                             </div>
                             <div class="flex items-center gap-1">
                               <div class="w-3.5 h-3.5 bg-blue-100 rounded flex items-center justify-center"><span class="text-[7px] font-bold text-blue-700">O</span></div>
-                              <span class="text-[9px]" style="color: var(--hg-text-secondary);">Gemini</span>
+                              <span class="text-[9px] text-gray-500">Gemini</span>
                             </div>
                           </div>
-                          <span class="text-[10px]" style="color: var(--hg-text-secondary);">
+                          <span class="text-[10px] text-gray-500">
                             <span class="font-semibold text-green-600">{{ getFullConsensusCount() }}/{{ getNonCMOCards().length }}</span> full agreement
                           </span>
                         </div>
-                        <div class="flex items-center gap-3 text-[10px]" style="color: var(--hg-text-tertiary);">
+                        <div class="flex items-center gap-3 text-[10px] text-gray-400">
                           @if (report.d2_total_cost) {
                             <span class="flex items-center gap-1">
                               <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
@@ -1023,18 +1023,18 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
                     <div class="p-3 space-y-2">
                       @for (card of consensusCards(); track card.specialist_type) {
                         <div class="rounded-xl border overflow-hidden transition-all"
-                          [class]="expandedConsensusCard() === card.specialist_type ? 'border-indigo-200 shadow-sm' : 'border-[var(--hg-border-light)]'">
+                          [class]="expandedConsensusCard() === card.specialist_type ? 'border-indigo-200 shadow-sm' : 'border-gray-100'">
                           <!-- Card Header -->
                           <button
-                            class="w-full px-3 py-2.5 flex items-center justify-between hover:bg-[var(--hg-bg-primary)] transition-colors"
+                            class="w-full px-3 py-2.5 flex items-center justify-between hover:bg-white transition-colors"
                             (click)="toggleConsensusCard(card.specialist_type)"
                           >
                             <div class="flex items-center gap-2 min-w-0">
                               <span class="text-sm flex-shrink-0">{{ getSpecialistIcon(card.specialist_type) }}</span>
                               <div class="min-w-0">
                                 <div class="flex items-center gap-1.5">
-                                  <span class="text-[11px] font-semibold truncate" style="color: var(--hg-text-primary);">{{ getSpecialistDoctorName(card.specialist_type) }}</span>
-                                  <span class="text-[10px] hidden sm:inline" style="color: var(--hg-text-tertiary);">{{ getSpecialistDisplayName(card.specialist_type) }}</span>
+                                  <span class="text-[11px] font-semibold truncate text-gray-900">{{ getSpecialistDoctorName(card.specialist_type) }}</span>
+                                  <span class="text-[10px] hidden sm:inline text-gray-400">{{ getSpecialistDisplayName(card.specialist_type) }}</span>
                                 </div>
                               </div>
                             </div>
@@ -1054,7 +1054,7 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
                                 [class]="getConsensusColor(card.consensus_level)">
                                 {{ getConsensusLabel(card.consensus_level) }}
                               </span>
-                              <svg class="w-3.5 h-3.5 transition-transform" style="color: var(--hg-text-tertiary);"
+                              <svg class="w-3.5 h-3.5 transition-transform text-gray-400"
                                 [class.rotate-180]="expandedConsensusCard() === card.specialist_type"
                                 fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
@@ -1064,13 +1064,13 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
 
                           <!-- Expanded Card Content -->
                           @if (expandedConsensusCard() === card.specialist_type) {
-                            <div class="border-t border-[var(--hg-border-light)] bg-[var(--hg-bg-primary)]">
+                            <div class="border-t border-gray-100 bg-white">
                               <!-- Model Comparison Table -->
                               <div class="overflow-x-auto">
                                 <table class="w-full text-[10px]">
                                   <thead>
-                                    <tr class="border-b border-[var(--hg-border-light)]">
-                                      <th class="px-3 py-2 text-left font-medium w-24" style="color: var(--hg-text-secondary);"></th>
+                                    <tr class="border-b border-gray-100">
+                                      <th class="px-3 py-2 text-left font-medium w-24 text-gray-500"></th>
                                       @for (model of card.models; track model.model_id) {
                                         <th class="px-3 py-2 text-center font-semibold"
                                           [class]="model.success ? 'text-gray-700' : 'text-red-400'">
@@ -1085,8 +1085,8 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
                                     </tr>
                                   </thead>
                                   <tbody>
-                                    <tr class="border-b border-[var(--hg-border-light)]">
-                                      <td class="px-3 py-1.5 font-medium" style="color: var(--hg-text-secondary);">Key Finding</td>
+                                    <tr class="border-b border-gray-100">
+                                      <td class="px-3 py-1.5 font-medium text-gray-500">Key Finding</td>
                                       @for (model of card.models; track model.model_id) {
                                         <td class="px-3 py-1.5 text-center"
                                           [class]="getComparisonClass(card.models, model, 'key_finding')">
@@ -1094,8 +1094,8 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
                                         </td>
                                       }
                                     </tr>
-                                    <tr class="border-b border-[var(--hg-border-light)]">
-                                      <td class="px-3 py-1.5 font-medium" style="color: var(--hg-text-secondary);">Findings</td>
+                                    <tr class="border-b border-gray-100">
+                                      <td class="px-3 py-1.5 font-medium text-gray-500">Findings</td>
                                       @for (model of card.models; track model.model_id) {
                                         <td class="px-3 py-1.5 text-center">
                                           {{ model.success ? model.findings_count : '—' }}
@@ -1103,8 +1103,8 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
                                       }
                                     </tr>
                                     @if (hasAnySeverity(card)) {
-                                      <tr class="border-b border-[var(--hg-border-light)]">
-                                        <td class="px-3 py-1.5 font-medium" style="color: var(--hg-text-secondary);">Severity</td>
+                                      <tr class="border-b border-gray-100">
+                                        <td class="px-3 py-1.5 font-medium text-gray-500">Severity</td>
                                         @for (model of card.models; track model.model_id) {
                                           <td class="px-3 py-1.5 text-center"
                                             [class]="getComparisonClass(card.models, model, 'severity')">
@@ -1114,8 +1114,8 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
                                       </tr>
                                     }
                                     @if (hasAnyConfidence(card)) {
-                                      <tr class="border-b border-[var(--hg-border-light)]">
-                                        <td class="px-3 py-1.5 font-medium" style="color: var(--hg-text-secondary);">Confidence</td>
+                                      <tr class="border-b border-gray-100">
+                                        <td class="px-3 py-1.5 font-medium text-gray-500">Confidence</td>
                                         @for (model of card.models; track model.model_id) {
                                           <td class="px-3 py-1.5 text-center">
                                             {{ model.confidence ? ((model.confidence * 100).toFixed(0) + '%') : '—' }}
@@ -1123,18 +1123,18 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
                                         }
                                       </tr>
                                     }
-                                    <tr class="border-b border-[var(--hg-border-light)]">
-                                      <td class="px-3 py-1.5 font-medium" style="color: var(--hg-text-secondary);">Latency</td>
+                                    <tr class="border-b border-gray-100">
+                                      <td class="px-3 py-1.5 font-medium text-gray-500">Latency</td>
                                       @for (model of card.models; track model.model_id) {
-                                        <td class="px-3 py-1.5 text-center" style="color: var(--hg-text-tertiary);">
+                                        <td class="px-3 py-1.5 text-center text-gray-400">
                                           {{ model.latency_ms ? ((model.latency_ms / 1000).toFixed(1) + 's') : '—' }}
                                         </td>
                                       }
                                     </tr>
                                     <tr>
-                                      <td class="px-3 py-1.5 font-medium" style="color: var(--hg-text-secondary);">Cost</td>
+                                      <td class="px-3 py-1.5 font-medium text-gray-500">Cost</td>
                                       @for (model of card.models; track model.model_id) {
-                                        <td class="px-3 py-1.5 text-center" style="color: var(--hg-text-tertiary);">
+                                        <td class="px-3 py-1.5 text-center text-gray-400">
                                           {{ model.cost_estimate ? ('$' + model.cost_estimate.toFixed(4)) : '—' }}
                                         </td>
                                       }
@@ -1144,11 +1144,11 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
                               </div>
 
                               <!-- Consensus Decision -->
-                              <div class="px-3 py-2 border-t border-[var(--hg-border-light)] bg-[var(--hg-bg-secondary)] flex items-start gap-1.5">
+                              <div class="px-3 py-2 border-t border-gray-100 bg-gray-50 flex items-start gap-1.5">
                                 <svg class="w-3 h-3 text-indigo-400 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                   <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
                                 </svg>
-                                <p class="text-[10px]" style="color: var(--hg-text-secondary);">
+                                <p class="text-[10px] text-gray-500">
                                   @if (card.consensus_level === 'full') {
                                     All 3 models agreed on the primary finding. High confidence in results.
                                   } @else if (card.consensus_level === 'majority') {
@@ -1173,35 +1173,35 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
             <!-- D1 Technical Details (Collapsible) -->
             @if (getD1Findings(report); as d1Findings) {
               @if (d1Findings.length > 0) {
-                <div class="card overflow-hidden">
+                <div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
                   <button
-                    class="w-full p-4 flex items-center justify-between hover:bg-[var(--hg-bg-primary)] transition-colors"
+                    class="w-full p-4 flex items-center justify-between hover:bg-white transition-colors"
                     (click)="toggleD1Details()"
                   >
                     <div class="flex items-center gap-2">
                       <span class="text-sm">📋</span>
-                      <span class="text-xs font-semibold" style="color: var(--hg-text-primary);">D1 Technical Details</span>
-                      <span class="text-[10px]" style="color: var(--hg-text-tertiary);">{{ d1Findings.length }} algorithmic findings</span>
+                      <span class="text-xs font-semibold text-gray-900">D1 Technical Details</span>
+                      <span class="text-[10px] text-gray-400">{{ d1Findings.length }} algorithmic findings</span>
                     </div>
-                    <svg class="w-4 h-4 transition-transform" style="color: var(--hg-text-tertiary);"
+                    <svg class="w-4 h-4 transition-transform text-gray-400"
                       [class.rotate-180]="d1Expanded()"
                       fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                       <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
                     </svg>
                   </button>
                   @if (d1Expanded()) {
-                    <div class="border-t border-[var(--hg-border-light)] divide-y divide-[var(--hg-border-light)]">
+                    <div class="border-t border-gray-100 divide-y divide-gray-100">
                       @for (finding of d1Findings; track $index) {
                         <div class="px-4 py-3">
                           <div class="flex items-center gap-2 flex-wrap">
                             <span class="text-sm">{{ getCategoryIcon(finding.category) }}</span>
-                            <span class="text-xs font-semibold" style="color: var(--hg-text-primary);">{{ finding.title }}</span>
+                            <span class="text-xs font-semibold text-gray-900">{{ finding.title }}</span>
                             <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold border"
                               [class]="getSeverityColor(finding.severity)">
                               {{ getSeverityLabel(finding.severity) }}
                             </span>
                           </div>
-                          <p class="text-[11px] mt-1 leading-relaxed" style="color: var(--hg-text-secondary);">{{ finding.details }}</p>
+                          <p class="text-[11px] mt-1 leading-relaxed text-gray-500">{{ finding.details }}</p>
                         </div>
                       }
                     </div>
@@ -1211,18 +1211,18 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
             }
 
             <!-- Generate Treatment Plan CTA -->
-            <div class="card card-p-md card-elevated bg-[var(--hg-brand-bg)]">
+            <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 bg-primary-50">
               <div class="flex flex-col sm:flex-row items-start sm:items-center gap-4">
                 <div class="flex-1">
-                  <h3 class="text-sm font-bold font-display flex items-center gap-2" style="color: var(--hg-text-primary);">
+                  <h3 class="text-sm font-bold font-display flex items-center gap-2 text-gray-900">
                     <span class="text-lg">🩺</span> Ready to take action on these findings?
                   </h3>
-                  <p class="text-xs mt-1 leading-relaxed" style="color: var(--hg-text-secondary);">
+                  <p class="text-xs mt-1 leading-relaxed text-gray-500">
                     Our AI treatment board will analyze your findings and create a personalized plan with lifestyle changes, supplements, and medical recommendations.
                   </p>
                 </div>
                 <button
-                  class="btn-primary btn-md shrink-0 flex items-center gap-2"
+                  class="px-4 py-2 rounded-xl bg-primary-500 text-white text-sm font-medium hover:bg-primary-600 transition-colors shrink-0 flex items-center gap-2"
                   (click)="router.navigate(['/treatment'], { queryParams: { report_id: currentReport()?.id } })"
                 >
                   <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -1235,8 +1235,8 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
 
             <!-- Feedback Widget -->
             @if (!feedbackSubmitted()) {
-              <div class="card card-p-md flex items-center justify-between">
-                <span class="text-xs" style="color: var(--hg-text-secondary);">Was this analysis helpful?</span>
+              <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 flex items-center justify-between">
+                <span class="text-xs text-gray-500">Was this analysis helpful?</span>
                 <div class="flex items-center gap-3">
                   <button
                     class="text-lg hover:scale-125 transition-transform"
@@ -1249,7 +1249,7 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
                 </div>
               </div>
             } @else {
-              <div class="card card-p-md bg-green-50 border-green-200 text-center">
+              <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 bg-green-50 border-green-200 text-center">
                 <span class="text-xs text-green-700">Thank you for your feedback!</span>
               </div>
             }
@@ -1261,14 +1261,14 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
       <!-- D2 Failed State                               -->
       <!-- ============================================ -->
       @else if (pageState() === 'd2_failed') {
-        <div class="empty-state card card-p-lg">
-          <div class="empty-state-icon icon-container icon-container-lg bg-red-50 mb-5">
+        <div class="text-center bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
+          <div class="w-14 h-14 rounded-xl flex items-center justify-center bg-red-50 mb-5 mx-auto">
             <svg class="w-8 h-8 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
               <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
             </svg>
           </div>
-          <h2 class="empty-state-title text-lg font-bold font-display" style="color: var(--hg-text-primary);">Analysis Failed</h2>
-          <p class="empty-state-desc text-sm mt-2 max-w-md leading-relaxed" style="color: var(--hg-text-secondary);">
+          <h2 class="text-lg font-bold font-display text-gray-900">Analysis Failed</h2>
+          <p class="text-sm text-gray-500 mt-2 max-w-md leading-relaxed mx-auto">
             {{ getD2ErrorMessage() }}
           </p>
           @if (resumePhaseLabel()) {
@@ -1276,7 +1276,7 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
             <button
               (click)="resumeAnalysis()"
               [disabled]="d2Running()"
-              class="btn-primary btn-md mt-6 flex items-center gap-2"
+              class="px-4 py-2 rounded-xl bg-primary-500 text-white text-sm font-medium hover:bg-primary-600 transition-colors mt-6 flex items-center gap-2 mx-auto"
             >
               <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/>
@@ -1287,7 +1287,7 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
             <button
               (click)="runSpecialistAnalysis()"
               [disabled]="d2Running()"
-              class="mt-3 text-xs underline underline-offset-2 transition-colors" style="color: var(--hg-text-tertiary);"
+              class="mt-3 text-xs underline underline-offset-2 transition-colors text-gray-400"
             >
               Re-run everything from scratch
             </button>
@@ -1296,7 +1296,7 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
             <button
               (click)="runSpecialistAnalysis()"
               [disabled]="d2Running()"
-              class="btn-primary btn-md mt-6 flex items-center gap-2"
+              class="px-4 py-2 rounded-xl bg-primary-500 text-white text-sm font-medium hover:bg-primary-600 transition-colors mt-6 flex items-center gap-2 mx-auto"
             >
               <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
@@ -1311,11 +1311,11 @@ type PageState = 'loading' | 'no_records' | 'd1_ready' | 'd2_processing' | 'd2_c
       <!-- Disclaimer                                    -->
       <!-- ============================================ -->
       @if (pageState() === 'd2_complete' || pageState() === 'd1_ready') {
-        <div class="flex items-start gap-2 p-3 bg-[var(--hg-bg-primary)] rounded-2xl border border-[var(--hg-border-light)]">
-          <svg class="w-4 h-4 flex-shrink-0 mt-0.5" style="color: var(--hg-text-tertiary);" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <div class="flex items-start gap-2 p-3 bg-white rounded-2xl border border-gray-100">
+          <svg class="w-4 h-4 flex-shrink-0 mt-0.5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
           </svg>
-          <p class="text-[10px] leading-relaxed" style="color: var(--hg-text-secondary);">
+          <p class="text-[10px] leading-relaxed text-gray-500">
             Diagnostic analysis is generated by multiple AI models and specialist consensus. These findings are suggestive, not definitive. Always consult your doctor for clinical diagnosis and treatment decisions.
           </p>
         </div>
