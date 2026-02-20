@@ -23,7 +23,7 @@ import { Conversation } from '../../../core/models/chat.model';
       <div class="p-4 border-b border-gray-100">
         <button
           (click)="newChat.emit()"
-          class="btn-primary w-full"
+          class="w-full px-4 py-2 rounded-xl bg-primary-500 text-white text-sm font-medium hover:bg-primary-600 transition-colors flex items-center justify-center gap-2"
         >
           <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
@@ -36,7 +36,7 @@ import { Conversation } from '../../../core/models/chat.model';
       <div class="flex-1 overflow-y-auto py-1">
         @if (conversations().length === 0) {
           <div class="px-4 py-10 text-center">
-            <div class="w-12 h-12 mx-auto mb-3 bg-gray-100 rounded-xl flex items-center justify-center">
+            <div class="w-12 h-12 mx-auto mb-3 rounded-xl bg-gray-100 flex items-center justify-center">
               <svg class="w-6 h-6 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
             </div>
             <p class="text-sm text-gray-500 font-medium">No conversations yet</p>
@@ -82,12 +82,15 @@ import { Conversation } from '../../../core/models/chat.model';
       <!-- Footer -->
       <div class="p-3 border-t border-gray-100">
         <div class="flex items-center gap-2.5 px-2">
-          <div class="w-7 h-7 rounded-full bg-gradient-to-br from-primary-500 to-primary-600 flex items-center justify-center shadow-sm">
+          <div class="w-7 h-7 rounded-lg bg-gradient-to-br from-primary-500 to-primary-600 flex items-center justify-center shadow-sm">
             <span class="text-[9px] font-bold text-white">{{ initials() }}</span>
           </div>
           <div>
             <span class="text-xs text-gray-700 font-medium">{{ doctorName() }}</span>
-            <p class="text-[10px] text-accent-600">Online</p>
+            <div class="flex items-center gap-1 mt-0.5">
+              <span class="w-1.5 h-1.5 rounded-full bg-success-500 animate-pulse"></span>
+              <span class="text-[10px] text-success-700 font-medium">Online</span>
+            </div>
           </div>
         </div>
       </div>

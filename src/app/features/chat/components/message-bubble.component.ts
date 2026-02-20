@@ -10,7 +10,7 @@ import { HealthCardPipe } from '../../../shared/pipes/health-card.pipe';
     @if (message().role === 'doctor') {
       <!-- Doctor message -->
       <div class="flex items-start gap-2.5 px-4 py-2 message-slide-in">
-        <div class="w-8 h-8 rounded-full bg-gradient-to-br from-primary-600 to-primary-700 flex items-center justify-center shrink-0 mt-0.5 shadow-sm">
+        <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-primary-500 to-primary-600 flex items-center justify-center shrink-0 mt-0.5 shadow-sm">
           <span class="text-[10px] font-bold text-white">{{ initials() }}</span>
         </div>
         <div class="flex-1 min-w-0 max-w-[85%]">

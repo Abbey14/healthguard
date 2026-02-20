@@ -23,14 +23,16 @@ import { TypingIndicatorComponent } from './typing-indicator.component';
           </svg>
         </button>
 
-        <div class="w-9 h-9 rounded-full bg-gradient-to-br from-primary-600 to-primary-700 flex items-center justify-center shadow-sm">
-          <span class="text-xs font-bold text-white">{{ initials() }}</span>
+        <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-primary-500 to-primary-600 flex items-center justify-center shadow-sm">
+          <span class="text-sm font-bold text-white">{{ initials() }}</span>
         </div>
         <div class="flex-1">
-          <h2 class="text-sm font-semibold text-gray-800">{{ doctorName() }}</h2>
-          <div class="flex items-center gap-1.5">
-            <span class="w-1.5 h-1.5 rounded-full bg-accent-500"></span>
-            <p class="text-[10px] text-accent-600 font-medium">Online</p>
+          <h2 class="font-display font-semibold text-gray-900">{{ doctorName() }}</h2>
+          <div class="flex items-center gap-1.5 mt-0.5">
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-success-50">
+              <span class="w-1.5 h-1.5 rounded-full bg-success-500 animate-pulse"></span>
+              <span class="text-[10px] text-success-700 font-medium">Online</span>
+            </span>
           </div>
         </div>
 
@@ -168,11 +170,11 @@ import { TypingIndicatorComponent } from './typing-indicator.component';
           <!-- Empty state -->
           <div class="flex flex-col items-center justify-center h-full text-center px-6">
             <div class="w-20 h-20 rounded-2xl bg-gradient-to-br from-primary-50 to-primary-100 flex items-center justify-center mb-5 shadow-sm">
-              <div class="w-14 h-14 rounded-xl bg-gradient-to-br from-primary-600 to-primary-700 flex items-center justify-center shadow-sm">
+              <div class="w-14 h-14 rounded-xl bg-gradient-to-br from-primary-500 to-primary-600 flex items-center justify-center shadow-sm">
                 <span class="text-lg font-bold text-white">{{ initials() }}</span>
               </div>
             </div>
-            <h3 class="text-lg font-semibold text-gray-800 mb-1.5">{{ doctorName() }}</h3>
+            <h3 class="text-lg font-display font-semibold text-gray-900 mb-1.5">{{ doctorName() }}</h3>
             <p class="text-sm text-gray-500 max-w-sm leading-relaxed">
               Your personal AI health assistant. Ask me anything about your health, symptoms, medications, or test results.
             </p>
