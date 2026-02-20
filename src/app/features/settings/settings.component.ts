@@ -68,8 +68,8 @@ const API_KEY_CONFIGS: { keyName: string; label: string; icon: string; descripti
       <!-- Header                                        -->
       <!-- ============================================ -->
       <div>
-        <h1 class="text-xl font-bold text-gray-900">Settings</h1>
-        <p class="text-xs text-gray-500 mt-0.5">
+        <h1 class="text-xl font-bold font-display" style="color: var(--hg-text-primary);">Settings</h1>
+        <p class="text-xs mt-0.5" style="color: var(--hg-text-secondary);">
           API keys, profile, preferences, and data management
         </p>
       </div>
@@ -77,7 +77,7 @@ const API_KEY_CONFIGS: { keyName: string; label: string; icon: string; descripti
       <!-- ============================================ -->
       <!-- Tab Bar                                       -->
       <!-- ============================================ -->
-      <div class="flex gap-1 border-b border-gray-200 -mb-px overflow-x-auto">
+      <div class="flex gap-1 border-b border-[var(--hg-border-light)] -mb-px overflow-x-auto">
         <button (click)="activeTab.set('api_keys')"
           class="px-4 py-2.5 text-xs font-medium whitespace-nowrap border-b-2 transition-colors"
           [class]="activeTab() === 'api_keys' ? 'border-primary-600 text-primary-700' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'">
@@ -111,19 +111,19 @@ const API_KEY_CONFIGS: { keyName: string; label: string; icon: string; descripti
       @if (activeTab() === 'api_keys') {
         <div class="space-y-4">
           <div>
-            <h2 class="text-sm font-bold text-gray-800">API Keys & Services</h2>
-            <p class="text-[10px] text-gray-500 mt-0.5">Manage your API keys for AI, voice, and speech services</p>
+            <h2 class="text-sm font-bold font-display" style="color: var(--hg-text-primary);">API Keys & Services</h2>
+            <p class="text-[10px] mt-0.5" style="color: var(--hg-text-secondary);">Manage your API keys for AI, voice, and speech services</p>
           </div>
 
           <!-- API Key Cards -->
           @for (key of apiKeyStates(); track key.keyName) {
-            <div class="card p-4">
+            <div class="card card-p-md">
               <div class="flex items-center justify-between mb-2">
                 <div class="flex items-center gap-2">
                   <span class="text-lg">{{ key.icon }}</span>
                   <div>
-                    <h3 class="text-sm font-bold text-gray-900">{{ key.label }}</h3>
-                    <p class="text-[10px] text-gray-500">{{ key.description }}</p>
+                    <h3 class="text-sm font-bold" style="color: var(--hg-text-primary);">{{ key.label }}</h3>
+                    <p class="text-[10px]" style="color: var(--hg-text-secondary);">{{ key.description }}</p>
                   </div>
                 </div>
                 <span class="text-xs font-medium px-2 py-0.5 rounded-full"
@@ -134,14 +134,14 @@ const API_KEY_CONFIGS: { keyName: string; label: string; icon: string; descripti
 
               <!-- Status info -->
               @if (key.info.is_set) {
-                <div class="text-[10px] text-gray-400 mb-2">
+                <div class="text-[10px] mb-2" style="color: var(--hg-text-tertiary);">
                   @if (key.info.last_tested_at) {
                     Last tested: {{ key.info.last_tested_at | date:'MMM d, h:mm a' }} —
                     <span [class]="key.info.last_test_result === 'success' ? 'text-green-600' : key.info.last_test_result === 'failed' ? 'text-red-500' : 'text-gray-400'">
                       {{ key.info.last_test_result === 'success' ? '✅ Valid' : key.info.last_test_result === 'failed' ? '❌ Failed' : '⏳ Untested' }}
                     </span>
                   } @else {
-                    <span class="text-gray-400">Not yet tested</span>
+                    <span style="color: var(--hg-text-tertiary);">Not yet tested</span>
                   }
                 </div>
               }
@@ -152,14 +152,14 @@ const API_KEY_CONFIGS: { keyName: string; label: string; icon: string; descripti
                   <input [type]="'password'"
                     [(ngModel)]="key.inputValue"
                     placeholder="Paste your API key here"
-                    class="flex-1 px-3 py-2 border border-gray-200 rounded-lg text-xs font-mono focus:outline-none focus:ring-2 focus:ring-primary-400 focus:border-transparent">
+                    class="form-input flex-1 text-xs font-mono">
                   <button (click)="testAndSaveKey(key)"
                     [disabled]="!key.inputValue || key.isTesting"
-                    class="px-3 py-2 bg-primary-600 text-white rounded-lg text-xs font-medium hover:bg-primary-700 disabled:opacity-50">
+                    class="btn-primary btn-sm">
                     {{ key.isTesting ? '🔄 Testing...' : '🧪 Test & Save' }}
                   </button>
                   <button (click)="key.isEditing = false; key.inputValue = ''; key.testResult = null"
-                    class="px-3 py-2 bg-gray-100 text-gray-600 rounded-lg text-xs font-medium border border-gray-200 hover:bg-gray-200">
+                    class="btn-secondary btn-sm">
                     Cancel
                   </button>
                 </div>
@@ -178,27 +178,27 @@ const API_KEY_CONFIGS: { keyName: string; label: string; icon: string; descripti
                 <div class="flex gap-2 mt-2">
                   @if (key.info.is_set) {
                     <button (click)="testSavedKey(key)" [disabled]="key.isTesting"
-                      class="px-3 py-1.5 text-[11px] font-medium border border-gray-200 text-gray-600 rounded-lg hover:bg-gray-50 disabled:opacity-50">
+                      class="btn-secondary btn-sm">
                       {{ key.isTesting ? '🔄...' : '🧪 Test Key' }}
                     </button>
                     <button (click)="key.isEditing = true; key.inputValue = ''; key.testResult = null"
-                      class="px-3 py-1.5 text-[11px] font-medium border border-gray-200 text-gray-600 rounded-lg hover:bg-gray-50">
+                      class="btn-secondary btn-sm">
                       🔄 Change Key
                     </button>
                     <button (click)="removeKey(key)"
-                      class="px-3 py-1.5 text-[11px] font-medium border border-red-200 text-red-600 rounded-lg hover:bg-red-50">
+                      class="btn-danger btn-sm">
                       🗑️ Remove
                     </button>
                   } @else {
                     <button (click)="key.isEditing = true; key.inputValue = ''; key.testResult = null"
-                      class="px-3 py-1.5 text-[11px] font-medium bg-primary-600 text-white rounded-lg hover:bg-primary-700">
+                      class="btn-primary btn-sm">
                       ➕ Add Key
                     </button>
                   }
                 </div>
 
                 @if (!key.info.is_set) {
-                  <p class="text-[10px] text-gray-400 mt-2">💡 Get a key at <a [href]="key.helpUrl" target="_blank" class="text-primary-600 hover:underline">{{ key.helpUrl }}</a></p>
+                  <p class="text-[10px] mt-2" style="color: var(--hg-text-tertiary);">💡 Get a key at <a [href]="key.helpUrl" target="_blank" class="hover:underline" style="color: var(--hg-brand);">{{ key.helpUrl }}</a></p>
                 }
 
                 @if (key.testResult) {
@@ -214,8 +214,8 @@ const API_KEY_CONFIGS: { keyName: string; label: string; icon: string; descripti
           <!-- AI Model Testing (existing) -->
           <div class="space-y-3 mt-6">
             <div class="flex items-center justify-between">
-              <h2 class="text-sm font-bold text-gray-800 flex items-center gap-2">
-                <svg class="w-4 h-4 text-primary-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <h2 class="text-sm font-bold font-display flex items-center gap-2" style="color: var(--hg-text-primary);">
+                <svg class="w-4 h-4" style="color: var(--hg-brand);" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
                 </svg>
                 AI Model Testing
@@ -234,13 +234,13 @@ const API_KEY_CONFIGS: { keyName: string; label: string; icon: string; descripti
 
             <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
               @for (model of models(); track model.id) {
-                <div class="card p-4 transition-all" [class]="getModelCardClass(model)">
+                <div class="card card-p-md transition-all" [class]="getModelCardClass(model)">
                   <div class="flex items-center justify-between mb-3">
                     <div class="flex items-center gap-2">
                       <span class="text-xl">{{ model.icon }}</span>
                       <div>
-                        <h3 class="text-sm font-bold text-gray-900">{{ model.name }}</h3>
-                        <p class="text-[10px] text-gray-400">{{ model.provider }}</p>
+                        <h3 class="text-sm font-bold" style="color: var(--hg-text-primary);">{{ model.name }}</h3>
+                        <p class="text-[10px]" style="color: var(--hg-text-tertiary);">{{ model.provider }}</p>
                       </div>
                     </div>
                     <span class="text-sm">
@@ -250,16 +250,16 @@ const API_KEY_CONFIGS: { keyName: string; label: string; icon: string; descripti
                       @else { <span class="inline-block w-2.5 h-2.5 rounded-full bg-gray-300"></span> }
                     </span>
                   </div>
-                  <div class="mb-3 px-2 py-1.5 bg-gray-50 rounded-lg border border-gray-100">
-                    <p class="text-[10px] font-mono text-gray-500 break-all">{{ model.id }}</p>
+                  <div class="mb-3 px-2 py-1.5 rounded-lg border border-[var(--hg-border-subtle)]" style="background: var(--hg-bg-primary);">
+                    <p class="text-[10px] font-mono break-all" style="color: var(--hg-text-secondary);">{{ model.id }}</p>
                   </div>
                   <div class="mb-3">
                     @if (model.lastResponseMs !== null) {
-                      <span class="text-[11px] text-gray-600">Response: <span class="font-semibold" [class]="getLatencyColor(model.lastResponseMs)">{{ model.lastResponseMs }}ms</span></span>
+                      <span class="text-[11px]" style="color: var(--hg-text-secondary);">Response: <span class="font-semibold" [class]="getLatencyColor(model.lastResponseMs)">{{ model.lastResponseMs }}ms</span></span>
                     } @else if (model.status === 'failed') {
-                      <span class="text-[11px] text-red-600">Connection failed</span>
+                      <span class="text-[11px] text-[var(--color-danger-600)]">Connection failed</span>
                     } @else {
-                      <p class="text-[11px] text-gray-400 italic">Not yet tested</p>
+                      <p class="text-[11px] italic" style="color: var(--hg-text-tertiary);">Not yet tested</p>
                     }
                   </div>
                   <button (click)="testModel(model.id)" [disabled]="model.status === 'testing'"
@@ -285,8 +285,8 @@ const API_KEY_CONFIGS: { keyName: string; label: string; icon: string; descripti
 
           <!-- Diagnostic History -->
           <div class="space-y-3">
-            <h2 class="text-sm font-bold text-gray-800 flex items-center gap-2">
-              <svg class="w-4 h-4 text-primary-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <h2 class="text-sm font-bold font-display flex items-center gap-2" style="color: var(--hg-text-primary);">
+              <svg class="w-4 h-4" style="color: var(--hg-brand);" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
               </svg>
               Diagnostic History
@@ -295,17 +295,17 @@ const API_KEY_CONFIGS: { keyName: string; label: string; icon: string; descripti
             @if (historyLoading()) {
               <div class="space-y-2">
                 @for (i of [1,2,3]; track i) {
-                  <div class="card p-4"><div class="h-8 bg-gray-100 rounded animate-pulse"></div></div>
+                  <div class="card card-p-md"><div class="h-8 rounded animate-pulse" style="background: var(--hg-bg-tertiary);"></div></div>
                 }
               </div>
             } @else if (diagnosticHistory().length === 0) {
-              <div class="card p-6 text-center">
-                <p class="text-xs text-gray-500">No diagnostic runs yet</p>
+              <div class="card card-p-lg text-center">
+                <p class="text-xs" style="color: var(--hg-text-secondary);">No diagnostic runs yet</p>
               </div>
             } @else {
-              <div class="card overflow-hidden divide-y divide-gray-100">
+              <div class="card overflow-hidden divide-y divide-[var(--hg-border-subtle)]">
                 @for (entry of diagnosticHistory(); track entry.id) {
-                  <div class="px-4 py-3 flex items-center gap-3 hover:bg-gray-50 transition-colors">
+                  <div class="px-4 py-3 flex items-center gap-3 hover:bg-[var(--hg-bg-primary)] transition-colors">
                     <div class="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" [class]="getHistoryStatusBg(entry.d2_status)">
                       @if (entry.d2_status === 'completed' || entry.d2_status === 'partial') {
                         <svg class="w-4 h-4 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
@@ -317,20 +317,20 @@ const API_KEY_CONFIGS: { keyName: string; label: string; icon: string; descripti
                     </div>
                     <div class="flex-1 min-w-0">
                       <div class="flex items-center gap-2 flex-wrap">
-                        <span class="text-xs font-semibold text-gray-800">{{ entry.created_at | date:'MMM d, y - h:mm a' }}</span>
+                        <span class="text-xs font-semibold" style="color: var(--hg-text-primary);">{{ entry.created_at | date:'MMM d, y - h:mm a' }}</span>
                         <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold border" [class]="getHistoryStatusColor(entry.d2_status)">{{ getHistoryStatusLabel(entry.d2_status) }}</span>
                       </div>
                       <div class="flex items-center gap-3 mt-1 flex-wrap">
                         @if (entry.d2_models_used?.length) {
                           <div class="flex items-center gap-1">
-                            <span class="text-[10px] text-gray-400">Models:</span>
+                            <span class="text-[10px]" style="color: var(--hg-text-tertiary);">Models:</span>
                             @for (modelId of entry.d2_models_used; track modelId) {
                               <span class="inline-flex items-center justify-center w-4 h-4 rounded text-[8px] font-bold" [class]="getModelBadgeColor(modelId)">{{ getModelShortLabel(modelId) }}</span>
                             }
                           </div>
                         }
-                        @if (entry.d2_total_cost) { <span class="text-[10px] text-gray-400">Cost: <span class="font-medium text-gray-600">{{ formatCost(entry.d2_total_cost) }}</span></span> }
-                        @if (getHistoryDuration(entry); as duration) { <span class="text-[10px] text-gray-400">Duration: <span class="font-medium text-gray-600">{{ duration }}s</span></span> }
+                        @if (entry.d2_total_cost) { <span class="text-[10px]" style="color: var(--hg-text-tertiary);">Cost: <span class="font-medium" style="color: var(--hg-text-secondary);">{{ formatCost(entry.d2_total_cost) }}</span></span> }
+                        @if (getHistoryDuration(entry); as duration) { <span class="text-[10px]" style="color: var(--hg-text-tertiary);">Duration: <span class="font-medium" style="color: var(--hg-text-secondary);">{{ duration }}s</span></span> }
                       </div>
                     </div>
                   </div>
@@ -345,13 +345,13 @@ const API_KEY_CONFIGS: { keyName: string; label: string; icon: string; descripti
           <div class="space-y-3 mt-6">
             <div class="flex items-center justify-between">
               <div>
-                <h2 class="text-sm font-bold text-gray-800 flex items-center gap-2">
-                  <svg class="w-4 h-4 text-primary-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <h2 class="text-sm font-bold font-display flex items-center gap-2" style="color: var(--hg-text-primary);">
+                  <svg class="w-4 h-4" style="color: var(--hg-brand);" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/>
                   </svg>
                   Model Registry
                 </h2>
-                <p class="text-[10px] text-gray-500 mt-0.5">Discover and enable models from your API providers</p>
+                <p class="text-[10px] mt-0.5" style="color: var(--hg-text-secondary);">Discover and enable models from your API providers</p>
               </div>
               <button (click)="discoverModels()" [disabled]="aiConfig.fetchingModels()"
                 class="btn-primary text-xs flex items-center gap-1.5" [class.opacity-50]="aiConfig.fetchingModels()">
@@ -369,8 +369,8 @@ const API_KEY_CONFIGS: { keyName: string; label: string; icon: string; descripti
             @if (aiConfig.availableModels().length > 0) {
               <div class="flex gap-2">
                 <input type="text" [(ngModel)]="modelSearchQuery" placeholder="Search models..."
-                  class="flex-1 px-3 py-2 border border-gray-200 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-primary-400 focus:border-transparent">
-                <select [(ngModel)]="modelFilterProvider" class="px-3 py-2 border border-gray-200 rounded-lg text-xs bg-white focus:outline-none focus:ring-2 focus:ring-primary-400">
+                  class="form-input flex-1 text-xs">
+                <select [(ngModel)]="modelFilterProvider" class="form-select text-xs">
                   <option value="">All Providers</option>
                   <option value="anthropic">Anthropic</option>
                   <option value="google">Google</option>
@@ -385,7 +385,7 @@ const API_KEY_CONFIGS: { keyName: string; label: string; icon: string; descripti
 
               <!-- Selected count -->
               <div class="flex items-center justify-between">
-                <p class="text-[10px] text-gray-500">
+                <p class="text-[10px]" style="color: var(--hg-text-secondary);">
                   {{ aiConfig.selectedModels().length }} models enabled \u00B7 {{ getFilteredModels().length }} of {{ aiConfig.availableModels().length }} shown
                 </p>
               </div>
@@ -393,7 +393,7 @@ const API_KEY_CONFIGS: { keyName: string; label: string; icon: string; descripti
               <!-- Model grid -->
               <div class="grid grid-cols-1 gap-2 max-h-80 overflow-y-auto pr-1">
                 @for (model of getFilteredModels(); track model.model_id) {
-                  <div class="card p-3 flex items-center gap-3 cursor-pointer transition-all hover:shadow-sm"
+                  <div class="card card-p-sm flex items-center gap-3 cursor-pointer transition-all hover:shadow-sm"
                     [class]="aiConfig.isModelSelected(model) ? 'border-primary-300 bg-primary-50/40' : ''"
                     (click)="toggleModel(model)">
                     <div class="flex-shrink-0">
@@ -404,20 +404,20 @@ const API_KEY_CONFIGS: { keyName: string; label: string; icon: string; descripti
                     </div>
                     <div class="flex-1 min-w-0">
                       <div class="flex items-center gap-1.5">
-                        <p class="text-xs font-semibold text-gray-800 truncate">{{ model.model_name }}</p>
+                        <p class="text-xs font-semibold truncate" style="color: var(--hg-text-primary);">{{ model.model_name }}</p>
                         @if (model.supports_vision) { <span class="text-[8px] px-1 py-0.5 bg-blue-100 text-blue-600 rounded font-bold">\uD83D\uDC41</span> }
                         @if (model.supports_tools) { <span class="text-[8px] px-1 py-0.5 bg-purple-100 text-purple-600 rounded font-bold">\uD83D\uDD27</span> }
                       </div>
-                      <p class="text-[10px] text-gray-400 font-mono truncate">{{ model.model_id }}</p>
+                      <p class="text-[10px] font-mono truncate" style="color: var(--hg-text-tertiary);">{{ model.model_id }}</p>
                       <div class="flex gap-3 mt-0.5">
                         @if (model.cost_input_per_m != null) {
-                          <span class="text-[10px] text-gray-400">\u2B06 {{ '$' + model.cost_input_per_m.toFixed(2) }}/M</span>
+                          <span class="text-[10px]" style="color: var(--hg-text-tertiary);">\u2B06 {{ '$' + model.cost_input_per_m.toFixed(2) }}/M</span>
                         }
                         @if (model.cost_output_per_m != null) {
-                          <span class="text-[10px] text-gray-400">\u2B07 {{ '$' + model.cost_output_per_m.toFixed(2) }}/M</span>
+                          <span class="text-[10px]" style="color: var(--hg-text-tertiary);">\u2B07 {{ '$' + model.cost_output_per_m.toFixed(2) }}/M</span>
                         }
                         @if (model.context_window) {
-                          <span class="text-[10px] text-gray-400">{{ (model.context_window / 1000).toFixed(0) }}K ctx</span>
+                          <span class="text-[10px]" style="color: var(--hg-text-tertiary);">{{ (model.context_window / 1000).toFixed(0) }}K ctx</span>
                         }
                       </div>
                     </div>
@@ -433,10 +433,10 @@ const API_KEY_CONFIGS: { keyName: string; label: string; icon: string; descripti
                 }
               </div>
             } @else if (!aiConfig.fetchingModels()) {
-              <div class="card p-6 text-center">
+              <div class="card card-p-lg text-center">
                 <p class="text-3xl mb-2">\uD83D\uDD0D</p>
-                <p class="text-xs text-gray-500">Click "Discover Models" to fetch available models from your API providers</p>
-                <p class="text-[10px] text-gray-400 mt-1">Requires at least one active API key (OpenRouter or Google AI)</p>
+                <p class="text-xs" style="color: var(--hg-text-secondary);">Click "Discover Models" to fetch available models from your API providers</p>
+                <p class="text-[10px] mt-1" style="color: var(--hg-text-tertiary);">Requires at least one active API key (OpenRouter or Google AI)</p>
               </div>
             }
           </div>
@@ -447,38 +447,38 @@ const API_KEY_CONFIGS: { keyName: string; label: string; icon: string; descripti
           <div class="space-y-3 mt-6">
             <div class="flex items-center justify-between">
               <div>
-                <h2 class="text-sm font-bold text-gray-800 flex items-center gap-2">
-                  <svg class="w-4 h-4 text-primary-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <h2 class="text-sm font-bold font-display flex items-center gap-2" style="color: var(--hg-text-primary);">
+                  <svg class="w-4 h-4" style="color: var(--hg-brand);" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/>
                   </svg>
                   Function \u2192 Model Mapping
                 </h2>
-                <p class="text-[10px] text-gray-500 mt-0.5">Assign which AI model powers each feature</p>
+                <p class="text-[10px] mt-0.5" style="color: var(--hg-text-secondary);">Assign which AI model powers each feature</p>
               </div>
               <button (click)="resetMappings()"
-                class="px-3 py-1.5 text-[11px] font-medium border border-gray-200 text-gray-600 rounded-lg hover:bg-gray-50">
+                class="btn-secondary btn-sm">
                 \u21BA Reset Defaults
               </button>
             </div>
 
             @for (category of functionCategories; track category.key) {
               <div class="space-y-2">
-                <h3 class="text-[11px] font-bold text-gray-600 uppercase tracking-wider flex items-center gap-1.5">
+                <h3 class="text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5" style="color: var(--hg-text-secondary);">
                   {{ category.icon }} {{ category.label }}
                 </h3>
 
                 @for (fn of getFunctionsForCategory(category.key); track fn.function_name) {
-                  <div class="card p-3">
+                  <div class="card card-p-sm">
                     <div class="flex items-center gap-3">
                       <span class="text-lg flex-shrink-0">{{ fn.icon }}</span>
                       <div class="flex-1 min-w-0">
-                        <p class="text-xs font-semibold text-gray-800">{{ fn.label }}</p>
-                        <p class="text-[10px] text-gray-400">{{ fn.description }}</p>
+                        <p class="text-xs font-semibold" style="color: var(--hg-text-primary);">{{ fn.label }}</p>
+                        <p class="text-[10px]" style="color: var(--hg-text-tertiary);">{{ fn.description }}</p>
                       </div>
                       <div class="flex-shrink-0 w-52">
                         <select [ngModel]="fn.model_id + '|' + fn.provider_route"
                           (ngModelChange)="onFunctionModelChange(fn.function_name, $event)"
-                          class="w-full px-2.5 py-2 border border-gray-200 rounded-lg text-[11px] bg-white focus:outline-none focus:ring-2 focus:ring-primary-400 appearance-auto cursor-pointer">
+                          class="form-select w-full text-[11px] appearance-auto cursor-pointer">
                           <!-- Default option for this function -->
                           <option [value]="fn.default_model_id + '|openrouter'">
                             {{ getShortModelName(fn.default_model_id) }} (default)
@@ -497,7 +497,7 @@ const API_KEY_CONFIGS: { keyName: string; label: string; icon: string; descripti
                     @if (fn.model_id !== fn.default_model_id) {
                       <div class="mt-1.5 flex items-center gap-1">
                         <span class="text-[9px] px-1.5 py-0.5 bg-amber-50 text-amber-600 rounded font-medium border border-amber-200">Custom</span>
-                        <span class="text-[9px] text-gray-400">Default: {{ getShortModelName(fn.default_model_id) }}</span>
+                        <span class="text-[9px]" style="color: var(--hg-text-tertiary);">Default: {{ getShortModelName(fn.default_model_id) }}</span>
                       </div>
                     }
                   </div>
@@ -512,16 +512,16 @@ const API_KEY_CONFIGS: { keyName: string; label: string; icon: string; descripti
           <div class="space-y-3 mt-6">
             <div class="flex items-center justify-between">
               <div>
-                <h2 class="text-sm font-bold text-gray-800 flex items-center gap-2">
-                  <svg class="w-4 h-4 text-primary-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <h2 class="text-sm font-bold font-display flex items-center gap-2" style="color: var(--hg-text-primary);">
+                  <svg class="w-4 h-4" style="color: var(--hg-brand);" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
                   </svg>
                   AI Cost Dashboard
                 </h2>
-                <p class="text-[10px] text-gray-500 mt-0.5">Track your AI usage and costs across all features</p>
+                <p class="text-[10px] mt-0.5" style="color: var(--hg-text-secondary);">Track your AI usage and costs across all features</p>
               </div>
               <button (click)="refreshUsage()" [disabled]="aiConfig.loadingUsage()"
-                class="px-3 py-1.5 text-[11px] font-medium border border-gray-200 text-gray-600 rounded-lg hover:bg-gray-50 disabled:opacity-50">
+                class="btn-secondary btn-sm">
                 {{ aiConfig.loadingUsage() ? '\uD83D\uDD04...' : '\uD83D\uDD04 Refresh' }}
               </button>
             </div>
@@ -529,34 +529,34 @@ const API_KEY_CONFIGS: { keyName: string; label: string; icon: string; descripti
             @if (aiConfig.loadingUsage()) {
               <div class="space-y-2">
                 @for (i of [1,2,3]; track i) {
-                  <div class="card p-4"><div class="h-12 bg-gray-100 rounded animate-pulse"></div></div>
+                  <div class="card card-p-md"><div class="h-12 rounded animate-pulse" style="background: var(--hg-bg-tertiary);"></div></div>
                 }
               </div>
             } @else if (aiConfig.usageSummary()) {
               <!-- Cost Summary Cards -->
               <div class="grid grid-cols-3 gap-2">
-                <div class="card p-3 text-center">
-                  <p class="text-[10px] text-gray-500 mb-0.5">Today</p>
-                  <p class="text-lg font-bold text-gray-900">{{ formatCost(aiConfig.usageSummary()!.total_cost_today) }}</p>
-                  <p class="text-[10px] text-gray-400">{{ aiConfig.usageSummary()!.total_calls_today }} calls</p>
+                <div class="card card-p-sm text-center">
+                  <p class="text-[10px] mb-0.5" style="color: var(--hg-text-secondary);">Today</p>
+                  <p class="text-lg font-bold" style="color: var(--hg-text-primary);">{{ formatCost(aiConfig.usageSummary()!.total_cost_today) }}</p>
+                  <p class="text-[10px]" style="color: var(--hg-text-tertiary);">{{ aiConfig.usageSummary()!.total_calls_today }} calls</p>
                 </div>
-                <div class="card p-3 text-center">
-                  <p class="text-[10px] text-gray-500 mb-0.5">7 Days</p>
-                  <p class="text-lg font-bold text-gray-900">{{ formatCost(aiConfig.usageSummary()!.total_cost_7d) }}</p>
+                <div class="card card-p-sm text-center">
+                  <p class="text-[10px] mb-0.5" style="color: var(--hg-text-secondary);">7 Days</p>
+                  <p class="text-lg font-bold" style="color: var(--hg-text-primary);">{{ formatCost(aiConfig.usageSummary()!.total_cost_7d) }}</p>
                 </div>
-                <div class="card p-3 text-center">
-                  <p class="text-[10px] text-gray-500 mb-0.5">30 Days</p>
-                  <p class="text-lg font-bold text-primary-700">{{ formatCost(aiConfig.usageSummary()!.total_cost_30d) }}</p>
-                  <p class="text-[10px] text-gray-400">{{ aiConfig.usageSummary()!.total_calls_30d }} calls</p>
+                <div class="card card-p-sm text-center">
+                  <p class="text-[10px] mb-0.5" style="color: var(--hg-text-secondary);">30 Days</p>
+                  <p class="text-lg font-bold" style="color: var(--hg-brand);">{{ formatCost(aiConfig.usageSummary()!.total_cost_30d) }}</p>
+                  <p class="text-[10px]" style="color: var(--hg-text-tertiary);">{{ aiConfig.usageSummary()!.total_calls_30d }} calls</p>
                 </div>
               </div>
 
               <!-- Daily Cost Sparkline -->
               @if (getCostSparklineData().length > 1) {
-                <div class="card p-3">
+                <div class="card card-p-sm">
                   <div class="flex items-center justify-between mb-2">
-                    <p class="text-[11px] font-semibold text-gray-700">Daily Cost (30d)</p>
-                    <p class="text-[10px] text-gray-400">Max: {{ formatCost(getMaxDailyCost()) }}/day</p>
+                    <p class="text-[11px] font-semibold" style="color: var(--hg-text-primary);">Daily Cost (30d)</p>
+                    <p class="text-[10px]" style="color: var(--hg-text-tertiary);">Max: {{ formatCost(getMaxDailyCost()) }}/day</p>
                   </div>
                   <app-sparkline [data]="getCostSparklineData()" [width]="screenService.isMobile() ? 280 : 500" [height]="40" color="#8b5cf6" fillColor="#8b5cf6" />
                 </div>
@@ -564,22 +564,22 @@ const API_KEY_CONFIGS: { keyName: string; label: string; icon: string; descripti
 
               <!-- Usage by Function -->
               @if (aiConfig.usageByFunction().length > 0) {
-                <div class="card p-3 space-y-2">
-                  <p class="text-[11px] font-semibold text-gray-700">Cost by Function</p>
+                <div class="card card-p-sm space-y-2">
+                  <p class="text-[11px] font-semibold" style="color: var(--hg-text-primary);">Cost by Function</p>
                   @for (fn of aiConfig.usageByFunction(); track fn.function_name) {
                     <div class="flex items-center gap-2">
                       <span class="text-sm flex-shrink-0">{{ getFunctionIcon(fn.function_name) }}</span>
                       <div class="flex-1 min-w-0">
                         <div class="flex items-center justify-between mb-0.5">
-                          <p class="text-[11px] font-medium text-gray-700 truncate">{{ getFunctionLabel(fn.function_name) }}</p>
-                          <span class="text-[11px] font-semibold text-gray-800">{{ formatCost(fn.total_cost) }}</span>
+                          <p class="text-[11px] font-medium truncate" style="color: var(--hg-text-primary);">{{ getFunctionLabel(fn.function_name) }}</p>
+                          <span class="text-[11px] font-semibold" style="color: var(--hg-text-primary);">{{ formatCost(fn.total_cost) }}</span>
                         </div>
-                        <div class="w-full bg-gray-100 rounded-full h-1.5">
-                          <div class="bg-primary-500 h-1.5 rounded-full transition-all" [style.width.%]="getCostPercentage(fn.total_cost)"></div>
+                        <div class="w-full rounded-full h-1.5" style="background: var(--hg-bg-tertiary);">
+                          <div class="h-1.5 rounded-full transition-all bg-[var(--hg-brand)]" [style.width.%]="getCostPercentage(fn.total_cost)"></div>
                         </div>
                         <div class="flex justify-between mt-0.5">
-                          <span class="text-[9px] text-gray-400">{{ fn.total_calls }} calls \u00B7 avg {{ formatCost(fn.avg_cost) }}/call</span>
-                          <span class="text-[9px] text-gray-400">{{ fn.avg_latency_ms.toFixed(0) }}ms avg</span>
+                          <span class="text-[9px]" style="color: var(--hg-text-tertiary);">{{ fn.total_calls }} calls \u00B7 avg {{ formatCost(fn.avg_cost) }}/call</span>
+                          <span class="text-[9px]" style="color: var(--hg-text-tertiary);">{{ fn.avg_latency_ms.toFixed(0) }}ms avg</span>
                         </div>
                       </div>
                     </div>
@@ -589,8 +589,8 @@ const API_KEY_CONFIGS: { keyName: string; label: string; icon: string; descripti
 
               <!-- Usage by Model -->
               @if (aiConfig.usageByModel().length > 0) {
-                <div class="card p-3 space-y-2">
-                  <p class="text-[11px] font-semibold text-gray-700">Cost by Model</p>
+                <div class="card card-p-sm space-y-2">
+                  <p class="text-[11px] font-semibold" style="color: var(--hg-text-primary);">Cost by Model</p>
                   @for (m of aiConfig.usageByModel(); track m.model_id) {
                     <div class="flex items-center gap-2">
                       <div class="w-6 h-6 rounded flex items-center justify-center text-[9px] font-bold flex-shrink-0"
@@ -599,20 +599,20 @@ const API_KEY_CONFIGS: { keyName: string; label: string; icon: string; descripti
                       </div>
                       <div class="flex-1 min-w-0">
                         <div class="flex items-center justify-between">
-                          <p class="text-[11px] font-medium text-gray-700 truncate">{{ getShortModelName(m.model_id) }}</p>
-                          <span class="text-[11px] font-semibold text-gray-800">{{ formatCost(m.total_cost) }}</span>
+                          <p class="text-[11px] font-medium truncate" style="color: var(--hg-text-primary);">{{ getShortModelName(m.model_id) }}</p>
+                          <span class="text-[11px] font-semibold" style="color: var(--hg-text-primary);">{{ formatCost(m.total_cost) }}</span>
                         </div>
-                        <span class="text-[9px] text-gray-400">{{ m.total_calls }} calls \u00B7 {{ (m.total_input_tokens / 1000).toFixed(1) }}K in \u00B7 {{ (m.total_output_tokens / 1000).toFixed(1) }}K out</span>
+                        <span class="text-[9px]" style="color: var(--hg-text-tertiary);">{{ m.total_calls }} calls \u00B7 {{ (m.total_input_tokens / 1000).toFixed(1) }}K in \u00B7 {{ (m.total_output_tokens / 1000).toFixed(1) }}K out</span>
                       </div>
                     </div>
                   }
                 </div>
               }
             } @else {
-              <div class="card p-6 text-center">
+              <div class="card card-p-lg text-center">
                 <p class="text-3xl mb-2">\uD83D\uDCB0</p>
-                <p class="text-xs text-gray-500">No usage data yet</p>
-                <p class="text-[10px] text-gray-400 mt-1">AI usage costs will appear here after your first AI-powered action</p>
+                <p class="text-xs" style="color: var(--hg-text-secondary);">No usage data yet</p>
+                <p class="text-[10px] mt-1" style="color: var(--hg-text-tertiary);">AI usage costs will appear here after your first AI-powered action</p>
               </div>
             }
           </div>
@@ -625,26 +625,26 @@ const API_KEY_CONFIGS: { keyName: string; label: string; icon: string; descripti
       @if (activeTab() === 'profile') {
         <div class="space-y-4">
           <div>
-            <h2 class="text-sm font-bold text-gray-800">Profile</h2>
-            <p class="text-[10px] text-gray-500 mt-0.5">Your information is used to personalize AI diagnoses and recommendations</p>
+            <h2 class="text-sm font-bold font-display" style="color: var(--hg-text-primary);">Profile</h2>
+            <p class="text-[10px] mt-0.5" style="color: var(--hg-text-secondary);">Your information is used to personalize AI diagnoses and recommendations</p>
           </div>
 
-          <div class="card p-5 space-y-4">
+          <div class="card card-p-lg space-y-4">
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label class="text-[11px] font-medium text-gray-500 block mb-1">Display Name</label>
+                <label class="form-label">Display Name</label>
                 <input type="text" [(ngModel)]="profileForm.full_name" placeholder="Your name"
-                  class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-400 focus:border-transparent">
+                  class="form-input w-full text-sm">
               </div>
               <div>
-                <label class="text-[11px] font-medium text-gray-500 block mb-1">Date of Birth</label>
+                <label class="form-label">Date of Birth</label>
                 <input type="date" [(ngModel)]="profileForm.date_of_birth"
-                  class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-400 focus:border-transparent">
+                  class="form-input w-full text-sm">
               </div>
               <div>
-                <label class="text-[11px] font-medium text-gray-500 block mb-1">Sex</label>
+                <label class="form-label">Sex</label>
                 <select [(ngModel)]="profileForm.sex"
-                  class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-400 bg-white">
+                  class="form-select w-full text-sm">
                   <option value="">Select</option>
                   <option value="male">Male</option>
                   <option value="female">Female</option>
@@ -652,9 +652,9 @@ const API_KEY_CONFIGS: { keyName: string; label: string; icon: string; descripti
                 </select>
               </div>
               <div>
-                <label class="text-[11px] font-medium text-gray-500 block mb-1">Blood Type</label>
+                <label class="form-label">Blood Type</label>
                 <select [(ngModel)]="profileForm.blood_type"
-                  class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-400 bg-white">
+                  class="form-select w-full text-sm">
                   <option value="">Select</option>
                   <option value="A+">A+</option><option value="A-">A-</option>
                   <option value="B+">B+</option><option value="B-">B-</option>
@@ -664,25 +664,25 @@ const API_KEY_CONFIGS: { keyName: string; label: string; icon: string; descripti
                 </select>
               </div>
               <div>
-                <label class="text-[11px] font-medium text-gray-500 block mb-1">Height (cm)</label>
+                <label class="form-label">Height (cm)</label>
                 <input type="number" [(ngModel)]="profileForm.height_cm" placeholder="170"
-                  class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-400 focus:border-transparent">
+                  class="form-input w-full text-sm">
               </div>
               <div>
-                <label class="text-[11px] font-medium text-gray-500 block mb-1">Weight (kg)</label>
+                <label class="form-label">Weight (kg)</label>
                 <input type="number" [(ngModel)]="profileForm.weight_kg" placeholder="70"
-                  class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-400 focus:border-transparent">
+                  class="form-input w-full text-sm">
               </div>
             </div>
 
-            <div class="flex items-start gap-2 p-2 bg-blue-50 rounded-lg">
+            <div class="flex items-start gap-2 p-2 rounded-lg bg-[var(--hg-brand-bg)]">
               <span class="text-xs">ℹ️</span>
-              <p class="text-[10px] text-blue-700">This info helps our AI provide accurate, age and gender-appropriate health advice.</p>
+              <p class="text-[10px]" style="color: var(--hg-brand);">This info helps our AI provide accurate, age and gender-appropriate health advice.</p>
             </div>
 
             <div class="flex items-center gap-3">
               <button (click)="saveProfile()" [disabled]="savingProfile()"
-                class="px-4 py-2 bg-primary-600 text-white rounded-lg text-xs font-medium hover:bg-primary-700 disabled:opacity-50">
+                class="btn-primary btn-md">
                 {{ savingProfile() ? 'Saving...' : 'Save Profile' }}
               </button>
               @if (profileSaved()) {
@@ -699,19 +699,19 @@ const API_KEY_CONFIGS: { keyName: string; label: string; icon: string; descripti
       @if (activeTab() === 'preferences') {
         <div class="space-y-4">
           <div>
-            <h2 class="text-sm font-bold text-gray-800">Preferences</h2>
-            <p class="text-[10px] text-gray-500 mt-0.5">Customize your experience</p>
+            <h2 class="text-sm font-bold font-display" style="color: var(--hg-text-primary);">Preferences</h2>
+            <p class="text-[10px] mt-0.5" style="color: var(--hg-text-secondary);">Customize your experience</p>
           </div>
 
           <!-- Voice Settings -->
-          <div class="card p-5 space-y-3">
-            <h3 class="text-xs font-bold text-gray-700 flex items-center gap-1.5">🎤 Voice Settings</h3>
+          <div class="card card-p-lg space-y-3">
+            <h3 class="text-xs font-bold flex items-center gap-1.5" style="color: var(--hg-text-primary);">🎤 Voice Settings</h3>
 
             <div>
-              <label class="text-[11px] font-medium text-gray-500 block mb-1.5">Voice input language</label>
+              <label class="form-label">Voice input language</label>
               <div class="flex gap-3">
                 @for (lang of ['en', 'hi', 'hinglish']; track lang) {
-                  <label class="flex items-center gap-1.5 text-xs text-gray-700 cursor-pointer">
+                  <label class="flex items-center gap-1.5 text-xs cursor-pointer" style="color: var(--hg-text-primary);">
                     <input type="radio" name="voice_language" [value]="lang"
                       [checked]="prefs().voice_language === lang"
                       (change)="updatePref('voice_language', lang)"
@@ -723,11 +723,11 @@ const API_KEY_CONFIGS: { keyName: string; label: string; icon: string; descripti
             </div>
 
             <div>
-              <label class="text-[11px] font-medium text-gray-500 block mb-1.5">Dr. Arjun voice speed: {{ prefs().tts_speed }}x</label>
+              <label class="form-label">Dr. Arjun voice speed: {{ prefs().tts_speed }}x</label>
               <input type="range" min="0.5" max="2.0" step="0.1" [value]="prefs().tts_speed"
                 (input)="updatePref('tts_speed', +$any($event.target).value)"
                 class="w-full accent-primary-600">
-              <div class="flex justify-between text-[10px] text-gray-400">
+              <div class="flex justify-between text-[10px]" style="color: var(--hg-text-tertiary);">
                 <span>0.5x Slow</span>
                 <span>1.0x Normal</span>
                 <span>2.0x Fast</span>
@@ -735,10 +735,10 @@ const API_KEY_CONFIGS: { keyName: string; label: string; icon: string; descripti
             </div>
 
             <div>
-              <label class="text-[11px] font-medium text-gray-500 block mb-1.5">Speech recognition language</label>
+              <label class="form-label">Speech recognition language</label>
               <div class="flex gap-3">
                 @for (lang of ['en', 'hi']; track lang) {
-                  <label class="flex items-center gap-1.5 text-xs text-gray-700 cursor-pointer">
+                  <label class="flex items-center gap-1.5 text-xs cursor-pointer" style="color: var(--hg-text-primary);">
                     <input type="radio" name="stt_language" [value]="lang"
                       [checked]="prefs().stt_language === lang"
                       (change)="updatePref('stt_language', lang)"
@@ -751,13 +751,13 @@ const API_KEY_CONFIGS: { keyName: string; label: string; icon: string; descripti
           </div>
 
           <!-- Dashboard Widgets -->
-          <div class="card p-5 space-y-3">
-            <h3 class="text-xs font-bold text-gray-700 flex items-center gap-1.5">📊 Dashboard Widgets</h3>
-            <p class="text-[10px] text-gray-400">Choose which widgets appear on your dashboard</p>
+          <div class="card card-p-lg space-y-3">
+            <h3 class="text-xs font-bold flex items-center gap-1.5" style="color: var(--hg-text-primary);">📊 Dashboard Widgets</h3>
+            <p class="text-[10px]" style="color: var(--hg-text-tertiary);">Choose which widgets appear on your dashboard</p>
 
             @for (widget of widgetList; track widget.key) {
               <label class="flex items-center justify-between cursor-pointer py-1">
-                <span class="text-xs text-gray-700">{{ widget.label }}</span>
+                <span class="text-xs" style="color: var(--hg-text-primary);">{{ widget.label }}</span>
                 <div class="relative">
                   <input type="checkbox" [checked]="prefs().dashboard_widgets[widget.key]"
                     (change)="toggleWidget(widget.key)"
@@ -770,14 +770,14 @@ const API_KEY_CONFIGS: { keyName: string; label: string; icon: string; descripti
           </div>
 
           <!-- Diary Settings -->
-          <div class="card p-5 space-y-3">
-            <h3 class="text-xs font-bold text-gray-700 flex items-center gap-1.5">📝 Diary Settings</h3>
+          <div class="card card-p-lg space-y-3">
+            <h3 class="text-xs font-bold flex items-center gap-1.5" style="color: var(--hg-text-primary);">📝 Diary Settings</h3>
 
             <div>
-              <label class="text-[11px] font-medium text-gray-500 block mb-1.5">Default input mode</label>
+              <label class="form-label">Default input mode</label>
               <div class="flex gap-3">
                 @for (mode of ['text', 'voice', 'photo']; track mode) {
-                  <label class="flex items-center gap-1.5 text-xs text-gray-700 cursor-pointer">
+                  <label class="flex items-center gap-1.5 text-xs cursor-pointer" style="color: var(--hg-text-primary);">
                     <input type="radio" name="diary_default_input" [value]="mode"
                       [checked]="prefs().diary_default_input === mode"
                       (change)="updatePref('diary_default_input', mode)"
@@ -790,15 +790,15 @@ const API_KEY_CONFIGS: { keyName: string; label: string; icon: string; descripti
           </div>
 
           <!-- Units -->
-          <div class="card p-5 space-y-3">
-            <h3 class="text-xs font-bold text-gray-700 flex items-center gap-1.5">📏 Units</h3>
+          <div class="card card-p-lg space-y-3">
+            <h3 class="text-xs font-bold flex items-center gap-1.5" style="color: var(--hg-text-primary);">📏 Units</h3>
 
             <div class="flex items-center gap-6">
               <div>
-                <label class="text-[11px] font-medium text-gray-500 block mb-1.5">Weight</label>
+                <label class="form-label">Weight</label>
                 <div class="flex gap-3">
                   @for (unit of ['kg', 'lbs']; track unit) {
-                    <label class="flex items-center gap-1.5 text-xs text-gray-700 cursor-pointer">
+                    <label class="flex items-center gap-1.5 text-xs cursor-pointer" style="color: var(--hg-text-primary);">
                       <input type="radio" name="units_weight" [value]="unit"
                         [checked]="prefs().units_weight === unit"
                         (change)="updatePref('units_weight', unit)"
@@ -809,10 +809,10 @@ const API_KEY_CONFIGS: { keyName: string; label: string; icon: string; descripti
                 </div>
               </div>
               <div>
-                <label class="text-[11px] font-medium text-gray-500 block mb-1.5">Height</label>
+                <label class="form-label">Height</label>
                 <div class="flex gap-3">
                   @for (unit of ['cm', 'ft_in']; track unit) {
-                    <label class="flex items-center gap-1.5 text-xs text-gray-700 cursor-pointer">
+                    <label class="flex items-center gap-1.5 text-xs cursor-pointer" style="color: var(--hg-text-primary);">
                       <input type="radio" name="units_height" [value]="unit"
                         [checked]="prefs().units_height === unit"
                         (change)="updatePref('units_height', unit)"
@@ -826,13 +826,13 @@ const API_KEY_CONFIGS: { keyName: string; label: string; icon: string; descripti
           </div>
 
           <!-- Notification Preferences -->
-          <div class="card p-5 space-y-3">
-            <h3 class="text-xs font-bold text-gray-700 flex items-center gap-1.5">🔔 Notification Preferences</h3>
-            <p class="text-[10px] text-gray-400">Choose which in-app notifications you receive</p>
+          <div class="card card-p-lg space-y-3">
+            <h3 class="text-xs font-bold flex items-center gap-1.5" style="color: var(--hg-text-primary);">🔔 Notification Preferences</h3>
+            <p class="text-[10px]" style="color: var(--hg-text-tertiary);">Choose which in-app notifications you receive</p>
 
             @for (pref of notifPrefList; track pref.key) {
               <label class="flex items-center justify-between cursor-pointer py-1">
-                <span class="text-xs text-gray-700">{{ pref.icon }} {{ pref.label }}</span>
+                <span class="text-xs" style="color: var(--hg-text-primary);">{{ pref.icon }} {{ pref.label }}</span>
                 <div class="relative">
                   <input type="checkbox" [checked]="notifPrefs()[pref.key]"
                     (change)="toggleNotifPref(pref.key)"
@@ -844,17 +844,17 @@ const API_KEY_CONFIGS: { keyName: string; label: string; icon: string; descripti
             }
 
             <!-- Browser Notifications -->
-            <div class="pt-3 border-t border-gray-100">
+            <div class="pt-3 border-t border-[var(--hg-border-subtle)]">
               <div class="flex items-center justify-between">
                 <div>
-                  <span class="text-xs text-gray-700 font-medium">🌐 Browser Notifications</span>
-                  <p class="text-[10px] text-gray-400 mt-0.5">Get notified even when the app is in the background</p>
+                  <span class="text-xs font-medium" style="color: var(--hg-text-primary);">🌐 Browser Notifications</span>
+                  <p class="text-[10px] mt-0.5" style="color: var(--hg-text-tertiary);">Get notified even when the app is in the background</p>
                 </div>
                 @if (inAppNotifService.browserPermission() === 'granted' && notifPrefs().browser_notifications) {
                   <div class="flex items-center gap-2">
                     <span class="text-[10px] text-green-600 font-medium">✅ Enabled</span>
                     <button (click)="toggleNotifPref('browser_notifications')"
-                      class="px-2 py-1 text-[10px] font-medium border border-gray-200 text-gray-500 rounded-lg hover:bg-gray-50">
+                      class="btn-secondary btn-sm text-[10px]">
                       Disable
                     </button>
                   </div>
@@ -862,13 +862,13 @@ const API_KEY_CONFIGS: { keyName: string; label: string; icon: string; descripti
                   <span class="text-[10px] text-red-500 font-medium">🚫 Blocked by browser</span>
                 } @else {
                   <button (click)="enableBrowserNotifications()"
-                    class="px-3 py-1.5 text-[11px] font-medium bg-primary-600 text-white rounded-lg hover:bg-primary-700">
+                    class="btn-primary btn-sm">
                     Enable
                   </button>
                 }
               </div>
               @if (inAppNotifService.browserPermission() === 'denied') {
-                <p class="text-[10px] text-gray-400 mt-1">To enable, allow notifications for this site in your browser settings.</p>
+                <p class="text-[10px] mt-1" style="color: var(--hg-text-tertiary);">To enable, allow notifications for this site in your browser settings.</p>
               }
             </div>
           </div>
@@ -886,24 +886,24 @@ const API_KEY_CONFIGS: { keyName: string; label: string; icon: string; descripti
       @if (activeTab() === 'modules') {
         <div class="space-y-4">
           <div>
-            <h2 class="text-sm font-bold text-gray-800">Feature Modules</h2>
-            <p class="text-[10px] text-gray-500 mt-0.5">Enable or disable features to customize your experience. Disabled modules are hidden from navigation and dashboard. Your data is never deleted.</p>
+            <h2 class="text-sm font-bold font-display" style="color: var(--hg-text-primary);">Feature Modules</h2>
+            <p class="text-[10px] mt-0.5" style="color: var(--hg-text-secondary);">Enable or disable features to customize your experience. Disabled modules are hidden from navigation and dashboard. Your data is never deleted.</p>
           </div>
 
           @for (group of moduleGroups; track group.group) {
-            <div class="card p-4">
-              <h3 class="text-xs font-bold text-gray-700 flex items-center gap-1.5 mb-3 uppercase tracking-wider">
+            <div class="card card-p-md">
+              <h3 class="text-xs font-bold flex items-center gap-1.5 mb-3 uppercase tracking-wider" style="color: var(--hg-text-primary);">
                 {{ group.icon }} {{ group.label }}
               </h3>
 
               <div class="space-y-1">
                 @for (mod of group.modules; track mod.key) {
-                  <div class="flex items-center justify-between py-2.5 px-3 rounded-xl hover:bg-gray-50 transition-colors">
+                  <div class="list-item rounded-xl hover:bg-[var(--hg-bg-primary)] transition-colors border-b-0 py-2.5 px-3">
                     <div class="flex items-center gap-3 flex-1 min-w-0">
                       <span class="text-lg">{{ mod.icon }}</span>
                       <div class="min-w-0">
-                        <p class="text-[12px] font-medium text-gray-800 truncate">{{ mod.label }}</p>
-                        <p class="text-[10px] text-gray-400 truncate">{{ mod.description }}</p>
+                        <p class="text-[12px] font-medium truncate" style="color: var(--hg-text-primary);">{{ mod.label }}</p>
+                        <p class="text-[10px] truncate" style="color: var(--hg-text-tertiary);">{{ mod.description }}</p>
                       </div>
                     </div>
 
@@ -945,7 +945,7 @@ const API_KEY_CONFIGS: { keyName: string; label: string; icon: string; descripti
           <!-- Reset to defaults -->
           <div class="flex items-center gap-3">
             <button (click)="resetAllModules()"
-              class="text-[11px] text-gray-400 hover:text-gray-600 transition-colors">
+              class="btn-ghost btn-sm text-[11px]">
               ↺ Reset to defaults
             </button>
             @if (modulesSaved()) {
@@ -961,98 +961,98 @@ const API_KEY_CONFIGS: { keyName: string; label: string; icon: string; descripti
       @if (activeTab() === 'data') {
         <div class="space-y-4">
           <div>
-            <h2 class="text-sm font-bold text-gray-800">Data Management</h2>
-            <p class="text-[10px] text-gray-500 mt-0.5">Manage your health data and cached analyses</p>
+            <h2 class="text-sm font-bold font-display" style="color: var(--hg-text-primary);">Data Management</h2>
+            <p class="text-[10px] mt-0.5" style="color: var(--hg-text-secondary);">Manage your health data and cached analyses</p>
           </div>
 
           <!-- Samsung Health Import Quick Link -->
-          <div class="card p-4 cursor-pointer hover:shadow-md transition-shadow" (click)="router.navigate(['/samsung-import'])">
+          <div class="card card-p-md cursor-pointer hover:shadow-md transition-shadow" (click)="router.navigate(['/samsung-import'])">
             <div class="flex items-center gap-3">
               <span class="text-2xl">\uD83D\uDCF1</span>
               <div class="flex-1">
-                <p class="text-sm font-semibold text-gray-800">Import Samsung Health Data</p>
-                <p class="text-[11px] text-gray-500">Upload your Samsung Health export ZIP file to import historical health data</p>
+                <p class="text-sm font-semibold" style="color: var(--hg-text-primary);">Import Samsung Health Data</p>
+                <p class="text-[11px]" style="color: var(--hg-text-secondary);">Upload your Samsung Health export ZIP file to import historical health data</p>
               </div>
-              <span class="text-gray-400">\u2192</span>
+              <span style="color: var(--hg-text-tertiary);">\u2192</span>
             </div>
           </div>
 
           <!-- Reprocess Data -->
-          <div class="card p-5 space-y-4">
-            <h3 class="text-xs font-bold text-gray-700 flex items-center gap-1.5">🔄 Reprocess Data</h3>
+          <div class="card card-p-lg space-y-4">
+            <h3 class="text-xs font-bold flex items-center gap-1.5" style="color: var(--hg-text-primary);">🔄 Reprocess Data</h3>
 
             <div class="flex items-center justify-between">
               <div>
-                <p class="text-xs text-gray-800 font-medium">Backfill Biomarker History</p>
-                <p class="text-[10px] text-gray-500">Re-extract biomarkers from all blood reports into trend tracking.</p>
+                <p class="text-xs font-medium" style="color: var(--hg-text-primary);">Backfill Biomarker History</p>
+                <p class="text-[10px]" style="color: var(--hg-text-secondary);">Re-extract biomarkers from all blood reports into trend tracking.</p>
               </div>
               <button (click)="backfillBiomarkers()" [disabled]="backfilling()"
-                class="px-3 py-1.5 text-[11px] font-medium border border-gray-200 text-gray-600 rounded-lg hover:bg-gray-50 disabled:opacity-50 shrink-0">
+                class="btn-secondary btn-sm shrink-0">
                 {{ backfilling() ? '🔄 Running...' : '🔄 Rerun Backfill' }}
               </button>
             </div>
           </div>
 
           <!-- Clear Cached Data -->
-          <div class="card p-5 space-y-4">
-            <h3 class="text-xs font-bold text-gray-700 flex items-center gap-1.5">🗑️ Clear Cached Data</h3>
+          <div class="card card-p-lg space-y-4">
+            <h3 class="text-xs font-bold flex items-center gap-1.5" style="color: var(--hg-text-primary);">🗑️ Clear Cached Data</h3>
 
             <div class="flex items-center justify-between">
               <div>
-                <p class="text-xs text-gray-800 font-medium">Clear AI Trend Analysis Cache</p>
-                <p class="text-[10px] text-gray-500">Forces a fresh AI analysis next time you visit Health Trends.</p>
+                <p class="text-xs font-medium" style="color: var(--hg-text-primary);">Clear AI Trend Analysis Cache</p>
+                <p class="text-[10px]" style="color: var(--hg-text-secondary);">Forces a fresh AI analysis next time you visit Health Trends.</p>
               </div>
               <button (click)="clearTrendCache()" [disabled]="clearingCache()"
-                class="px-3 py-1.5 text-[11px] font-medium border border-red-200 text-red-600 rounded-lg hover:bg-red-50 disabled:opacity-50 shrink-0">
+                class="btn-danger btn-sm shrink-0">
                 {{ clearingCache() ? '🗑️ Clearing...' : '🗑️ Clear Cache' }}
               </button>
             </div>
           </div>
 
           <!-- Data Summary -->
-          <div class="card p-5 space-y-3">
-            <h3 class="text-xs font-bold text-gray-700 flex items-center gap-1.5">📊 Data Summary</h3>
+          <div class="card card-p-lg space-y-3">
+            <h3 class="text-xs font-bold flex items-center gap-1.5" style="color: var(--hg-text-primary);">📊 Data Summary</h3>
 
             @if (dataSummaryLoading()) {
               <div class="space-y-2">
                 @for (i of [1,2,3,4,5]; track i) {
-                  <div class="h-4 bg-gray-100 rounded animate-pulse"></div>
+                  <div class="h-4 rounded animate-pulse" style="background: var(--hg-bg-tertiary);"></div>
                 }
               </div>
             } @else {
               <div class="grid grid-cols-2 gap-2">
-                <div class="flex justify-between items-center text-xs p-2 bg-gray-50 rounded-lg">
-                  <span class="text-gray-500">🧪 Blood Reports</span>
-                  <span class="font-semibold text-gray-800">{{ dataSummary().medical_records }}</span>
+                <div class="flex justify-between items-center text-xs p-2 rounded-lg" style="background: var(--hg-bg-primary);">
+                  <span style="color: var(--hg-text-secondary);">🧪 Blood Reports</span>
+                  <span class="font-semibold" style="color: var(--hg-text-primary);">{{ dataSummary().medical_records }}</span>
                 </div>
-                <div class="flex justify-between items-center text-xs p-2 bg-gray-50 rounded-lg">
-                  <span class="text-gray-500">📈 Biomarkers</span>
-                  <span class="font-semibold text-gray-800">{{ dataSummary().biomarkers }}</span>
+                <div class="flex justify-between items-center text-xs p-2 rounded-lg" style="background: var(--hg-bg-primary);">
+                  <span style="color: var(--hg-text-secondary);">📈 Biomarkers</span>
+                  <span class="font-semibold" style="color: var(--hg-text-primary);">{{ dataSummary().biomarkers }}</span>
                 </div>
-                <div class="flex justify-between items-center text-xs p-2 bg-gray-50 rounded-lg">
-                  <span class="text-gray-500">📝 Diary Entries</span>
-                  <span class="font-semibold text-gray-800">{{ dataSummary().diary_entries }}</span>
+                <div class="flex justify-between items-center text-xs p-2 rounded-lg" style="background: var(--hg-bg-primary);">
+                  <span style="color: var(--hg-text-secondary);">📝 Diary Entries</span>
+                  <span class="font-semibold" style="color: var(--hg-text-primary);">{{ dataSummary().diary_entries }}</span>
                 </div>
-                <div class="flex justify-between items-center text-xs p-2 bg-gray-50 rounded-lg">
-                  <span class="text-gray-500">✅ Checklist Items</span>
-                  <span class="font-semibold text-gray-800">{{ dataSummary().checklist_items }}</span>
+                <div class="flex justify-between items-center text-xs p-2 rounded-lg" style="background: var(--hg-bg-primary);">
+                  <span style="color: var(--hg-text-secondary);">✅ Checklist Items</span>
+                  <span class="font-semibold" style="color: var(--hg-text-primary);">{{ dataSummary().checklist_items }}</span>
                 </div>
-                <div class="flex justify-between items-center text-xs p-2 bg-gray-50 rounded-lg">
-                  <span class="text-gray-500">⌚ Wearable Entries</span>
-                  <span class="font-semibold text-gray-800">{{ dataSummary().wearable_entries }}</span>
+                <div class="flex justify-between items-center text-xs p-2 rounded-lg" style="background: var(--hg-bg-primary);">
+                  <span style="color: var(--hg-text-secondary);">⌚ Wearable Entries</span>
+                  <span class="font-semibold" style="color: var(--hg-text-primary);">{{ dataSummary().wearable_entries }}</span>
                 </div>
-                <div class="flex justify-between items-center text-xs p-2 bg-gray-50 rounded-lg">
-                  <span class="text-gray-500">⚖️ Body Comp Scans</span>
-                  <span class="font-semibold text-gray-800">{{ dataSummary().body_comp_scans }}</span>
+                <div class="flex justify-between items-center text-xs p-2 rounded-lg" style="background: var(--hg-bg-primary);">
+                  <span style="color: var(--hg-text-secondary);">⚖️ Body Comp Scans</span>
+                  <span class="font-semibold" style="color: var(--hg-text-primary);">{{ dataSummary().body_comp_scans }}</span>
                 </div>
-                <div class="flex justify-between items-center text-xs p-2 bg-gray-50 rounded-lg col-span-2">
-                  <span class="text-gray-500">📸 Photos Captured</span>
-                  <span class="font-semibold text-gray-800">{{ dataSummary().photos_captured }}</span>
+                <div class="flex justify-between items-center text-xs p-2 rounded-lg col-span-2" style="background: var(--hg-bg-primary);">
+                  <span style="color: var(--hg-text-secondary);">📸 Photos Captured</span>
+                  <span class="font-semibold" style="color: var(--hg-text-primary);">{{ dataSummary().photos_captured }}</span>
                 </div>
               </div>
 
-              <div class="pt-2 border-t border-gray-100">
-                <p class="text-[10px] text-gray-400">Supabase: ✅ Connected</p>
+              <div class="pt-2 border-t border-[var(--hg-border-subtle)]">
+                <p class="text-[10px]" style="color: var(--hg-text-tertiary);">Supabase: ✅ Connected</p>
               </div>
             }
           </div>
