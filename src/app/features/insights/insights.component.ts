@@ -19,22 +19,22 @@ import { SparklineComponent } from '../../shared/components/sparkline/sparkline.
       <!-- Header                                        -->
       <!-- ============================================ -->
       <div>
-        <h1 class="text-xl font-bold text-gray-900">Insights</h1>
-        <p class="text-xs text-gray-500 mt-0.5">AI-powered health analysis and lifestyle patterns</p>
+        <h1 class="font-display text-2xl font-bold text-gray-900">Insights</h1>
+        <p class="text-sm text-gray-500 mt-1">AI-powered health analysis and lifestyle patterns</p>
       </div>
 
       <!-- ============================================ -->
       <!-- Tab Switcher: Health AI | Lifestyle            -->
       <!-- ============================================ -->
-      <div class="flex bg-gray-100 rounded-lg overflow-hidden">
+      <div class="flex gap-2">
         <button (click)="activeTab.set('health')"
-                class="flex-1 px-4 py-2.5 text-xs font-medium transition-colors"
-                [class]="activeTab() === 'health' ? 'bg-primary-600 text-white' : 'text-gray-500 hover:text-gray-700'">
+                class="px-3 py-1.5 rounded-lg text-xs font-medium transition-all"
+                [class]="activeTab() === 'health' ? 'bg-primary-500 text-white' : 'bg-gray-100 text-gray-600'">
           🧠 Health AI Insights
         </button>
         <button (click)="activeTab.set('lifestyle')"
-                class="flex-1 px-4 py-2.5 text-xs font-medium transition-colors"
-                [class]="activeTab() === 'lifestyle' ? 'bg-primary-600 text-white' : 'text-gray-500 hover:text-gray-700'">
+                class="px-3 py-1.5 rounded-lg text-xs font-medium transition-all"
+                [class]="activeTab() === 'lifestyle' ? 'bg-primary-500 text-white' : 'bg-gray-100 text-gray-600'">
           📊 Lifestyle Reports
         </button>
       </div>
@@ -53,7 +53,7 @@ import { SparklineComponent } from '../../shared/components/sparkline/sparkline.
           }
           <button (click)="generateHealthInsights()"
                   [disabled]="aiGenerating() || !aiCanGenerate()"
-                  class="px-4 py-2 bg-primary-600 text-white rounded-lg text-xs font-medium hover:bg-primary-700 disabled:opacity-50 whitespace-nowrap transition-colors">
+                  class="px-4 py-2 rounded-xl bg-primary-500 text-white text-xs font-medium hover:bg-primary-600 disabled:opacity-50 whitespace-nowrap transition-colors">
             @if (aiGenerating()) {
               <span class="inline-flex items-center gap-1.5">
                 <span class="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
@@ -68,7 +68,7 @@ import { SparklineComponent } from '../../shared/components/sparkline/sparkline.
         <!-- GENERATING STATE -->
         @if (aiGenerating()) {
           <div class="text-center py-16">
-            <div class="w-14 h-14 border-4 border-gray-200 border-t-primary-600 rounded-full animate-spin mx-auto mb-4"></div>
+            <div class="w-14 h-14 border-4 border-gray-200 border-t-primary-500 rounded-full animate-spin mx-auto mb-4"></div>
             <div class="text-sm font-medium text-gray-700">Analyzing your health data...</div>
             <div class="text-xs text-gray-400 mt-1.5">Combining 5 health pillars, lab values, medications & lifestyle data</div>
             <div class="text-[10px] text-gray-300 mt-3">This may take 10-20 seconds</div>
@@ -91,7 +91,7 @@ import { SparklineComponent } from '../../shared/components/sparkline/sparkline.
             }
             <button (click)="generateHealthInsights()"
                     [disabled]="aiGenerating() || !healthScore()"
-                    class="px-6 py-2.5 bg-primary-600 text-white rounded-lg text-sm font-medium hover:bg-primary-700 disabled:opacity-50 transition-colors">
+                    class="px-6 py-2.5 rounded-xl bg-primary-500 text-white text-sm font-medium hover:bg-primary-600 disabled:opacity-50 transition-colors">
               🧠 Generate AI Insights
             </button>
           </div>
@@ -101,7 +101,7 @@ import { SparklineComponent } from '../../shared/components/sparkline/sparkline.
         @if (aiLoading() && !aiGenerating()) {
           <div class="space-y-4">
             @for (i of [1,2,3]; track i) {
-              <div class="card p-4"><div class="h-16 bg-gray-100 rounded-lg animate-pulse"></div></div>
+              <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-4"><div class="h-16 bg-gray-100 rounded-lg animate-pulse"></div></div>
             }
           </div>
         }
@@ -112,7 +112,7 @@ import { SparklineComponent } from '../../shared/components/sparkline/sparkline.
         @if (aiHasInsights() && !aiGenerating()) {
 
           <!-- Summary + Trend Banner -->
-          <div class="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-xl p-4">
+          <div class="bg-gradient-to-br from-primary-50 to-blue-50 rounded-2xl border border-gray-100 shadow-sm p-4">
             <div class="flex items-center gap-2 mb-2">
               <span class="text-sm font-semibold" [class]="aiService.getTrendColor(aiInsights()!.overall_trend)">
                 {{ aiService.getTrendIcon(aiInsights()!.overall_trend) }} {{ aiService.getTrendLabel(aiInsights()!.overall_trend) }} this week
@@ -255,7 +255,7 @@ import { SparklineComponent } from '../../shared/components/sparkline/sparkline.
               @if (expandedSections().has('goals')) {
                 <div class="space-y-2 mt-1">
                   @for (goal of aiInsights()!.weekly_goals; track goal.goal) {
-                    <div class="flex gap-2.5 p-3 card">
+                    <div class="flex gap-2.5 p-3 bg-white rounded-2xl border border-gray-100 shadow-sm">
                       <span class="text-sm shrink-0">{{ aiService.getPillarIcon(goal.pillar) }}</span>
                       <div class="flex-1 min-w-0">
                         <div class="text-xs font-medium text-gray-800">{{ goal.goal }}</div>
@@ -302,8 +302,8 @@ import { SparklineComponent } from '../../shared/components/sparkline/sparkline.
               <div class="flex gap-2 overflow-x-auto pb-2">
                 @for (past of aiPastInsights(); track past.id) {
                   <button (click)="selectPastAiInsight(past)"
-                          class="px-4 py-2.5 border rounded-lg cursor-pointer whitespace-nowrap shrink-0 text-left transition-colors"
-                          [class]="aiCurrentInsight()?.id === past.id ? 'border-primary-500 bg-primary-50' : 'border-gray-200 bg-white hover:bg-gray-50'">
+                          class="px-4 py-2.5 rounded-xl cursor-pointer whitespace-nowrap shrink-0 text-left transition-colors border"
+                          [class]="aiCurrentInsight()?.id === past.id ? 'border-primary-500 bg-primary-50' : 'border-gray-100 bg-white hover:bg-gray-50'">
                     <div class="text-xs font-medium">{{ formatInsightDate(past.generated_at) }}</div>
                     @if (past.insights?.overall_trend) {
                       <div class="text-[10px] text-gray-400 mt-0.5">
@@ -333,15 +333,15 @@ import { SparklineComponent } from '../../shared/components/sparkline/sparkline.
         <!-- Period Selector + Generate Button -->
         <div class="flex items-center gap-3 flex-wrap">
           <!-- Weekly / Monthly toggle -->
-          <div class="flex bg-gray-100 rounded-lg overflow-hidden">
+          <div class="flex gap-2">
             <button (click)="switchPeriodType('weekly')"
-                    class="px-4 py-2 text-xs font-medium transition-colors"
-                    [class]="periodType() === 'weekly' ? 'bg-primary-600 text-white' : 'text-gray-500 hover:text-gray-700'">
+                    class="px-3 py-1.5 rounded-lg text-xs font-medium transition-all"
+                    [class]="periodType() === 'weekly' ? 'bg-primary-500 text-white' : 'bg-gray-100 text-gray-600'">
               Weekly
             </button>
             <button (click)="switchPeriodType('monthly')"
-                    class="px-4 py-2 text-xs font-medium transition-colors"
-                    [class]="periodType() === 'monthly' ? 'bg-primary-600 text-white' : 'text-gray-500 hover:text-gray-700'">
+                    class="px-3 py-1.5 rounded-lg text-xs font-medium transition-all"
+                    [class]="periodType() === 'monthly' ? 'bg-primary-500 text-white' : 'bg-gray-100 text-gray-600'">
               Monthly
             </button>
           </div>
@@ -349,7 +349,7 @@ import { SparklineComponent } from '../../shared/components/sparkline/sparkline.
           <!-- Period dropdown -->
           <select [ngModel]="selectedPeriodIndex()"
                   (ngModelChange)="onPeriodChange($event)"
-                  class="px-3 py-2 border border-gray-200 rounded-lg text-xs bg-white cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary-400">
+                  class="px-3 py-2 rounded-xl bg-white border border-gray-100 text-xs font-medium text-gray-700 cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary-400">
             @for (period of availablePeriods(); track period.start; let i = $index) {
               <option [value]="i">{{ period.label }}</option>
             }
@@ -357,7 +357,7 @@ import { SparklineComponent } from '../../shared/components/sparkline/sparkline.
 
           <!-- Generate button -->
           <button (click)="generateReport()" [disabled]="generating()"
-                  class="px-4 py-2 bg-primary-600 text-white rounded-lg text-xs font-medium hover:bg-primary-700 disabled:opacity-50 ml-auto whitespace-nowrap transition-colors">
+                  class="px-4 py-2 rounded-xl bg-primary-500 text-white text-xs font-medium hover:bg-primary-600 disabled:opacity-50 ml-auto whitespace-nowrap transition-colors">
             @if (generating()) {
               <span class="inline-flex items-center gap-1.5">
                 <span class="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
@@ -372,7 +372,7 @@ import { SparklineComponent } from '../../shared/components/sparkline/sparkline.
         <!-- GENERATING STATE -->
         @if (generating()) {
           <div class="text-center py-16">
-            <div class="w-12 h-12 border-3 border-gray-200 border-t-primary-600 rounded-full animate-spin mx-auto mb-4"></div>
+            <div class="w-12 h-12 border-3 border-gray-200 border-t-primary-500 rounded-full animate-spin mx-auto mb-4"></div>
             <div class="text-sm font-medium text-gray-600">Analyzing your health data...</div>
             <div class="text-xs text-gray-400 mt-1">Computing stats and generating AI insights</div>
           </div>
@@ -388,7 +388,7 @@ import { SparklineComponent } from '../../shared/components/sparkline/sparkline.
               health data to find patterns, correlations, and actionable insights.
             </p>
             <button (click)="generateReport()"
-                    class="px-6 py-2.5 bg-primary-600 text-white rounded-lg text-sm font-medium hover:bg-primary-700 transition-colors">
+                    class="px-6 py-2.5 rounded-xl bg-primary-500 text-white text-sm font-medium hover:bg-primary-600 transition-colors">
               📊 Generate Report
             </button>
           </div>
@@ -398,7 +398,7 @@ import { SparklineComponent } from '../../shared/components/sparkline/sparkline.
         @if (loading() && !generating()) {
           <div class="space-y-4">
             @for (i of [1,2,3]; track i) {
-              <div class="card p-4"><div class="h-16 bg-gray-100 rounded-lg animate-pulse"></div></div>
+              <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-4"><div class="h-16 bg-gray-100 rounded-lg animate-pulse"></div></div>
             }
           </div>
         }
@@ -411,7 +411,7 @@ import { SparklineComponent } from '../../shared/components/sparkline/sparkline.
 
             <!-- Health Score Card -->
             @if (summary()!.ai_insights?.health_score) {
-              <div class="card p-5 text-center">
+              <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 text-center">
                 <div class="text-xs text-gray-400 mb-3">Health Score</div>
                 <div class="relative w-24 h-24 mx-auto">
                   <svg width="96" height="96" viewBox="0 0 96 96">
@@ -454,7 +454,7 @@ import { SparklineComponent } from '../../shared/components/sparkline/sparkline.
 
             <!-- Comparison Card -->
             @if (summary()!.stats?.period_comparison) {
-              <div class="card p-5">
+              <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
                 <div class="text-xs text-gray-400 mb-3">
                   vs Previous {{ periodType() === 'weekly' ? 'Week' : 'Month' }}
                 </div>
@@ -472,7 +472,7 @@ import { SparklineComponent } from '../../shared/components/sparkline/sparkline.
               </div>
             } @else if (!summary()!.ai_insights?.health_score) {
               <!-- If no health score and no comparison, show period info -->
-              <div class="card p-5">
+              <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
                 <div class="text-xs text-gray-400 mb-2">Report Period</div>
                 <div class="text-lg font-semibold text-gray-800">{{ summary()!.period_label }}</div>
                 <div class="text-xs text-gray-400 mt-1">{{ periodType() === 'weekly' ? '7' : '~30' }} days analyzed</div>
@@ -486,7 +486,7 @@ import { SparklineComponent } from '../../shared/components/sparkline/sparkline.
           <!-- Stats with Sparklines -->
           <div class="grid gap-3" [class]="isMobile() ? 'grid-cols-1' : 'grid-cols-2'">
             @for (stat of statCards(); track stat.key) {
-              <div class="card p-3.5 flex items-center gap-3">
+              <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-3 flex items-center gap-3">
                 <span class="text-xl">{{ stat.icon }}</span>
                 <div class="flex-1 min-w-0">
                   <div class="text-[11px] text-gray-400">{{ stat.label }}</div>
@@ -513,7 +513,7 @@ import { SparklineComponent } from '../../shared/components/sparkline/sparkline.
 
           <!-- AI Summary -->
           @if (summary()!.ai_insights?.summary) {
-            <div class="bg-blue-50 border border-blue-200 rounded-xl p-4">
+            <div class="bg-gradient-to-br from-primary-50 to-blue-50 rounded-2xl border border-gray-100 shadow-sm p-4">
               <div class="text-xs text-blue-800 leading-relaxed">{{ summary()!.ai_insights!.summary }}</div>
             </div>
           }
@@ -581,7 +581,7 @@ import { SparklineComponent } from '../../shared/components/sparkline/sparkline.
               @if (expandedSections().has('recommendations')) {
                 <div class="space-y-2 mt-1">
                   @for (r of summary()!.ai_insights!.recommendations; track r.text) {
-                    <div class="flex gap-2.5 p-2.5 card">
+                    <div class="flex gap-2.5 p-3 bg-white rounded-2xl border border-gray-100 shadow-sm">
                       <span class="text-sm shrink-0">{{ r.emoji || '💡' }}</span>
                       <div class="flex-1 min-w-0">
                         <div class="text-xs font-medium text-gray-800">{{ r.text }}</div>
@@ -631,8 +631,8 @@ import { SparklineComponent } from '../../shared/components/sparkline/sparkline.
               <div class="flex gap-2 overflow-x-auto pb-2">
                 @for (past of pastSummaries(); track past.id) {
                   <button (click)="loadPastSummary(past)"
-                          class="px-4 py-2.5 border rounded-lg cursor-pointer whitespace-nowrap shrink-0 text-left transition-colors"
-                          [class]="summary()?.id === past.id ? 'border-primary-500 bg-primary-50' : 'border-gray-200 bg-white hover:bg-gray-50'">
+                          class="px-4 py-2.5 rounded-xl cursor-pointer whitespace-nowrap shrink-0 text-left transition-colors border"
+                          [class]="summary()?.id === past.id ? 'border-primary-500 bg-primary-50' : 'border-gray-100 bg-white hover:bg-gray-50'">
                     <div class="text-xs font-medium">{{ past.period_label }}</div>
                     @if (past.ai_insights?.health_score) {
                       <div class="text-[10px] text-gray-400 mt-0.5">
