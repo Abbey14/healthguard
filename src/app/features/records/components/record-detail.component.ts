@@ -22,31 +22,31 @@ import { RecordResultsTableComponent } from './record-results-table.component';
       <div class="flex items-start gap-3">
         <button
           (click)="backClicked.emit()"
-          class="p-2 rounded-lg hover:bg-gray-100 text-gray-500 transition-colors mt-0.5"
+          class="btn-ghost btn-sm mt-0.5"
         >
           <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
           </svg>
         </button>
         <div class="flex-1 min-w-0">
-          <h1 class="text-2xl font-bold text-gray-800 truncate">
+          <h1 class="text-2xl font-bold font-display truncate" style="color: var(--hg-text-primary);">
             {{ record().report_type ?? record().original_file_name }}
           </h1>
           <div class="flex flex-wrap items-center gap-2 mt-1">
             @if (record().lab_name) {
-              <span class="text-sm text-gray-500">{{ record().lab_name }}</span>
-              <span class="text-gray-300">|</span>
+              <span class="text-sm" style="color: var(--hg-text-secondary);">{{ record().lab_name }}</span>
+              <span style="color: var(--hg-border-light);">|</span>
             }
             @if (record().report_date) {
-              <span class="text-sm text-gray-500">{{ formatDate(record().report_date!) }}</span>
+              <span class="text-sm" style="color: var(--hg-text-secondary);">{{ formatDate(record().report_date!) }}</span>
             }
             @if (patientName()) {
-              <span class="text-gray-300">|</span>
-              <span class="text-sm text-gray-400">Patient: {{ patientName() }}</span>
+              <span style="color: var(--hg-border-light);">|</span>
+              <span class="text-sm" style="color: var(--hg-text-tertiary);">Patient: {{ patientName() }}</span>
             }
             @if (record().situation_tag) {
               <span
-                class="text-[10px] font-medium px-2 py-0.5 rounded-full"
+                class="badge badge-sm"
                 [class]="getTagColor(record().situation_tag!)"
               >
                 {{ getTagLabel(record().situation_tag!) }}
@@ -61,7 +61,7 @@ import { RecordResultsTableComponent } from './record-results-table.component';
         <!-- View Original -->
         <button
           (click)="viewOriginal()"
-          class="flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-gray-600 hover:text-primary-700 bg-gray-50 hover:bg-primary-50 rounded-lg transition-colors shrink-0"
+          class="btn-secondary btn-sm shrink-0"
         >
           <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -73,25 +73,27 @@ import { RecordResultsTableComponent } from './record-results-table.component';
 
       <!-- Missing date prompt -->
       @if (!record().report_date && record().processing_status === 'completed') {
-        <div class="flex items-center gap-3 p-4 bg-amber-50 rounded-xl border border-amber-200">
-          <svg class="w-5 h-5 text-amber-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <div class="card card-p-md flex items-center gap-3 border-warning-200">
+          <svg class="w-5 h-5 text-warning-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z" />
           </svg>
           <div class="flex-1">
-            <p class="text-sm font-medium text-amber-800">Report date could not be detected</p>
-            <p class="text-xs text-amber-600 mt-0.5">Please enter the report date manually for accurate tracking.</p>
+            <p class="text-sm font-medium text-warning-700">Report date could not be detected</p>
+            <p class="text-xs text-warning-600 mt-0.5">Please enter the report date manually for accurate tracking.</p>
           </div>
           <div class="flex items-center gap-2">
             <input
               type="date"
               [(ngModel)]="manualDate"
-              class="px-2 py-1.5 text-sm border border-amber-300 rounded-lg focus:outline-none focus:border-primary-400 focus:ring-1 focus:ring-primary-400 bg-white"
+              class="form-input !py-1.5 !text-sm !rounded-lg"
+              style="border-color: var(--color-warning-200);"
               [max]="todayDate"
             />
             <button
               (click)="saveManualDate()"
               [disabled]="!manualDate"
-              class="px-3 py-1.5 text-sm font-medium text-white bg-amber-600 hover:bg-amber-700 rounded-lg disabled:opacity-40 transition-colors"
+              class="btn-primary btn-sm !bg-warning-600 hover:!bg-warning-700"
+              style="background: var(--color-warning-600); box-shadow: none;"
             >
               Save
             </button>
@@ -101,22 +103,22 @@ import { RecordResultsTableComponent } from './record-results-table.component';
 
       <!-- Processing State -->
       @if (record().processing_status === 'pending' || record().processing_status === 'processing') {
-        <div class="bg-white rounded-xl border border-blue-100 p-8 text-center">
-          <div class="w-14 h-14 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
-            <svg class="w-7 h-7 text-blue-600 animate-spin" viewBox="0 0 24 24">
+        <div class="card card-p-xl text-center">
+          <div class="icon-container-lg bg-[var(--hg-brand-bg)] rounded-full mx-auto mb-4">
+            <svg class="w-7 h-7 animate-spin" style="color: var(--hg-brand);" viewBox="0 0 24 24">
               <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" fill="none"></circle>
               <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
             </svg>
           </div>
-          <h3 class="text-lg font-semibold text-gray-800 mb-1">
+          <h3 class="text-lg font-semibold font-display mb-1" style="color: var(--hg-text-primary);">
             {{ record().processing_status === 'pending' ? 'Queued for Processing' : 'Extracting Test Results...' }}
           </h3>
-          <p class="text-sm text-gray-500">
+          <p class="text-sm" style="color: var(--hg-text-secondary);">
             Our AI is reading your report and extracting test values. This usually takes 15-30 seconds.
           </p>
           <button
             (click)="retryClicked.emit()"
-            class="mt-4 px-4 py-2 text-primary-700 bg-primary-50 hover:bg-primary-100 rounded-lg text-sm font-medium transition-colors"
+            class="btn-secondary btn-sm mt-4"
           >
             Retry Processing
           </button>
@@ -125,19 +127,19 @@ import { RecordResultsTableComponent } from './record-results-table.component';
 
       <!-- Failed State -->
       @if (record().processing_status === 'failed') {
-        <div class="bg-white rounded-xl border border-red-100 p-8 text-center">
-          <div class="w-14 h-14 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
-            <svg class="w-7 h-7 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <div class="card card-p-xl text-center border-danger-200">
+          <div class="icon-container-lg bg-danger-50 rounded-full mx-auto mb-4">
+            <svg class="w-7 h-7 text-danger-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
               <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z" />
             </svg>
           </div>
-          <h3 class="text-lg font-semibold text-gray-800 mb-1">Processing Failed</h3>
-          <p class="text-sm text-gray-500 mb-1">
+          <h3 class="text-lg font-semibold font-display mb-1" style="color: var(--hg-text-primary);">Processing Failed</h3>
+          <p class="text-sm mb-1" style="color: var(--hg-text-secondary);">
             {{ record().error_message ?? 'The AI could not read this document. The image may be blurry or the format unsupported.' }}
           </p>
           <button
             (click)="retryClicked.emit()"
-            class="mt-4 px-4 py-2 bg-primary-700 text-white rounded-lg text-sm font-medium hover:bg-primary-800 transition-colors"
+            class="btn-primary btn-md mt-4"
           >
             Retry Processing
           </button>
@@ -147,11 +149,11 @@ import { RecordResultsTableComponent } from './record-results-table.component';
       <!-- Completed: Results grouped by category -->
       @if (record().processing_status === 'completed') {
         <!-- Summary header -->
-        <div class="bg-white rounded-xl border border-gray-100">
-          <div class="flex items-center justify-between px-5 py-4 border-b border-gray-100">
+        <div class="card">
+          <div class="section-header px-5 py-4 mb-0" style="border-bottom: 1px solid var(--hg-border-light);">
             <div>
-              <h2 class="text-base font-semibold text-gray-800">Extracted Results</h2>
-              <p class="text-xs text-gray-400 mt-0.5">
+              <h2 class="section-header-title" style="color: var(--hg-text-primary);">Extracted Results</h2>
+              <p class="text-xs mt-0.5" style="color: var(--hg-text-tertiary);">
                 {{ results().length }} test{{ results().length !== 1 ? 's' : '' }} found
                 @if (groupedResults().length > 1) {
                   in {{ groupedResults().length }} categories
@@ -165,7 +167,7 @@ import { RecordResultsTableComponent } from './record-results-table.component';
             @if (unverifiedCount() > 0) {
               <button
                 (click)="allVerified.emit()"
-                class="flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-primary-700 bg-primary-50 hover:bg-primary-100 rounded-lg transition-colors"
+                class="btn-secondary btn-sm"
               >
                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -177,8 +179,8 @@ import { RecordResultsTableComponent } from './record-results-table.component';
 
           <!-- Abnormal summary -->
           @if (abnormalCount() > 0) {
-            <div class="px-5 py-3 bg-amber-50 border-b border-amber-100">
-              <p class="text-sm text-amber-700">
+            <div class="px-5 py-3 bg-warning-50" style="border-bottom: 1px solid var(--color-warning-100);">
+              <p class="text-sm text-warning-700">
                 <span class="font-semibold">{{ abnormalCount() }}</span> value{{ abnormalCount() !== 1 ? 's' : '' }} outside normal range
               </p>
             </div>
@@ -187,11 +189,11 @@ import { RecordResultsTableComponent } from './record-results-table.component';
 
         <!-- Category-grouped results -->
         @for (group of groupedResults(); track group.category) {
-          <div class="bg-white rounded-xl border border-gray-100">
+          <div class="card">
             <!-- Category header -->
-            <div class="px-5 py-3 border-b border-gray-100 bg-gray-50/50 rounded-t-xl">
-              <h3 class="text-sm font-semibold text-gray-700">{{ group.label }}</h3>
-              <p class="text-[10px] text-gray-400 mt-0.5">{{ group.results.length }} test{{ group.results.length !== 1 ? 's' : '' }}</p>
+            <div class="px-5 py-3 rounded-t-2xl" style="border-bottom: 1px solid var(--hg-border-light); background: var(--hg-bg-tertiary);">
+              <h3 class="text-sm font-semibold font-display" style="color: var(--hg-text-primary);">{{ group.label }}</h3>
+              <p class="text-[10px] mt-0.5" style="color: var(--hg-text-tertiary);">{{ group.results.length }} test{{ group.results.length !== 1 ? 's' : '' }}</p>
             </div>
             <!-- Results table for this category -->
             <div class="px-2 py-1">
@@ -208,9 +210,9 @@ import { RecordResultsTableComponent } from './record-results-table.component';
 
       <!-- Notes -->
       @if (record().user_notes) {
-        <div class="bg-white rounded-xl border border-gray-100 p-5">
-          <h3 class="text-sm font-semibold text-gray-700 mb-1">Notes</h3>
-          <p class="text-sm text-gray-500">{{ record().user_notes }}</p>
+        <div class="card card-p-lg">
+          <h3 class="text-sm font-semibold font-display mb-1" style="color: var(--hg-text-primary);">Notes</h3>
+          <p class="text-sm" style="color: var(--hg-text-secondary);">{{ record().user_notes }}</p>
         </div>
       }
     </div>
