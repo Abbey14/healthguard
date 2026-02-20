@@ -53,8 +53,8 @@ interface CategoryRow {
       <!-- =============================== -->
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
         <div>
-          <h1 class="text-xl font-bold text-gray-900">Daily Action Checklist</h1>
-          <p class="text-sm text-gray-500 mt-0.5">Stay on track with your treatment plan</p>
+          <h1 class="font-display text-2xl font-bold text-gray-900">Daily Checklist</h1>
+          <p class="text-sm text-gray-500 mt-1">Stay on track with your health tasks</p>
         </div>
 
         <!-- Date selector + score + streak -->
@@ -116,7 +116,7 @@ interface CategoryRow {
             <p class="text-sm text-gray-500 mb-4">Generate your daily action checklist from your treatment plan, or add custom items manually.</p>
 
             <!-- Primary: Generate from Treatment Plan -->
-            <button (click)="regenerateChecklist()" class="btn-primary mx-auto mb-4" [disabled]="generating()">
+            <button (click)="regenerateChecklist()" class="px-4 py-2 rounded-xl bg-primary-500 text-white text-sm font-medium hover:bg-primary-600 transition-colors inline-flex items-center gap-1.5 mx-auto mb-4" [disabled]="generating()">
               @if (generating()) {
                 <div class="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
                 Generating...
@@ -484,25 +484,7 @@ interface CategoryRow {
       }
     </div>
   `,
-  styles: [`
-    .btn-primary {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 8px 16px;
-      background: linear-gradient(135deg, #2563eb, #1d4ed8);
-      color: white;
-      font-size: 13px;
-      font-weight: 600;
-      border-radius: 10px;
-      border: none;
-      cursor: pointer;
-      transition: all 0.15s ease;
-      box-shadow: 0 1px 3px rgba(37, 99, 235, 0.3);
-    }
-    .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3); }
-    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
-  `],
+  styles: [],
 })
 export class ChecklistComponent implements OnInit, OnDestroy, AfterViewInit {
   @ViewChild('weeklyCanvas') weeklyCanvas?: ElementRef<HTMLCanvasElement>;
