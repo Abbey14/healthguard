@@ -255,6 +255,7 @@ Deno.serve(async (req: Request) => {
 
       const fallbackResult = await callOpenRouter({
         model: FALLBACK_MODEL,
+        thinking: "disabled", // structured extraction — skip 5-series adaptive thinking
         messages,
         temperature: 0.1,
         max_tokens: 2048,

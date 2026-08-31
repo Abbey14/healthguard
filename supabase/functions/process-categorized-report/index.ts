@@ -681,6 +681,7 @@ async function callAIWithFallback(
   console.log(`[process-categorized-report] Trying fallback model: ${FALLBACK_MODEL}`);
   const fallbackResult = await callOpenRouter({
     model: FALLBACK_MODEL,
+    thinking: "disabled", // structured extraction — skip 5-series adaptive thinking
     messages,
     max_tokens: maxTokens,
     temperature: 0.1,

@@ -25,6 +25,13 @@ export interface AICallOptions {
   timeout_ms?: number;
   api_key?: string; // Optional override — uses env var if not provided
   user_id?: string; // Used to look up direct API keys from DB
+  /**
+   * Anthropic only. The 5-series runs adaptive thinking by default, which adds
+   * latency and consumes max_tokens. Pass "disabled" for long structured
+   * extractions that just need the JSON out (matches 4.6-era behaviour).
+   * Ignored for models where thinking is not on by default.
+   */
+  thinking?: "default" | "disabled";
 }
 
 export interface TokenUsage {
@@ -265,23 +272,30 @@ async function getUserDirectKey(
 }
 
 /**
- * Whether an Anthropic model still accepts the `temperature` sampling parameter.
+ * Whether an Anthropic model is "next-gen": the 5-series (Opus 5, Sonnet 5,
+ * Fable 5) or Opus 4.7/4.8. These differ from 4.6-and-older in two ways that
+ * matter to this wrapper:
  *
- * Anthropic removed it on the 5-series (Opus 5, Sonnet 5, Fable 5) and on
- * Opus 4.7/4.8. Sending it to those models returns:
- *   400 invalid_request_error — "`temperature` is deprecated for this model."
- * 4.6 and older still accept it.
+ *  1. `temperature` was REMOVED. Sending it returns
+ *     400 invalid_request_error — "`temperature` is deprecated for this model."
+ *  2. Extended thinking is ON BY DEFAULT (adaptive). Thinking tokens count
+ *     against max_tokens and can multiply latency on long generations.
  *
  * @param anthropicModel Post-conversion ID, e.g. "claude-sonnet-4-6", "claude-opus-5".
  */
-function anthropicAcceptsTemperature(anthropicModel: string): boolean {
+function isAnthropicNextGen(anthropicModel: string): boolean {
   const m = anthropicModel.match(/^claude-[a-z]+-(\d+)(?:-(\d+))?/);
-  if (!m) return true; // unrecognised shape (e.g. dated IDs) — preserve old behaviour
+  if (!m) return false; // unrecognised shape (e.g. dated IDs) — preserve old behaviour
   const major = Number(m[1]);
   const minor = m[2] === undefined ? 0 : Number(m[2]);
-  if (major >= 5) return false;                 // Opus 5 / Sonnet 5 / Fable 5
-  if (major === 4 && minor >= 7) return false;  // Opus 4.7 / 4.8
-  return true;
+  if (major >= 5) return true;                 // Opus 5 / Sonnet 5 / Fable 5
+  if (major === 4 && minor >= 7) return true;  // Opus 4.7 / 4.8
+  return false;
+}
+
+/** 4.6 and older still accept the `temperature` sampling parameter. */
+function anthropicAcceptsTemperature(anthropicModel: string): boolean {
+  return !isAnthropicNextGen(anthropicModel);
 }
 
 // ============================
@@ -372,6 +386,13 @@ async function callAnthropicDirect(
     //   "`temperature` is deprecated for this model."
     if (options.temperature !== undefined && anthropicAcceptsTemperature(anthropicModel)) {
       body.temperature = options.temperature;
+    }
+
+    // The 5-series thinks by default. On long extractions that pushes latency
+    // past caller timeouts (a 32k-token PDF extract exceeded 120s), so callers
+    // that just need structured output can opt out.
+    if (options.thinking === "disabled" && isAnthropicNextGen(anthropicModel)) {
+      body.thinking = { type: "disabled" };
     }
 
     const response = await fetch("https://api.anthropic.com/v1/messages", {

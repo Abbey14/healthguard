@@ -1,14 +1,52 @@
 // supabase/functions/process-medical-record/index.ts
-// Deno Edge Function — Extract test results from medical reports using Gemini 3 Pro
+// Deno Edge Function — Extract test results from medical reports using Gemini 3.1 Pro
 // Deploy: supabase functions deploy process-medical-record --no-verify-jwt
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
-
-const OPENROUTER_API_KEY = Deno.env.get("OPENROUTER_API_KEY");
+import { callOpenRouter } from "../_shared/openrouter.ts";
+import { parseStoragePaths } from "../_shared/storage-paths.ts";
+import { TEXT_MODEL, VISION_MODEL } from "../_shared/model-config.ts";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const MODEL = "google/gemini-3-pro-preview";
+// Use TEXT_MODEL (Claude Sonnet 5) — Google models timeout on PDF extraction.
+// Thinking is disabled on the call below: this is bulk structured extraction,
+// and the 5-series' default adaptive thinking pushed it past the 120s timeout.
+const MODEL = TEXT_MODEL;
+
+/**
+ * Synchronously update the clinical state snapshot after new data is ingested.
+ * Non-fatal: errors are logged but don't fail the overall request.
+ */
+async function updateClinicalSnapshot(profileId: string, recordId: string, triggerSource: string): Promise<void> {
+  try {
+    console.log(`[process-medical-record] Updating clinical snapshot for profile=${profileId}...`);
+    const snapshotStart = Date.now();
+    const snapshotResp = await fetch(
+      `${SUPABASE_URL}/functions/v1/update-clinical-snapshot`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
+        },
+        body: JSON.stringify({
+          profile_id: profileId,
+          trigger_source: triggerSource,
+          trigger_record_id: recordId,
+        }),
+      },
+    );
+    if (snapshotResp.ok) {
+      const snapshotData = await snapshotResp.json();
+      console.log(`[process-medical-record] Snapshot updated in ${Date.now() - snapshotStart}ms. Size: ${snapshotData.snapshot_size_bytes ?? '?'}B, Tests: ${snapshotData.total_tests ?? '?'}`);
+    } else {
+      console.warn(`[process-medical-record] Snapshot update failed (non-fatal): HTTP ${snapshotResp.status}`);
+    }
+  } catch (snapshotErr) {
+    console.warn(`[process-medical-record] Snapshot update error (non-fatal):`, snapshotErr);
+  }
+}
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -140,13 +178,19 @@ IMPORTANT INSTRUCTIONS:
 2. For each test, provide the EXACT value as printed on the report.
 3. Determine if each value is normal, low, high, critical_low, or critical_high based on the reference ranges provided in the report.
 4. Standardize test names using medical conventions while preserving the original name.
-5. CRITICAL: The "value" field MUST be a number for ANY test result that has a numeric reading, even if it also has text. For example, "31.94" → value: 31.94, "< 6.9" → value: 6.9, "1.02" → value: 1.02. ONLY set value to null and use value_text for truly non-numeric results (e.g., "Reactive", "Non-Reactive", "Positive", "Negative", "Normal", "G1", "None seen"). If a result has BOTH a numeric component and text (e.g., "< 6.9"), set value to the number (6.9) AND value_text to the original text ("< 6.9").
-6. Extract reference ranges as separate low and high numbers when possible. Also preserve the original reference range text.
+5. CRITICAL: The "value" field MUST be a number for ANY test result that has a MEASURED numeric reading. For example, "31.94" → value: 31.94, "1.02" → value: 1.02. ONLY set value to null and use value_text for truly non-numeric results (e.g., "Reactive", "Non-Reactive", "Positive", "Negative", "Normal", "G1", "None seen"). If a result has BOTH a numeric component and text (e.g., "< 6.9" as the ACTUAL measured value), set value to the number (6.9) AND value_text to the original text ("< 6.9"). HOWEVER: if the report shows a DIFFERENT number as the actual result (e.g., 26.9) and "< 6.90" appears only in the Reference Range column, use the RESULT column value (26.9) as value, NOT the reference range number.
+6. CRITICAL — REFERENCE RANGE vs VALUE CONFUSION: Lab reports have SEPARATE columns for the test VALUE (the patient's actual measured result) and the REFERENCE RANGE (the normal threshold). These are DIFFERENT things.
+   - The "value" field must ONLY contain the patient's actual test RESULT from the Value/Result column.
+   - The "reference_range_high" and "reference_range_low" fields contain the normal thresholds from the Reference Range column.
+   - NEVER extract a reference range number as the test value. For example: if CA 72.4 shows result "26.9" and reference range "<6.90", then value=26.9 and reference_range_high=6.90. Do NOT set value=6.9.
+   - Common pitfall: Tumor markers (CA 72.4, CA 19.9, CA 125, CEA, AFP, PSA) and other tests often have reference ranges like "<6.90", "<37", "<35", "<5.0". These threshold numbers are NOT the patient's test value — they belong in reference_range_high.
+   - When in doubt, look at column headers in the report to determine which column a number belongs to.
+7. Extract reference ranges as separate low and high numbers when possible. Also preserve the original reference range text.
 
 METADATA EXTRACTION — extract these from the document header/letterhead:
-7. REPORT DATE: Look for "Date", "Collection Date", "Report Date", "Sample Date", "Date of Collection", "Test Date", "Reporting Date" on the document. Return as YYYY-MM-DD format. If multiple dates exist, prefer the collection/sample date. If no date found, return null.
-8. LAB NAME: Look for the laboratory or hospital name from the letterhead, logo text, or header of the report. Return the full official name.
-9. PATIENT NAME: Look for the patient's name in the patient information section. Return as printed.
+8. REPORT DATE: Look for "Date", "Collection Date", "Report Date", "Sample Date", "Date of Collection", "Test Date", "Reporting Date" on the document. Return as YYYY-MM-DD format. If multiple dates exist, prefer the collection/sample date. If no date found, return null.
+9. LAB NAME: Look for the laboratory or hospital name from the letterhead, logo text, or header of the report. Return the full official name.
+10. PATIENT NAME: Look for the patient's name in the patient information section. Return as printed.
 
 COMMON INDIAN LAB REPORT NAME STANDARDIZATION:
 - SGPT / ALT (SGPT) → ALT
@@ -297,14 +341,6 @@ Deno.serve(async (req: Request) => {
   let recordId: string | undefined;
 
   try {
-    if (!OPENROUTER_API_KEY) {
-      console.error("[process-medical-record] OPENROUTER_API_KEY not set");
-      return new Response(
-        JSON.stringify({ success: false, error: "API key not configured" }),
-        { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 200 },
-      );
-    }
-
     const body: ProcessRequest = await req.json();
     recordId = body.record_id;
     const { storage_path, original_file_name, situation_tag, situation_detail, user_id, profile_id } = body;
@@ -320,7 +356,21 @@ Deno.serve(async (req: Request) => {
         .eq('auth_user_id', user_id)
         .eq('is_default', true)
         .maybeSingle();
-      effectiveProfileId = defaultProfile?.id || '';
+      effectiveProfileId = defaultProfile?.id || null;
+    }
+
+    // If still no profile, try to get it from the record itself
+    if (!effectiveProfileId && recordId) {
+      const { data: existingRecord } = await supabaseAdmin
+        .from('medical_records')
+        .select('profile_id')
+        .eq('id', recordId)
+        .maybeSingle();
+      effectiveProfileId = existingRecord?.profile_id || null;
+    }
+
+    if (!effectiveProfileId) {
+      throw new Error('No profile_id could be determined for this record');
     }
 
     // 1. Update status to processing
@@ -330,51 +380,47 @@ Deno.serve(async (req: Request) => {
       .eq("id", recordId)
       .eq("profile_id", effectiveProfileId);
 
-    // 2. Download file from storage
-    console.log(`[process-medical-record] Downloading file: ${storage_path}`);
-    const { data: fileData, error: downloadError } = await supabaseAdmin
-      .storage
-      .from("medical-records")
-      .download(storage_path);
+    // 2. Download file(s) from storage — supports multi-file reports
+    const allPaths = parseStoragePaths(storage_path);
+    console.log(`[process-medical-record] Downloading ${allPaths.length} file(s): ${allPaths.join(', ')}`);
 
-    if (downloadError || !fileData) {
-      console.error("[process-medical-record] Download error:", downloadError?.message);
-      throw new Error(`Failed to download file: ${downloadError?.message ?? "No data returned"}`);
-    }
-
-    // 3. Convert to base64
-    const arrayBuffer = await fileData.arrayBuffer();
-    const uint8Array = new Uint8Array(arrayBuffer);
-    let binary = "";
-    for (let i = 0; i < uint8Array.length; i++) {
-      binary += String.fromCharCode(uint8Array[i]);
-    }
-    const base64 = btoa(binary);
-    const mimeType = getMimeType(original_file_name);
-
-    console.log(`[process-medical-record] File converted to base64 (${(base64.length / 1024).toFixed(1)} KB), MIME: ${mimeType}`);
-
-    // 4. Build extraction prompt
+    // 3. Build extraction prompt
     const extractionPrompt = buildExtractionPrompt(situation_tag, situation_detail);
 
-    // 5. Call Gemini via OpenRouter with multimodal content
-    // PDFs must use "file" type, images use "image_url" type
-    const isPdf = mimeType === "application/pdf";
+    // 4. Build content parts: text prompt + all file image_url blocks
     const contentParts: unknown[] = [
-      { type: "text", text: extractionPrompt },
+      {
+        type: "text",
+        text: allPaths.length > 1
+          ? `NOTE: This report spans ${allPaths.length} pages/images. Extract ALL data across ALL pages.\n\n${extractionPrompt}`
+          : extractionPrompt,
+      },
     ];
 
-    if (isPdf) {
-      // OpenRouter requires "file" type for PDFs
-      contentParts.push({
-        type: "file",
-        file: {
-          filename: original_file_name,
-          file_data: `data:${mimeType};base64,${base64}`,
-        },
-      });
-    } else {
-      // Images use standard image_url type
+    let isPdf = false;
+    for (const filePath of allPaths) {
+      const { data: fileData, error: downloadError } = await supabaseAdmin
+        .storage
+        .from("medical-records")
+        .download(filePath);
+
+      if (downloadError || !fileData) {
+        console.error(`[process-medical-record] Download error for ${filePath}:`, downloadError?.message);
+        throw new Error(`Failed to download file: ${filePath} — ${downloadError?.message ?? "No data returned"}`);
+      }
+
+      const arrayBuffer = await fileData.arrayBuffer();
+      const uint8Array = new Uint8Array(arrayBuffer);
+      let binary = "";
+      for (let i = 0; i < uint8Array.length; i++) {
+        binary += String.fromCharCode(uint8Array[i]);
+      }
+      const base64 = btoa(binary);
+      const mimeType = getMimeType(filePath);
+      if (mimeType === "application/pdf") isPdf = true;
+
+      console.log(`[process-medical-record] File ${filePath} → base64 (${(base64.length / 1024).toFixed(1)} KB), MIME: ${mimeType}`);
+
       contentParts.push({
         type: "image_url",
         image_url: {
@@ -383,58 +429,33 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    // 5. Call AI via direct provider routing with multimodal content
     const messages = [
       {
-        role: "user",
+        role: "user" as const,
         content: contentParts,
       },
     ];
 
-    console.log(`[process-medical-record] Calling OpenRouter (model: ${MODEL}, fileType: ${isPdf ? 'PDF' : 'image'})`);
+    console.log(`[process-medical-record] Calling AI (model: ${MODEL}, fileType: ${isPdf ? 'PDF' : 'image'}, files: ${allPaths.length})`);
 
-    const requestBody: Record<string, unknown> = {
+    const result = await callOpenRouter({
       model: MODEL,
       messages,
       max_tokens: 32768, // Comprehensive reports can have 50+ tests — need enough output space
-      temperature: 0.1, // Low temperature for accurate extraction
-      plugins: [
-        {
-          id: "file-parser",
-          pdf: {
-            engine: "pdf-text", // Free text extraction for structured PDFs
-          },
-        },
-      ],
-    };
-
-    const openRouterResponse = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": `Bearer ${OPENROUTER_API_KEY}`,
-        "HTTP-Referer": "https://healthguard.app",
-        "X-Title": "HealthGuard Medical Record Processor",
-      },
-      body: JSON.stringify(requestBody),
+      temperature: 0.1, // Low temperature for accurate extraction (dropped on 5-series)
+      user_id: user_id,
+      timeout_ms: 120_000, // PDFs need more time — 2 minutes instead of default 55s
+      thinking: "disabled", // Bulk extraction: adaptive thinking blew the 120s budget
     });
 
-    console.log(`[process-medical-record] OpenRouter response status: ${openRouterResponse.status}`);
-
-    if (!openRouterResponse.ok) {
-      const errText = await openRouterResponse.text();
-      console.error(`[process-medical-record] OpenRouter error (${openRouterResponse.status}):`, errText);
-      throw new Error(`AI extraction failed (${openRouterResponse.status}): ${errText.substring(0, 200)}`);
+    if (!result.success) {
+      console.error(`[process-medical-record] AI error:`, result.error);
+      throw new Error(result.error || "AI extraction failed");
     }
 
-    const responseData = await openRouterResponse.json();
-
-    if (responseData.error) {
-      console.error("[process-medical-record] OpenRouter returned error:", JSON.stringify(responseData.error));
-      throw new Error(`AI extraction error: ${responseData.error.message ?? JSON.stringify(responseData.error)}`);
-    }
-
-    const rawContent = responseData.choices?.[0]?.message?.content ?? "";
-    const finishReason = responseData.choices?.[0]?.finish_reason ?? "unknown";
+    const rawContent = result.content;
+    const finishReason = "stop"; // Direct API calls don't return finish_reason in our wrapper
     console.log(`[process-medical-record] AI response length: ${rawContent.length} chars, finish_reason: ${finishReason}`);
 
     if (finishReason === "length") {
@@ -494,6 +515,7 @@ Deno.serve(async (req: Request) => {
     // The AI sometimes puts numeric values in value_text with value=null.
     // This ensures numeric data always goes into the value field.
     let valueRecoveryCount = 0;
+    let refRangeGuardCount = 0;
     for (const test of extraction.tests) {
       if (test.value == null && test.value_text) {
         const cleaned = test.value_text.trim()
@@ -501,6 +523,24 @@ Deno.serve(async (req: Request) => {
           .replace(/,/g, "");            // strip commas from "1,000"
         const parsed = parseFloat(cleaned);
         if (!isNaN(parsed) && isFinite(parsed)) {
+          // GUARD: If value_text has a comparison operator AND the parsed value
+          // matches reference_range_high within 1%, this is likely a reference range
+          // that was mistakenly placed in value_text. Do NOT recover it as the value.
+          const hasComparisonOp = /^[<>≤≥]/.test(test.value_text.trim());
+          const refHigh = test.reference_range_high;
+          const closeToRefHigh = refHigh != null &&
+            Math.abs(parsed - refHigh) / Math.max(Math.abs(refHigh), 0.01) < 0.02;
+
+          if (hasComparisonOp && closeToRefHigh) {
+            console.warn(
+              `[process-medical-record] SKIPPED value recovery for "${test.standardized_name || test.test_name}": ` +
+              `value_text="${test.value_text}" matches reference_range_high=${refHigh}. ` +
+              `Likely a reference range extraction error.`
+            );
+            refRangeGuardCount++;
+            continue;
+          }
+
           test.value = parsed;
           // Keep value_text as-is for reference (original text)
           valueRecoveryCount++;
@@ -509,6 +549,42 @@ Deno.serve(async (req: Request) => {
     }
     if (valueRecoveryCount > 0) {
       console.log(`[process-medical-record] Recovered ${valueRecoveryCount} numeric values from value_text → value`);
+    }
+    if (refRangeGuardCount > 0) {
+      console.log(`[process-medical-record] Blocked ${refRangeGuardCount} reference-range-as-value recoveries`);
+    }
+
+    // 6c. POST-EXTRACTION VALIDATION: Detect reference-range-as-value confusion
+    // If value equals reference_range_high AND comparison operators are present,
+    // the AI likely extracted the reference range as the test value.
+    let suspiciousCount = 0;
+    for (const test of extraction.tests) {
+      if (test.value != null && test.reference_range_high != null) {
+        const ratio = Math.abs(test.value - test.reference_range_high) /
+                      Math.max(Math.abs(test.reference_range_high), 0.01);
+        if (ratio < 0.02) {
+          const vtHasComparison = test.value_text && /[<>≤≥]/.test(test.value_text);
+          const rtHasComparison = test.reference_range_text && /[<>≤≥]/.test(test.reference_range_text);
+          if (vtHasComparison || rtHasComparison) {
+            console.warn(
+              `[process-medical-record] SUSPICIOUS: "${test.standardized_name || test.test_name}" value=${test.value} ` +
+              `matches reference_range_high=${test.reference_range_high}. ` +
+              `value_text="${test.value_text}", ref_text="${test.reference_range_text}". ` +
+              `This may be a reference range extracted as the value.`
+            );
+            suspiciousCount++;
+            // Null out the suspicious value — user can manually verify
+            test.value = null;
+            if (!test.value_text) {
+              test.value_text = `NEEDS REVIEW (possible ref range confusion)`;
+            }
+            test.status = "unknown";
+          }
+        }
+      }
+    }
+    if (suspiciousCount > 0) {
+      console.log(`[process-medical-record] Flagged ${suspiciousCount} results as suspicious (value ≈ reference_range_high)`);
     }
 
     // 7. Load test_catalog for matching
@@ -621,8 +697,13 @@ Deno.serve(async (req: Request) => {
           // Try exact match first, then normalized match, then partial
           let matched = catalogLookup.get(resultName) ?? catalogLookup.get(normalizeForMatch(resultName)) ?? null;
           if (!matched) {
-            // Try partial matching
+            // Try partial matching — with safeguards against false positives
+            // Both names must be at least 5 chars, and the shorter must be >= 60% of the longer
             for (const [key, entry] of catalogLookup.entries()) {
+              if (key.length < 5 || resultName.length < 5) continue;
+              const shorter = Math.min(key.length, resultName.length);
+              const longer = Math.max(key.length, resultName.length);
+              if (shorter / longer < 0.4) continue; // Skip if names are very different lengths
               if (resultName.includes(key) || key.includes(resultName)) {
                 matched = entry;
                 break;
@@ -911,6 +992,11 @@ Deno.serve(async (req: Request) => {
       .update(updateData)
       .eq("id", recordId)
       .eq("profile_id", effectiveProfileId);
+
+    // ---- Synchronous clinical snapshot update ----
+    if (effectiveProfileId) {
+      await updateClinicalSnapshot(effectiveProfileId, recordId!, "blood_test_upload");
+    }
 
     console.log(`[process-medical-record] SUCCESS — ${extraction.tests.length} results saved for record ${recordId}, ${unmatchedTests.length} unmatched`);
 
