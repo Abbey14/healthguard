@@ -376,7 +376,9 @@ Deno.serve(async (req: Request) => {
     // 1. Update status to processing
     await supabaseAdmin
       .from("medical_records")
-      .update({ processing_status: "processing" })
+      // Keep extraction_status in lockstep — the records list labels off it first,
+      // so leaving it stale showed "Extracting..." forever (even after success).
+      .update({ processing_status: "processing", extraction_status: "processing" })
       .eq("id", recordId)
       .eq("profile_id", effectiveProfileId);
 
@@ -969,6 +971,7 @@ Deno.serve(async (req: Request) => {
     // 10. Update the parent record with extracted metadata
     const updateData: Record<string, unknown> = {
       processing_status: "completed",
+      extraction_status: "completed",
       report_type: extraction.report_type,
       raw_extraction: {
         ...extraction,
@@ -1021,6 +1024,7 @@ Deno.serve(async (req: Request) => {
           .from("medical_records")
           .update({
             processing_status: "failed",
+            extraction_status: "failed",
             error_message: errorMessage,
           })
           .eq("id", recordId)

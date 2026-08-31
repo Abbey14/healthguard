@@ -5,6 +5,8 @@ import { LongitudinalService } from './longitudinal.service';
 import { HealthProfileService } from './health-profile.service';
 import { HealthScoreService } from './health-score.service';
 import { HealthEventsService } from './health-events.service';
+import { ScreeningService } from './screening.service';
+import { parseStoragePaths } from '../utils/storage-paths';
 import {
   MedicalRecord,
   MedicalRecordResult,
@@ -14,6 +16,33 @@ import {
   CATEGORY_ORDER,
   CATEGORY_LABELS,
 } from '../models/medical-record.model';
+import { getReportCategory, ReportCategory } from '../models/report-categories.model';
+
+// Classification result from the classify-medical-report edge function
+export interface ClassificationSection {
+  category: string;
+  sub_type: string | null;
+  confidence: number;
+  page_range: string;
+  title_hint: string;
+  summary: string;
+}
+
+export interface ClassificationResult {
+  success: boolean;
+  is_composite: boolean;
+  total_pages_detected: number;
+  sections: ClassificationSection[];
+  latency_ms?: number;
+  error?: string;
+  fallback?: boolean;
+}
+
+export interface SmartUploadResult {
+  records: MedicalRecord[];
+  classification: ClassificationResult;
+  upload_session_id: string | null;
+}
 
 @Injectable({ providedIn: 'root' })
 export class RecordsService {
@@ -26,6 +55,7 @@ export class RecordsService {
     private healthProfileService: HealthProfileService,
     private healthScoreService: HealthScoreService,
     private healthEventsService: HealthEventsService,
+    private screeningService: ScreeningService,
   ) {}
 
   private async getUserId(): Promise<string> {
@@ -39,6 +69,39 @@ export class RecordsService {
 
   private getProfileId(): string {
     return this.healthProfileService.activeProfileId() || '';
+  }
+
+  /**
+   * Invalidate all cached analyses when new report data arrives.
+   * This forces re-generation on next visit to each feature.
+   */
+  private async invalidateAnalyses(): Promise<void> {
+    const profileId = this.getProfileId();
+    if (!profileId) return;
+    const userId = await this.getUserId();
+    if (!userId) return;
+
+    // 1. Mark screening recommendations as stale
+    this.screeningService.markRecommendationsStale().catch(err =>
+      console.warn('[RecordsService] Failed to mark screening stale:', err),
+    );
+
+    // 2. Delete cached health insights so they regenerate with new data
+    this.supabase
+      .from('health_insights')
+      .delete()
+      .eq('profile_id', profileId)
+      .then(() => console.log('[RecordsService] Health insights cleared for regeneration'));
+
+    // 3. Trigger clinical snapshot update via edge function (fire-and-forget)
+    this.supabase.functions().invoke('update-clinical-snapshot', {
+      body: { profile_id: profileId, trigger_source: 'new_report_upload' },
+    }).then(({ error }) => {
+      if (error) console.warn('[RecordsService] Clinical snapshot update failed:', error);
+      else console.log('[RecordsService] Clinical snapshot update triggered');
+    });
+
+    // 4. Organ scores re-compute automatically when snapshot changes — no action needed
   }
 
   // ============================
@@ -63,7 +126,60 @@ export class RecordsService {
       console.error('[RecordsService] loadRecords error:', error.message, error.code);
       throw error;
     }
-    return data ?? [];
+
+    const records = data ?? [];
+
+    // Auto-recover records stuck in "processing" for more than 10 minutes
+    const TEN_MINUTES = 10 * 60 * 1000;
+    const now = Date.now();
+    for (const r of records) {
+      // The list label (getExtractionStatusLabel) reads extraction_status FIRST,
+      // so a stale value there mislabels the row regardless of processing_status.
+      //
+      // Case 1 — processing finished but extraction_status was never updated
+      // (process-medical-record used to write only processing_status). The row
+      // showed "Extracting..." forever despite having results. Heal it forward.
+      if (r.processing_status === 'completed' && r.extraction_status === 'processing') {
+        console.warn(`[RecordsService] Healing stale extraction_status on completed record ${r.id}`);
+        r.extraction_status = 'completed';
+        this.supabase
+          .from('medical_records')
+          .update({ extraction_status: 'completed' })
+          .eq('id', r.id!)
+          .eq('user_id', userId)
+          .eq('profile_id', profileId)
+          .then(() => {});
+        continue;
+      }
+
+      // Case 2 — genuinely stuck in flight. Sweep BOTH columns, since recovering
+      // only processing_status leaves the list label stale.
+      const stuck =
+        r.processing_status === 'processing' || r.extraction_status === 'processing';
+      if (stuck && r.updated_at) {
+        const updatedAt = new Date(r.updated_at).getTime();
+        if (now - updatedAt > TEN_MINUTES) {
+          console.warn(`[RecordsService] Auto-recovering stale record ${r.id} (stuck since ${r.updated_at})`);
+          r.processing_status = 'failed';
+          r.extraction_status = 'failed';
+          r.error_message = 'Processing timed out. Please re-upload this report.';
+          // Fire-and-forget DB update
+          this.supabase
+            .from('medical_records')
+            .update({
+              processing_status: 'failed',
+              extraction_status: 'failed',
+              error_message: r.error_message,
+            })
+            .eq('id', r.id!)
+            .eq('user_id', userId)
+            .eq('profile_id', profileId)
+            .then(() => {});
+        }
+      }
+    }
+
+    return records;
   }
 
   async loadRecord(recordId: string): Promise<MedicalRecord | null> {
@@ -108,6 +224,19 @@ export class RecordsService {
         situation_detail: record.situation_detail ?? null,
         user_notes: record.user_notes ?? null,
         processing_status: 'pending',
+        // Report classification fields
+        report_category: record.report_category ?? null,
+        report_sub_type: record.report_sub_type ?? null,
+        confidence_tier: record.confidence_tier ?? null,
+        is_gold_standard: record.is_gold_standard ?? false,
+        extraction_status: 'pending',
+        extraction_strategy: record.extraction_strategy ?? null,
+        feeds_into_organs: record.feeds_into_organs ?? [],
+        // Duplicate detection fields
+        file_hash: record.file_hash ?? null,
+        file_size_bytes: record.file_size_bytes ?? null,
+        // Smart Upload — composite PDF grouping
+        upload_session_id: record.upload_session_id ?? null,
       })
       .select()
       .single();
@@ -116,6 +245,12 @@ export class RecordsService {
       console.error('[RecordsService] createRecord error:', error.message);
       throw error;
     }
+
+    // Invalidate all analyses when new reports are uploaded — forces re-generation
+    this.invalidateAnalyses().catch((err: unknown) =>
+      console.warn('[RecordsService] Failed to invalidate analyses:', err),
+    );
+
     return data;
   }
 
@@ -150,12 +285,14 @@ export class RecordsService {
       throw error;
     }
 
-    // Delete file from storage (best-effort, don't throw if it fails)
+    // Delete file(s) from storage (best-effort, don't throw if it fails)
+    // Handles both legacy single-path and new JSON array formats
     if (record?.storage_path) {
       try {
-        await this.supabase.storage('medical-records').remove([record.storage_path]);
+        const paths = parseStoragePaths(record.storage_path);
+        await this.supabase.storage('medical-records').remove(paths);
       } catch (storageErr) {
-        console.warn('[RecordsService] Failed to delete storage file:', storageErr);
+        console.warn('[RecordsService] Failed to delete storage file(s):', storageErr);
       }
     }
   }
@@ -163,6 +300,36 @@ export class RecordsService {
   // ============================
   // Results CRUD
   // ============================
+
+  /**
+   * Load diagnostic test results (imaging/diagnostic reports like CT, MRI, ultrasound, etc.)
+   * These are stored in the diagnostic_tests table with a JSONB results field.
+   */
+  async loadDiagnosticResults(recordId: string): Promise<any | null> {
+    const profileId = this.getProfileId();
+    if (!profileId) return null;
+
+    try {
+      // Use limit(1) + order instead of maybeSingle() — maybeSingle errors on multiple rows
+      // which can happen if a report was re-processed with a different test_date
+      const { data, error } = await this.supabase
+        .from('diagnostic_tests')
+        .select('*')
+        .eq('source_document_id', recordId)
+        .order('updated_at', { ascending: false })
+        .limit(1);
+
+      if (error) {
+        console.warn('[RecordsService] loadDiagnosticResults error:', error.message);
+        return null;
+      }
+
+      return data?.[0] ?? null;
+    } catch (err) {
+      console.warn('[RecordsService] loadDiagnosticResults exception:', err);
+      return null;
+    }
+  }
 
   async loadRecordResults(recordId: string): Promise<MedicalRecordResult[]> {
     const profileId = this.getProfileId();
@@ -253,6 +420,48 @@ export class RecordsService {
     }
   }
 
+  /**
+   * After a user edits a result, sync the change to biomarker_history
+   * so "My Health Data", trends, and risk engines reflect the correction.
+   * Uses direct UPDATE for speed, then fires a full backfill for consistency.
+   */
+  async syncBiomarkerAfterEdit(
+    medicalRecordId: string,
+    testNameStandardized: string,
+    newValue: number | null,
+    newValueText: string | null,
+    unit: string | null,
+  ): Promise<void> {
+    const profileId = this.getProfileId();
+    if (!profileId) return;
+
+    const userId = await this.getUserId();
+    if (!userId) return;
+
+    // Fast path: Direct update of biomarker_history for immediate consistency
+    if (newValue != null && testNameStandardized) {
+      try {
+        const { error } = await this.supabase
+          .from('biomarker_history')
+          .update({ value: newValue, ...(unit ? { unit } : {}) })
+          .eq('profile_id', profileId)
+          .eq('report_id', medicalRecordId)
+          .eq('biomarker_name', testNameStandardized);
+
+        if (error) {
+          console.warn('[RecordsService] Direct biomarker_history update failed:', error.message);
+        } else {
+          console.log(`[RecordsService] biomarker_history updated directly for ${testNameStandardized} → ${newValue}`);
+        }
+      } catch (err) {
+        console.warn('[RecordsService] syncBiomarkerAfterEdit direct update error:', err);
+      }
+    }
+
+    // Full backfill for complete consistency (handles status, unit normalization, ref ranges)
+    this.backfillBiomarkers(userId, medicalRecordId);
+  }
+
   async verifyAllResults(recordId: string): Promise<void> {
     const profileId = this.getProfileId();
     if (!profileId) return;
@@ -271,6 +480,64 @@ export class RecordsService {
       console.error('[RecordsService] verifyAllResults error:', error.message);
       throw error;
     }
+  }
+
+  // ============================
+  // Duplicate Detection
+  // ============================
+
+  /**
+   * Compute SHA-256 hash of a file for duplicate detection.
+   * Uses the Web Crypto API (available in all modern browsers).
+   */
+  async computeFileHash(file: File): Promise<string> {
+    const buffer = await file.arrayBuffer();
+    const hashBuffer = await crypto.subtle.digest('SHA-256', buffer);
+    const hashArray = Array.from(new Uint8Array(hashBuffer));
+    return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  /**
+   * Check if a file with the same hash already exists for this user/profile.
+   * Returns the matching record if found, null otherwise.
+   */
+  async checkDuplicate(fileHash: string): Promise<MedicalRecord | null> {
+    const profileId = this.getProfileId();
+    if (!profileId) return null;
+
+    const userId = await this.getUserId();
+    if (!userId) return null;
+
+    const { data, error } = await this.supabase
+      .from('medical_records')
+      .select('*')
+      .eq('user_id', userId)
+      .eq('profile_id', profileId)
+      .eq('file_hash', fileHash)
+      .limit(1)
+      .maybeSingle();
+
+    if (error) {
+      console.warn('[RecordsService] checkDuplicate error:', error.message);
+      return null;
+    }
+    return data;
+  }
+
+  /**
+   * Compute a combined SHA-256 hash for multiple files.
+   * For single file, returns the file hash directly.
+   * For multiple files, hashes each individually then hashes the combined string.
+   */
+  async computeMultiFileHash(files: File[]): Promise<string> {
+    if (files.length === 1) return this.computeFileHash(files[0]);
+    const hashes: string[] = [];
+    for (const file of files) {
+      hashes.push(await this.computeFileHash(file));
+    }
+    const combined = new TextEncoder().encode(hashes.join('|'));
+    const hashBuffer = await crypto.subtle.digest('SHA-256', combined);
+    return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
   }
 
   // ============================
@@ -301,12 +568,135 @@ export class RecordsService {
     return storagePath;
   }
 
+  /**
+   * Upload multiple files sequentially. Returns array of storage paths.
+   */
+  async uploadFiles(files: File[]): Promise<string[]> {
+    const paths: string[] = [];
+    for (const file of files) {
+      paths.push(await this.uploadFile(file));
+    }
+    return paths;
+  }
+
   async getRecordFileUrl(storagePath: string): Promise<string> {
     const { data } = await this.supabase
       .storage('medical-records')
       .createSignedUrl(storagePath, 3600); // 1 hour
 
     return data?.signedUrl ?? '';
+  }
+
+  // ============================
+  // DICOM / CD File Storage
+  // ============================
+
+  /**
+   * Upload a DICOM/CD file (ZIP, .dcm) to the dicom-files bucket.
+   * Updates the medical_records row with dicom metadata.
+   * Max file size: 500 MB.
+   */
+  async uploadDicomFile(recordId: string, file: File): Promise<void> {
+    const userId = await this.getUserId();
+    if (!userId) throw new Error('Not authenticated');
+
+    const profileId = this.getProfileId();
+    if (!profileId) throw new Error('No active profile');
+
+    const storagePath = `${userId}/${recordId}/dicom_${file.name}`;
+
+    // Mark as uploading
+    await this.supabase
+      .from('medical_records')
+      .update({
+        dicom_upload_status: 'uploading',
+        dicom_file_size_bytes: file.size,
+      })
+      .eq('id', recordId)
+      .eq('user_id', userId)
+      .eq('profile_id', profileId);
+
+    try {
+      const { error: uploadError } = await this.supabase
+        .storage('dicom-files')
+        .upload(storagePath, file, {
+          contentType: file.type || 'application/octet-stream',
+          upsert: true,
+        });
+
+      if (uploadError) {
+        // Mark as failed
+        await this.supabase
+          .from('medical_records')
+          .update({ dicom_upload_status: 'failed' })
+          .eq('id', recordId)
+          .eq('user_id', userId)
+          .eq('profile_id', profileId);
+        throw uploadError;
+      }
+
+      // Mark as completed
+      await this.supabase
+        .from('medical_records')
+        .update({
+          dicom_storage_path: storagePath,
+          dicom_upload_status: 'completed',
+          dicom_file_size_bytes: file.size,
+        })
+        .eq('id', recordId)
+        .eq('user_id', userId)
+        .eq('profile_id', profileId);
+
+      console.log('[RecordsService] DICOM file uploaded:', storagePath, `(${(file.size / 1024 / 1024).toFixed(1)} MB)`);
+    } catch (err) {
+      console.error('[RecordsService] uploadDicomFile error:', err);
+      throw err;
+    }
+  }
+
+  /**
+   * Get a signed download URL for the DICOM file.
+   * URL valid for 1 hour.
+   */
+  async getDicomFileUrl(dicomStoragePath: string): Promise<string> {
+    const { data } = await this.supabase
+      .storage('dicom-files')
+      .createSignedUrl(dicomStoragePath, 3600); // 1 hour
+
+    return data?.signedUrl ?? '';
+  }
+
+  /**
+   * Delete the DICOM file from storage and clear the record fields.
+   */
+  async deleteDicomFile(recordId: string): Promise<void> {
+    const userId = await this.getUserId();
+    if (!userId) return;
+
+    const profileId = this.getProfileId();
+    if (!profileId) return;
+
+    // Get the current DICOM path
+    const record = await this.loadRecord(recordId);
+    if (record?.dicom_storage_path) {
+      try {
+        await this.supabase.storage('dicom-files').remove([record.dicom_storage_path]);
+      } catch (err) {
+        console.warn('[RecordsService] Failed to delete DICOM file from storage:', err);
+      }
+    }
+
+    // Clear DICOM fields from record
+    await this.supabase
+      .from('medical_records')
+      .update({
+        dicom_storage_path: null,
+        dicom_file_size_bytes: null,
+        dicom_upload_status: null,
+      })
+      .eq('id', recordId)
+      .eq('user_id', userId)
+      .eq('profile_id', profileId);
   }
 
   // ============================
@@ -348,6 +738,14 @@ export class RecordsService {
     }).then(({ data, error }) => {
       if (error) {
         console.error('[RecordsService] Edge function invocation error:', error);
+        // Mark record as failed so polling picks it up instead of stuck "processing"
+        this.supabase
+          .from('medical_records')
+          .update({ processing_status: 'failed', error_message: `Edge function error: ${error.message ?? error}` })
+          .eq('id', record.id!)
+          .eq('user_id', userId)
+          .eq('profile_id', profileId)
+          .then(() => {});
       } else {
         console.log('[RecordsService] Edge function completed:', JSON.stringify(data));
 
@@ -356,7 +754,260 @@ export class RecordsService {
       }
     }).catch((err: unknown) => {
       console.error('[RecordsService] Edge function call failed:', err);
+      // Mark record as failed so it doesn't stay stuck in "processing"
+      this.supabase
+        .from('medical_records')
+        .update({ processing_status: 'failed', error_message: `Invocation failed: ${err instanceof Error ? err.message : String(err)}` })
+        .eq('id', record.id!)
+        .eq('user_id', userId)
+        .eq('profile_id', profileId)
+        .then(() => {});
     });
+  }
+
+  /**
+   * Trigger category-specific AI extraction for non-blood-test reports.
+   * Calls the process-categorized-report edge function.
+   * Fire-and-forget — polling handles status.
+   */
+  async triggerCategorizedProcessing(record: MedicalRecord): Promise<void> {
+    const profileId = this.getProfileId();
+    if (!profileId) return;
+
+    const userId = await this.getUserId();
+    if (!userId) throw new Error('Not authenticated');
+
+    const request = {
+      record_id: record.id!,
+      storage_path: record.storage_path,
+      original_file_name: record.original_file_name,
+      report_category: record.report_category,
+      report_sub_type: record.report_sub_type,
+      situation_tag: record.situation_tag ?? undefined,
+      situation_detail: record.situation_detail ?? undefined,
+      user_id: userId,
+      profile_id: profileId,
+    };
+
+    console.log('[RecordsService] triggerCategorizedProcessing:', JSON.stringify(request));
+
+    // Update status to processing
+    await this.supabase
+      .from('medical_records')
+      .update({
+        processing_status: 'processing',
+        extraction_status: 'processing',
+        error_message: null,
+      })
+      .eq('id', record.id!)
+      .eq('user_id', userId)
+      .eq('profile_id', profileId);
+
+    // Fire-and-forget
+    this.supabase.functions().invoke('process-categorized-report', {
+      body: request,
+    }).then(({ data, error }) => {
+      if (error) {
+        console.error('[RecordsService] Categorized extraction error:', error);
+        // Mark record as failed so polling picks it up
+        this.supabase
+          .from('medical_records')
+          .update({
+            processing_status: 'failed',
+            extraction_status: 'failed',
+            error_message: `Edge function error: ${error.message ?? error}`,
+          })
+          .eq('id', record.id!)
+          .eq('user_id', userId)
+          .eq('profile_id', profileId)
+          .then(() => {});
+      } else {
+        console.log('[RecordsService] Categorized extraction completed:', JSON.stringify(data));
+      }
+    }).catch((err: unknown) => {
+      console.error('[RecordsService] Categorized extraction failed:', err);
+      // Mark record as failed so it doesn't stay stuck in "processing"
+      this.supabase
+        .from('medical_records')
+        .update({
+          processing_status: 'failed',
+          extraction_status: 'failed',
+          error_message: `Invocation failed: ${err instanceof Error ? err.message : String(err)}`,
+        })
+        .eq('id', record.id!)
+        .eq('user_id', userId)
+        .eq('profile_id', profileId)
+        .then(() => {});
+    });
+  }
+
+  // ============================
+  // Smart Upload — Classification + Multi-Record Processing
+  // ============================
+
+  /**
+   * Call the classify-medical-report edge function to detect report types.
+   */
+  async classifyReport(storagePaths: string[], originalFileNames: string[]): Promise<ClassificationResult> {
+    const userId = await this.getUserId();
+    if (!userId) throw new Error('Not authenticated');
+
+    const profileId = this.getProfileId();
+    if (!profileId) throw new Error('No active profile');
+
+    const { data, error } = await this.supabase.functions().invoke('classify-medical-report', {
+      body: {
+        storage_paths: storagePaths,
+        original_file_names: originalFileNames,
+        user_id: userId,
+        profile_id: profileId,
+      },
+    });
+
+    if (error) {
+      console.error('[RecordsService] classifyReport edge function error:', error);
+      return { success: false, is_composite: false, total_pages_detected: 0, sections: [], error: error.message, fallback: true };
+    }
+
+    if (!data?.success) {
+      console.warn('[RecordsService] classifyReport failed:', data?.error);
+      return { success: false, is_composite: false, total_pages_detected: 0, sections: [], error: data?.error, fallback: true };
+    }
+
+    return data as ClassificationResult;
+  }
+
+  /**
+   * Smart Upload: Classify a report, then create N records (one per detected section)
+   * and trigger the correct processing pipeline for each.
+   *
+   * @param files - Already uploaded files
+   * @param storagePaths - Storage paths from uploadFiles()
+   * @param fileHash - Pre-computed file hash
+   * @param fileSizeBytes - Total file size
+   * @param sections - Detected sections from classifyReport()
+   * @param metadata - Shared metadata (report_date, lab_name, situation_tag, etc.)
+   */
+  async processClassifiedSections(
+    storagePaths: string[],
+    originalFileNames: string[],
+    fileHash: string,
+    fileSizeBytes: number,
+    sections: ClassificationSection[],
+    metadata: {
+      report_date?: string | null;
+      lab_name?: string | null;
+      situation_tag?: string | null;
+      situation_detail?: string | null;
+      user_notes?: string | null;
+    },
+  ): Promise<SmartUploadResult> {
+    const userId = await this.getUserId();
+    if (!userId) throw new Error('Not authenticated');
+
+    const profileId = this.getProfileId();
+    if (!profileId) throw new Error('No active profile');
+
+    // Generate upload_session_id for composite reports
+    const uploadSessionId = sections.length > 1 ? crypto.randomUUID() : null;
+
+    // Storage path: JSON array of all paths, or single path
+    const storagePathValue = storagePaths.length === 1
+      ? storagePaths[0]
+      : JSON.stringify(storagePaths);
+
+    const originalFileName = originalFileNames.join(', ');
+    const records: MedicalRecord[] = [];
+
+    for (const section of sections) {
+      const categoryDef = getReportCategory(section.category);
+
+      const record = await this.createRecord({
+        original_file_name: originalFileName,
+        storage_path: storagePathValue,
+        report_date: metadata.report_date,
+        lab_name: metadata.lab_name,
+        situation_tag: metadata.situation_tag as any,
+        situation_detail: metadata.situation_detail,
+        user_notes: metadata.user_notes,
+        report_category: section.category,
+        report_sub_type: section.sub_type,
+        confidence_tier: categoryDef?.confidenceTier ?? 'screening',
+        is_gold_standard: categoryDef?.goldBadge ?? false,
+        extraction_strategy: categoryDef?.extractionStrategy ?? 'generic',
+        feeds_into_organs: categoryDef?.feedsIntoOrgans ?? [],
+        file_hash: fileHash,
+        file_size_bytes: fileSizeBytes,
+        upload_session_id: uploadSessionId,
+      });
+
+      records.push(record);
+
+      // Trigger the appropriate processing pipeline (fire-and-forget)
+      if (section.category === 'blood_test') {
+        this.triggerProcessing(record).catch(err =>
+          console.error('[RecordsService] Smart upload triggerProcessing error:', err),
+        );
+      } else {
+        this.triggerCategorizedProcessing(record).catch(err =>
+          console.error('[RecordsService] Smart upload triggerCategorizedProcessing error:', err),
+        );
+      }
+    }
+
+    console.log(
+      `[RecordsService] Smart upload complete: ${records.length} record(s) created, ` +
+      `session=${uploadSessionId}, categories=[${sections.map(s => s.category).join(', ')}]`,
+    );
+
+    return {
+      records,
+      classification: {
+        success: true,
+        is_composite: sections.length > 1,
+        total_pages_detected: 0,
+        sections,
+      },
+      upload_session_id: uploadSessionId,
+    };
+  }
+
+  /**
+   * Update a record's category (for reclassification).
+   */
+  async updateRecordCategory(
+    recordId: string,
+    category: string,
+    subType: string | null,
+    confidenceTier: string,
+    isGoldStandard: boolean,
+    extractionStrategy: string,
+    feedsIntoOrgans: string[],
+  ): Promise<void> {
+    const profileId = this.getProfileId();
+    if (!profileId) return;
+
+    const userId = await this.getUserId();
+    if (!userId) return;
+
+    const { error } = await this.supabase
+      .from('medical_records')
+      .update({
+        report_category: category,
+        report_sub_type: subType,
+        confidence_tier: confidenceTier,
+        is_gold_standard: isGoldStandard,
+        extraction_strategy: extractionStrategy,
+        feeds_into_organs: feedsIntoOrgans,
+      })
+      .eq('id', recordId)
+      .eq('user_id', userId)
+      .eq('profile_id', profileId);
+
+    if (error) {
+      console.error('[RecordsService] updateRecordCategory error:', error.message);
+      throw error;
+    }
   }
 
   // ============================
