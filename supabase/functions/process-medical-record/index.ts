@@ -14,6 +14,22 @@ const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 // and the 5-series' default adaptive thinking pushed it past the 120s timeout.
 const MODEL = TEXT_MODEL;
 
+// Budget for the extraction model call, shared across retries.
+//
+// This MUST stay below the Supabase Edge Function wall-clock limit (150s Free /
+// 400s Pro) minus post-processing time — catalog matching, ~100 result inserts
+// and the clinical-snapshot update run after the model returns and cost roughly
+// 10-20s. If the worker is killed mid-flight it never writes a status and the
+// record strands in `processing`, which is exactly the failure this guards.
+//
+// Measured: a 116-test comprehensive panel completes end-to-end in ~102s, so
+// 120s is a deliberately thin-but-safe default for the 150s Free ceiling.
+// On Pro, give it real headroom:
+//   npx supabase secrets set EXTRACTION_TIMEOUT_MS=300000
+const EXTRACTION_TIMEOUT_MS = Number(
+  Deno.env.get("EXTRACTION_TIMEOUT_MS") ?? 120_000,
+);
+
 /**
  * Synchronously update the clinical state snapshot after new data is ingested.
  * Non-fatal: errors are logged but don't fail the overall request.
@@ -447,7 +463,7 @@ Deno.serve(async (req: Request) => {
       max_tokens: 32768, // Comprehensive reports can have 50+ tests — need enough output space
       temperature: 0.1, // Low temperature for accurate extraction (dropped on 5-series)
       user_id: user_id,
-      timeout_ms: 120_000, // PDFs need more time — 2 minutes instead of default 55s
+      timeout_ms: EXTRACTION_TIMEOUT_MS, // total budget, shared across retries
       thinking: "disabled", // Bulk extraction: adaptive thinking blew the 120s budget
     });
 

@@ -32,6 +32,11 @@ export interface AICallOptions {
    * Ignored for models where thinking is not on by default.
    */
   thinking?: "default" | "disabled";
+  /**
+   * Total attempts (not extra retries) for transient upstream failures —
+   * 5xx and 429. Defaults to 3. All attempts share the `timeout_ms` budget.
+   */
+  max_attempts?: number;
 }
 
 export interface TokenUsage {
@@ -997,7 +1002,81 @@ async function callOpenAIResponsesAPI(
  * Pass `user_id` in options to enable DB key lookup.
  * Pass `api_key` to override DB lookup with a specific key.
  */
+/**
+ * Retryable failures: transient upstream problems that a second attempt can
+ * plausibly clear. A real 502 from api.anthropic.com killed a report extraction
+ * outright because nothing here retried.
+ *
+ * Deliberately NOT retried:
+ *  - auth_error / model_not_found / json_parse_error — deterministic, a retry
+ *    just burns the budget and hits the same wall.
+ *  - timeout — the attempt already consumed its share of the deadline.
+ */
+function isRetryableError(errorType: ErrorType): boolean {
+  return errorType === "rate_limit" || errorType === "server_error";
+}
+
+/**
+ * Dispatch to a provider with bounded, deadline-aware retries.
+ *
+ * `timeout_ms` is treated as a TOTAL budget across attempts, not per attempt.
+ * That matters: Supabase kills an Edge Function worker at its wall-clock limit
+ * (150s Free / 400s Pro), and a worker killed mid-flight never writes a status,
+ * stranding the record in `processing`. Retrying must never extend total time
+ * beyond what the caller already budgeted for.
+ */
 export async function callOpenRouter(
+  options: AICallOptions,
+): Promise<AIResult> {
+  const totalBudgetMs = options.timeout_ms ?? DEFAULT_TIMEOUT_MS;
+  const maxAttempts = Math.max(1, options.max_attempts ?? 3);
+  const deadline = Date.now() + totalBudgetMs;
+
+  let last: AIResult | null = null;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const remaining = deadline - Date.now();
+    // Under a second left is not enough for a useful attempt.
+    if (remaining < 1_000) break;
+
+    last = await dispatchOnce({ ...options, timeout_ms: remaining });
+
+    if (last.success) return last;
+    if (!isRetryableError(last.error_type)) return last;
+    if (attempt === maxAttempts) break;
+
+    // Exponential backoff with jitter, but never sleep past the deadline.
+    const backoff = Math.min(4_000, 500 * 2 ** (attempt - 1)) + Math.floor(Math.random() * 250);
+    if (Date.now() + backoff >= deadline) break;
+
+    // Don't start an attempt that cannot plausibly finish. The next call needs
+    // roughly what the last one did, so retrying a 100s failure with 20s left
+    // only burns the remainder and replaces an informative 502 with a timeout.
+    const needed = Math.max(1_000, last.latency_ms);
+    if (deadline - Date.now() - backoff < needed) {
+      console.warn(
+        `[AI Router] ${options.model} not retrying — ${deadline - Date.now()}ms left, ` +
+          `last attempt needed ${last.latency_ms}ms.`
+      );
+      break;
+    }
+
+    console.warn(
+      `[AI Router] ${options.model} attempt ${attempt}/${maxAttempts} failed ` +
+        `(${last.error_type}, HTTP ${last.http_status ?? "?"}). Retrying in ${backoff}ms.`
+    );
+    await new Promise((r) => setTimeout(r, backoff));
+  }
+
+  return last ?? {
+    success: false, content: "", model: options.model, usage: null,
+    error: `No attempt made — timeout budget (${totalBudgetMs}ms) already exhausted.`,
+    error_type: "timeout", http_status: null, latency_ms: 0,
+    provider_route: "unknown",
+  };
+}
+
+async function dispatchOnce(
   options: AICallOptions,
 ): Promise<AIResult> {
   const model = options.model;
