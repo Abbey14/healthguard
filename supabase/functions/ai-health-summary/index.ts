@@ -86,8 +86,12 @@ Deno.serve(async (req: Request) => {
         "anthropic-version": "2023-06-01",
       },
       body: JSON.stringify({
-        model: "claude-sonnet-4-20250514",  // Direct Anthropic API — update when sonnet 4.6 model string is available
-        max_tokens: 1024,
+        // Direct Anthropic API (this function bypasses _shared/openrouter.ts).
+        // Do NOT send `temperature` here — the 5-series rejects it with a 400.
+        model: "claude-sonnet-5",
+        // Sonnet 5 runs adaptive thinking by default and those tokens count
+        // against max_tokens, so 1024 could be spent before any text is emitted.
+        max_tokens: 4096,
         messages: [
           {
             role: "user",
@@ -111,7 +115,11 @@ Deno.serve(async (req: Request) => {
     }
 
     const claudeData = await claudeResponse.json();
-    const rawText = claudeData.content?.[0]?.text ?? "";
+    // Join every text block. content[0] is a THINKING block on the 5-series,
+    // which has no `.text` — indexing [0] alone would silently yield "".
+    const rawText = (claudeData.content ?? [])
+      .map((c: { text?: string }) => c.text ?? "")
+      .join("");
 
     // Parse the structured response
     const parsed = parseClaudeResponse(rawText);

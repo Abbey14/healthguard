@@ -32,7 +32,7 @@ function corsError(message: string, status = 500): Response {
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const MULTI_MODEL_ENABLED = false;
-const SINGLE_MODEL = "anthropic/claude-sonnet-4.6";
+const SINGLE_MODEL = "anthropic/claude-sonnet-5";
 
 // ========== TYPES ==========
 interface TierAssessment {
@@ -220,7 +220,7 @@ Direction: ${matchedThreshold.direction}
 Indian context: ${matchedThreshold.indian_context ?? "None"}`
         : "No specific thresholds in database. Use clinical judgment.";
 
-      const systemPrompt = `You are a preventive medicine specialist at HealthGuard, a preventive health platform in India. Assess the treatment tier for diagnostic findings.
+      const systemPrompt = `You are a preventive medicine specialist at DocAway, a preventive health platform in India. Assess the treatment tier for diagnostic findings.
 
 ${getModelJsonInstruction(SINGLE_MODEL)}`;
 
@@ -276,6 +276,7 @@ Return ONLY this JSON:
         temperature: 0.2,
         max_tokens: 1000,
         timeout_ms: 30_000,
+        user_id: userId,
       });
 
       if (result.success && result.content) {

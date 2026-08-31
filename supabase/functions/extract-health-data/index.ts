@@ -1,16 +1,15 @@
 // supabase/functions/extract-health-data/index.ts
 // Deno Edge Function — AI Health Data Extraction from conversations
 // Silently extracts structured health facts from doctor-user exchanges
-// Uses Gemini 3 Flash via OpenRouter for fast, cheap JSON extraction
+// Uses Gemini 3 Flash via direct API for fast, cheap JSON extraction
 // Deploy: supabase functions deploy extract-health-data --no-verify-jwt
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
-
-const OPENROUTER_API_KEY = Deno.env.get("OPENROUTER_API_KEY");
+import { callOpenRouter } from "../_shared/openrouter.ts";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const EXTRACTION_MODEL = "google/gemini-3-flash-preview";
+const EXTRACTION_MODEL = "google/gemini-3.7-flash";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -449,14 +448,6 @@ Deno.serve(async (req: Request) => {
   const supabaseAdmin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 
   try {
-    if (!OPENROUTER_API_KEY) {
-      console.error("[extract-health-data] OPENROUTER_API_KEY not set");
-      return new Response(
-        JSON.stringify({ success: false, error: "API key not configured" }),
-        { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 200 },
-      );
-    }
-
     const body: ExtractionRequest = await req.json();
     const {
       user_message,
@@ -503,37 +494,21 @@ Deno.serve(async (req: Request) => {
 
     console.log(`[extract-health-data] Sending to ${EXTRACTION_MODEL}`);
 
-    // Call AI via OpenRouter
-    const openRouterResponse = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": `Bearer ${OPENROUTER_API_KEY}`,
-        "HTTP-Referer": "https://healthguard.app",
-        "X-Title": "HealthGuard Data Extraction",
-      },
-      body: JSON.stringify({
-        model: EXTRACTION_MODEL,
-        messages: [{ role: "user", content: prompt }],
-        max_tokens: 4096,
-        temperature: 0.1,
-      }),
+    // Call AI via direct provider routing
+    const aiResult = await callOpenRouter({
+      model: EXTRACTION_MODEL,
+      messages: [{ role: "user", content: prompt }],
+      max_tokens: 4096,
+      temperature: 0.1,
+      user_id: user_id,
     });
 
-    if (!openRouterResponse.ok) {
-      const errText = await openRouterResponse.text();
-      console.error(`[extract-health-data] OpenRouter error (${openRouterResponse.status}):`, errText);
-      throw new Error(`AI extraction failed: ${errText.substring(0, 200)}`);
+    if (!aiResult.success) {
+      console.error(`[extract-health-data] AI error:`, aiResult.error);
+      throw new Error(aiResult.error || "AI extraction failed");
     }
 
-    const responseData = await openRouterResponse.json();
-
-    if (responseData.error) {
-      console.error("[extract-health-data] OpenRouter returned error:", JSON.stringify(responseData.error));
-      throw new Error(`AI extraction error: ${responseData.error.message ?? JSON.stringify(responseData.error)}`);
-    }
-
-    const rawContent = responseData.choices?.[0]?.message?.content ?? "";
+    const rawContent = aiResult.content;
     console.log(`[extract-health-data] AI response length: ${rawContent.length} chars`);
     console.log(`[extract-health-data] AI raw response: ${rawContent.substring(0, 500)}`);
 

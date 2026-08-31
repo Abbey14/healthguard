@@ -5,9 +5,9 @@
 // Called by frontend in sequence: 8 sequential calls, one per specialist.
 // Each call completes in 15-25 seconds.
 
-// SINGLE MODEL MODE — use only Claude Opus for reliability within Supabase free tier
+// SINGLE MODEL MODE — use GPT-5.2 via OpenAI Direct API for reliability
 const MULTI_MODEL_ENABLED = false;
-const SINGLE_MODEL = "anthropic/claude-opus-4.6";
+const SINGLE_MODEL = "openai/gpt-5.6-sol";
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
@@ -19,7 +19,7 @@ import {
   buildSpecialistUserPrompt,
   type PatientContext,
 } from "../_shared/prompt-builder.ts";
-import { buildBodyCompSection, buildWearableSection, buildLifestyleSection, buildAdherenceSection, buildBiomarkerTrendSection, buildMedicationAdherenceSection, buildCGMSection, buildCycleSection, buildAllergyFamilySurgicalSection } from "../_shared/build-patient-context.ts";
+import { buildBodyCompSection, buildWearableSection, buildLifestyleSection, buildAdherenceSection, buildBiomarkerTrendSection, buildMedicationAdherenceSection, buildCGMSection, buildCycleSection, buildAllergyFamilySurgicalSection, buildNutritionSection } from "../_shared/build-patient-context.ts";
 import type {
   SpecialistOutput,
   SpecialistDefinition,
@@ -121,9 +121,10 @@ Deno.serve(async (req: Request) => {
           (responses, modelIds) => buildSpecialistConsensus(responses, modelIds),
           {
             temperature: 0.3,
-            max_tokens: 4096,
-            timeout_ms: 50_000,
+            max_tokens: 8192,
+            timeout_ms: 90_000,
             models: MULTI_MODEL_ENABLED ? undefined : [SINGLE_MODEL],
+            user_id: user_id,
           },
         );
 
@@ -131,7 +132,6 @@ Deno.serve(async (req: Request) => {
         for (const resp of votingResult.individual_responses) {
           supabaseAdmin.from("voting_audit_log").insert({
             diagnostic_report_id: report_id,
-            profile_id: effectiveProfileId,
             specialist_type: spec.type,
             model_id: resp.model_id,
             raw_response: resp.raw_content.substring(0, 50000),
@@ -300,7 +300,7 @@ async function loadPatientContext(
   medicalRecordId: string,
   profileId: string,
 ): Promise<PatientContext> {
-  const [profileRes, medsRes, eventsRes, resultsRes, reportRes, bodyCompCtx, wearableCtx, lifestyleCtx, adherenceCtx, biomarkerTrendCtx, medAdherenceCtx, cgmCtx, cycleCtx, allergyFamilySurgicalCtx] = await Promise.all([
+  const [profileRes, medsRes, eventsRes, resultsRes, reportRes, bodyCompCtx, wearableCtx, lifestyleCtx, adherenceCtx, biomarkerTrendCtx, medAdherenceCtx, cgmCtx, cycleCtx, allergyFamilySurgicalCtx, nutritionCtx] = await Promise.all([
     supabaseAdmin.from("user_profiles").select("*").eq("id", userId).eq("profile_id", profileId).single(),
     supabaseAdmin
       .from("medications_tracker")
@@ -335,10 +335,11 @@ async function loadPatientContext(
     buildCGMSection(supabaseAdmin, userId, profileId).catch(() => ""),
     buildCycleSection(supabaseAdmin, userId, profileId).catch(() => ""),
     buildAllergyFamilySurgicalSection(supabaseAdmin, userId, profileId).catch(() => ""),
+    buildNutritionSection(supabaseAdmin, userId, profileId).catch(() => ""),
   ]);
 
   // Combine new context sections into a single string for the PatientContext
-  const extraContext = [medAdherenceCtx, cgmCtx, cycleCtx, allergyFamilySurgicalCtx].filter(Boolean).join("\n\n");
+  const extraContext = [medAdherenceCtx, cgmCtx, cycleCtx, allergyFamilySurgicalCtx, nutritionCtx].filter(Boolean).join("\n\n");
 
   return {
     profile: profileRes.data ?? {},

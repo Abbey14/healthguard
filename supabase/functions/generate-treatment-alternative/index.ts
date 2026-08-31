@@ -33,7 +33,7 @@ function corsError(message: string, status = 500): Response {
 // ========== CONFIG ==========
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const SINGLE_MODEL = "anthropic/claude-sonnet-4.6"; // Cheaper/faster for alternatives
+const SINGLE_MODEL = "anthropic/claude-sonnet-5"; // Cheaper/faster for alternatives
 
 // ========== DECLINE REASON CONTEXT ==========
 const DECLINE_REASON_CONTEXT: Record<string, string> = {
@@ -103,7 +103,7 @@ Deno.serve(async (req: Request) => {
       ? (DECLINE_REASON_CONTEXT[decline_reason] ?? DECLINE_REASON_CONTEXT["other"])
       : "Generate varied alternatives with different approaches.";
 
-    const systemPrompt = `You are a treatment specialist at HealthGuard, a PREVENTIVE health platform in India. A patient has DECLINED a ${item_type} recommendation and needs alternatives.
+    const systemPrompt = `You are a treatment specialist at DocAway, a PREVENTIVE health platform in India. A patient has DECLINED a ${item_type} recommendation and needs alternatives.
 
 ${reasonContext}
 
@@ -172,6 +172,7 @@ ${outputSchema}`;
       temperature: 0.4,
       max_tokens: 1500,
       timeout_ms: 30_000,
+      user_id: plan.user_id,
     });
 
     if (result.success && result.content) {

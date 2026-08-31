@@ -5,6 +5,7 @@
 // ============================================
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "jsr:@supabase/supabase-js@2";
 import { callOpenRouter, estimateCost, getModelJsonInstruction } from "../_shared/openrouter.ts";
 import { extractJSON } from "../_shared/json-parser.ts";
 
@@ -28,7 +29,7 @@ function corsError(message: string, status = 500): Response {
 }
 
 // ========== CONFIG ==========
-const MODEL = "anthropic/claude-sonnet-4.6";
+const MODEL = "anthropic/claude-sonnet-5";
 
 // ========== Types ==========
 interface PubMedPaper {
@@ -50,6 +51,20 @@ Deno.serve(async (req: Request) => {
   }
 
   const startTime = Date.now();
+
+  // Extract user_id from auth header for smart routing
+  let userId: string | undefined;
+  try {
+    const authHeader = req.headers.get("Authorization");
+    if (authHeader) {
+      const { data: { user } } = await createClient(
+        Deno.env.get("SUPABASE_URL")!,
+        Deno.env.get("SUPABASE_ANON_KEY")!,
+        { global: { headers: { Authorization: authHeader } } },
+      ).auth.getUser();
+      userId = user?.id;
+    }
+  } catch { /* fallback to no user_id */ }
 
   try {
     const body = await req.json();
@@ -102,7 +117,7 @@ MeSH: ${p.mesh_terms.slice(0, 5).join(", ") || "N/A"}`;
       })
       .join("\n\n");
 
-    const systemPrompt = `You are a medical research analyst at HealthGuard, synthesizing PubMed research papers for an Indian patient. Your synthesis must be:
+    const systemPrompt = `You are a medical research analyst at DocAway, synthesizing PubMed research papers for an Indian patient. Your synthesis must be:
 1. Evidence-based — cite specific papers by PMID
 2. Practical — focus on actionable insights
 3. Honest — clearly state evidence strength and limitations
@@ -209,6 +224,7 @@ When providing personalized interpretation, reference specific findings that are
       temperature: 0.3,
       max_tokens: 4000,
       timeout_ms: 60_000,
+      user_id: userId,
     });
 
     if (!result.success || !result.content) {

@@ -6,7 +6,7 @@ import { handleCors, jsonResponse, errorResponse } from "../_shared/cors.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const MODEL = "google/gemini-3-flash-preview";
+const MODEL = "google/gemini-3.7-flash";
 
 // ============================
 // System Prompt
@@ -275,6 +275,7 @@ Deno.serve(async (req: Request) => {
         ],
         temperature: 0.2,
         max_tokens: 4096,
+        user_id,
       });
 
       if (result.success) {

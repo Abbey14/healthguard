@@ -1,41 +1,57 @@
 // ============================
-// OpenRouter API Wrapper
+// AI API Wrapper — Direct Provider Routing
+// Routes to Anthropic, Google AI, or OpenAI directly based on model prefix.
+// All calls go to provider APIs directly (Anthropic, Google AI, OpenAI).
 // ============================
 
-const OPENROUTER_API_KEY = Deno.env.get("OPENROUTER_API_KEY");
-const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
 const DEFAULT_TIMEOUT_MS = 55_000; // 55 seconds per model call
 
-export interface OpenRouterMessage {
+// ============================
+// Canonical interface names (new)
+// ============================
+
+export interface AIMessage {
   role: "system" | "user" | "assistant";
-  content: string;
+  content: string | any[]; // string or multimodal content array
 }
 
-export interface OpenRouterOptions {
+export interface AICallOptions {
   model: string;
-  messages: OpenRouterMessage[];
+  messages: AIMessage[];
   temperature?: number;
   max_tokens?: number;
   timeout_ms?: number;
   api_key?: string; // Optional override — uses env var if not provided
+  user_id?: string; // Used to look up direct API keys from DB
 }
 
-export interface OpenRouterUsage {
+export interface TokenUsage {
   prompt_tokens: number;
   completion_tokens: number;
   total_tokens: number;
 }
 
-export interface OpenRouterResult {
+export interface AIResult {
   success: boolean;
   content: string;
   model: string;
-  usage: OpenRouterUsage | null;
+  usage: TokenUsage | null;
   error: string | null;
   error_type: ErrorType;
   http_status: number | null;
   latency_ms: number;
+  provider_route?: string; // "anthropic_direct" | "google_ai" | "openai_direct" | "openai_responses"
 }
+
+// ============================
+// Backward-compatible aliases (legacy names)
+// ============================
+export type OpenRouterMessage = AIMessage;
+export type OpenRouterOptions = AICallOptions;
+export type OpenRouterUsage = TokenUsage;
+export type OpenRouterResult = AIResult;
 
 export type ErrorType =
   | "success"
@@ -48,25 +64,30 @@ export type ErrorType =
   | "server_error"
   | "unknown";
 
-// Cost per million tokens (input, output) for each model — updated Feb 2026
+// Cost per million tokens (input, output) for each model — updated Aug 2026
 export const MODEL_COSTS: Record<string, { input: number; output: number }> = {
   // Anthropic
-  "anthropic/claude-opus-4.6":     { input: 5.0,   output: 25.0 },
-  "anthropic/claude-sonnet-4.6":   { input: 3.0,   output: 15.0 },
+  "anthropic/claude-opus-5":       { input: 5.0,   output: 25.0 },
+  "anthropic/claude-sonnet-5":     { input: 2.0,   output: 10.0 },
+  "anthropic/claude-opus-4.6":     { input: 5.0,   output: 25.0 },  // Legacy
+  "anthropic/claude-sonnet-4.6":   { input: 3.0,   output: 15.0 },  // Legacy
   "anthropic/claude-sonnet-4.5":   { input: 3.0,   output: 15.0 },  // Legacy
   "anthropic/claude-haiku-4.5":    { input: 1.0,   output: 5.0 },
   "anthropic/claude-sonnet-4":     { input: 3.0,   output: 15.0 },
   "anthropic/claude-opus-4.5":     { input: 5.0,   output: 25.0 },
   "anthropic/claude-opus-4":       { input: 15.0,  output: 75.0 },
   // OpenAI
-  "openai/gpt-5.2":               { input: 1.75,  output: 14.0 },
+  "openai/gpt-5.6-sol":            { input: 4.0,   output: 20.0 },
+  "openai/gpt-5.2":               { input: 1.75,  output: 14.0 },  // Legacy
+  "openai/gpt-5.2-pro":           { input: 21.0,  output: 168.0 },
   "openai/gpt-5":                  { input: 1.25,  output: 10.0 },
   "openai/o3":                     { input: 2.0,   output: 8.0 },
   "openai/o4-mini":                { input: 1.10,  output: 4.40 },
   "openai/gpt-4o":                 { input: 2.50,  output: 10.0 },
   // Google
-  "google/gemini-3-pro-preview":   { input: 2.0,   output: 12.0 },
-  "google/gemini-3-flash-preview": { input: 0.50,  output: 3.0 },
+  "google/gemini-3.1-pro-preview": { input: 2.0,   output: 12.0 },
+  "google/gemini-3.7-flash":       { input: 1.50,  output: 7.50 },  // free until 2026-12-31
+  "google/gemini-3-flash-preview": { input: 0.50,  output: 3.0 },   // Legacy
   "google/gemini-2.5-pro":         { input: 1.25,  output: 10.0 },
   "google/gemini-2.5-flash":       { input: 0.15,  output: 0.60 },
   // Z.ai
@@ -79,7 +100,7 @@ export const MODEL_COSTS: Record<string, { input: number; output: number }> = {
  */
 export function estimateCost(
   modelId: string,
-  usage: OpenRouterUsage | null,
+  usage: TokenUsage | null,
 ): number {
   if (!usage) return 0;
   const costs = MODEL_COSTS[modelId];
@@ -141,7 +162,7 @@ export async function logAIUsage(
     user_id: string;
     profile_id: string;
     function_name: string;
-    result: OpenRouterResult;
+    result: AIResult;
   },
 ): Promise<void> {
   try {
@@ -153,6 +174,7 @@ export async function logAIUsage(
       profile_id,
       function_name,
       model_id: result.model,
+      provider_route: result.provider_route || "unknown",
       input_tokens: result.usage?.prompt_tokens ?? 0,
       output_tokens: result.usage?.completion_tokens ?? 0,
       total_tokens: result.usage?.total_tokens ?? 0,
@@ -166,51 +188,200 @@ export async function logAIUsage(
   }
 }
 
-/**
- * Call OpenRouter — single attempt.
- */
-export async function callOpenRouter(
-  options: OpenRouterOptions,
-): Promise<OpenRouterResult> {
-  const startTime = Date.now();
-  const timeoutMs = options.timeout_ms ?? DEFAULT_TIMEOUT_MS;
+// ============================
+// Direct API Key Cache (per-request lifecycle)
+// Avoids multiple DB lookups within the same edge function invocation
+// ============================
+const _keyCache = new Map<string, string | null>();
 
-  const apiKey = options.api_key || OPENROUTER_API_KEY;
-
-  if (!apiKey) {
-    return {
-      success: false,
-      content: "",
-      model: options.model,
-      usage: null,
-      error: "OPENROUTER_API_KEY not configured",
-      error_type: "auth_error",
-      http_status: null,
-      latency_ms: Date.now() - startTime,
-    };
+async function getUserDirectKey(
+  keyName: "google_ai" | "anthropic" | "openai",
+  userId?: string,
+): Promise<string | null> {
+  if (!userId) {
+    console.log(`[AI Router] getUserDirectKey(${keyName}): no userId, skipping DB lookup`);
+    return null;
   }
 
+  const cacheKey = `${userId}:${keyName}`;
+  if (_keyCache.has(cacheKey)) return _keyCache.get(cacheKey)!;
+
+  try {
+    const supabaseUrl = Deno.env.get("SUPABASE_URL");
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (!supabaseUrl || !serviceKey) {
+      console.error(`[AI Router] Missing SUPABASE_URL or SERVICE_ROLE_KEY for DB key lookup`);
+      return null;
+    }
+
+    const supabaseAdmin = createClient(supabaseUrl, serviceKey);
+
+    // 1. Try user-specific key
+    const { data, error: userKeyError } = await supabaseAdmin
+      .from("user_api_keys")
+      .select("key_value")
+      .eq("user_id", userId)
+      .eq("key_name", keyName)
+      .eq("is_active", true)
+      .maybeSingle();
+
+    if (userKeyError) {
+      console.warn(`[AI Router] getUserDirectKey(${keyName}) user key lookup error:`, userKeyError.message);
+    }
+
+    if (data?.key_value) {
+      console.log(`[AI Router] Found user-specific ${keyName} key for user ${userId.substring(0, 8)}`);
+      _keyCache.set(cacheKey, data.key_value);
+      return data.key_value;
+    }
+
+    // 2. Fallback: find ANY active key for this provider (family/shared account support)
+    //    This allows family members who share profiles to use the primary account's API keys.
+    const { data: fallbackKey, error: fallbackError } = await supabaseAdmin
+      .from("user_api_keys")
+      .select("key_value")
+      .eq("key_name", keyName)
+      .eq("is_active", true)
+      .limit(1)
+      .maybeSingle();
+
+    if (fallbackError) {
+      console.warn(`[AI Router] getUserDirectKey(${keyName}) fallback key lookup error:`, fallbackError.message);
+    }
+
+    const key = fallbackKey?.key_value || null;
+    if (key) {
+      console.log(`[AI Router] Using fallback ${keyName} key (family account) for user ${userId.substring(0, 8)}`);
+    } else {
+      console.log(`[AI Router] No ${keyName} key found in DB for user ${userId.substring(0, 8)} (no user key, no fallback)`);
+    }
+    _keyCache.set(cacheKey, key);
+    return key;
+  } catch (err) {
+    console.error(`[AI Router] getUserDirectKey(${keyName}) exception:`, err instanceof Error ? err.message : String(err));
+    _keyCache.set(cacheKey, null);
+    return null;
+  }
+}
+
+/**
+ * Whether an Anthropic model still accepts the `temperature` sampling parameter.
+ *
+ * Anthropic removed it on the 5-series (Opus 5, Sonnet 5, Fable 5) and on
+ * Opus 4.7/4.8. Sending it to those models returns:
+ *   400 invalid_request_error — "`temperature` is deprecated for this model."
+ * 4.6 and older still accept it.
+ *
+ * @param anthropicModel Post-conversion ID, e.g. "claude-sonnet-4-6", "claude-opus-5".
+ */
+function anthropicAcceptsTemperature(anthropicModel: string): boolean {
+  const m = anthropicModel.match(/^claude-[a-z]+-(\d+)(?:-(\d+))?/);
+  if (!m) return true; // unrecognised shape (e.g. dated IDs) — preserve old behaviour
+  const major = Number(m[1]);
+  const minor = m[2] === undefined ? 0 : Number(m[2]);
+  if (major >= 5) return false;                 // Opus 5 / Sonnet 5 / Fable 5
+  if (major === 4 && minor >= 7) return false;  // Opus 4.7 / 4.8
+  return true;
+}
+
+// ============================
+// Anthropic Direct API Call
+// ============================
+
+async function callAnthropicDirect(
+  options: AICallOptions,
+  apiKey: string,
+): Promise<AIResult> {
+  const startTime = Date.now();
+  const timeoutMs = options.timeout_ms ?? DEFAULT_TIMEOUT_MS;
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
-    const modelParams = getModelSpecificParams(options.model);
+    // Convert model ID: "anthropic/claude-sonnet-4.6" → "claude-sonnet-4-6"
+    // Our model IDs use dots in versions (4.6) but Anthropic API uses hyphens (4-6)
+    const anthropicModel = options.model
+      .replace("anthropic/", "")
+      .replace(/(\d+)\.(\d+)/g, "$1-$2");
 
-    const response = await fetch(OPENROUTER_URL, {
+    // Separate system message from conversation messages
+    let systemPrompt: string | undefined;
+    const messages: Array<{ role: string; content: any }> = [];
+
+    for (const msg of options.messages) {
+      if (msg.role === "system") {
+        // Anthropic uses a separate system field, not a system message
+        systemPrompt = typeof msg.content === "string" ? msg.content : JSON.stringify(msg.content);
+      } else {
+        // Handle multimodal content (images)
+        if (Array.isArray(msg.content)) {
+          const anthropicContent: any[] = [];
+          for (const part of msg.content) {
+            if (part.type === "text") {
+              anthropicContent.push({ type: "text", text: part.text });
+            } else if (part.type === "image_url" && part.image_url?.url) {
+              // Convert standard image format to Anthropic format
+              const url = part.image_url.url;
+              if (url.startsWith("data:")) {
+                const match = url.match(/^data:(.*?);base64,(.*)$/);
+                if (match) {
+                  const mimeType = match[1];
+                  // PDFs use "document" type, images use "image" type
+                  if (mimeType === "application/pdf") {
+                    anthropicContent.push({
+                      type: "document",
+                      source: {
+                        type: "base64",
+                        media_type: mimeType,
+                        data: match[2],
+                      },
+                    });
+                  } else {
+                    anthropicContent.push({
+                      type: "image",
+                      source: {
+                        type: "base64",
+                        media_type: mimeType,
+                        data: match[2],
+                      },
+                    });
+                  }
+                }
+              }
+            }
+          }
+          messages.push({ role: msg.role, content: anthropicContent });
+        } else {
+          messages.push({ role: msg.role, content: msg.content });
+        }
+      }
+    }
+
+    const body: any = {
+      model: anthropicModel,
+      max_tokens: options.max_tokens ?? 4096,
+      messages,
+    };
+
+    if (systemPrompt) {
+      body.system = systemPrompt;
+    }
+
+    // Anthropic removed the `temperature` sampling parameter on the 5-series
+    // (and Opus 4.7+). Sending it returns HTTP 400:
+    //   "`temperature` is deprecated for this model."
+    if (options.temperature !== undefined && anthropicAcceptsTemperature(anthropicModel)) {
+      body.temperature = options.temperature;
+    }
+
+    const response = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${apiKey}`,
+        "x-api-key": apiKey,
         "Content-Type": "application/json",
-        "HTTP-Referer": "https://healthguard.app",
-        "X-Title": "HealthGuard Diagnostic Engine",
+        "anthropic-version": "2023-06-01",
       },
-      body: JSON.stringify({
-        model: options.model,
-        messages: options.messages,
-        temperature: options.temperature ?? 0.3,
-        max_tokens: options.max_tokens ?? 4096,
-        ...modelParams,
-      }),
+      body: JSON.stringify(body),
       signal: controller.signal,
     });
 
@@ -224,21 +395,21 @@ export async function callOpenRouter(
         content: "",
         model: options.model,
         usage: null,
-        error: `HTTP ${response.status}: ${errorBody.substring(0, 500)}`,
+        error: `Anthropic HTTP ${response.status}: ${errorBody.substring(0, 500)}`,
         error_type: errorType,
         http_status: response.status,
         latency_ms: Date.now() - startTime,
+        provider_route: "anthropic_direct",
       };
     }
 
     const data = await response.json();
-
-    const content = data?.choices?.[0]?.message?.content ?? "";
-    const usage: OpenRouterUsage | null = data?.usage
+    const content = data.content?.map((c: any) => c.text || "").join("") || "";
+    const usage: TokenUsage | null = data.usage
       ? {
-          prompt_tokens: data.usage.prompt_tokens ?? 0,
-          completion_tokens: data.usage.completion_tokens ?? 0,
-          total_tokens: data.usage.total_tokens ?? 0,
+          prompt_tokens: data.usage.input_tokens ?? 0,
+          completion_tokens: data.usage.output_tokens ?? 0,
+          total_tokens: (data.usage.input_tokens ?? 0) + (data.usage.output_tokens ?? 0),
         }
       : null;
 
@@ -246,29 +417,30 @@ export async function callOpenRouter(
       return {
         success: false,
         content: "",
-        model: data?.model ?? options.model,
+        model: options.model,
         usage,
         error: "Empty response content",
         error_type: "empty_response",
         http_status: 200,
         latency_ms: Date.now() - startTime,
+        provider_route: "anthropic_direct",
       };
     }
 
     return {
       success: true,
       content,
-      model: data?.model ?? options.model,
+      model: options.model,
       usage,
       error: null,
       error_type: "success",
       http_status: 200,
       latency_ms: Date.now() - startTime,
+      provider_route: "anthropic_direct",
     };
   } catch (err: unknown) {
     clearTimeout(timeoutId);
-    const isTimeout =
-      err instanceof DOMException && err.name === "AbortError";
+    const isTimeout = err instanceof DOMException && err.name === "AbortError";
     return {
       success: false,
       content: "",
@@ -280,6 +452,599 @@ export async function callOpenRouter(
       error_type: isTimeout ? "timeout" : "unknown",
       http_status: null,
       latency_ms: Date.now() - startTime,
+      provider_route: "anthropic_direct",
     };
   }
+}
+
+// ============================
+// Google AI Direct API Call
+// ============================
+
+async function callGoogleAIDirect(
+  options: AICallOptions,
+  apiKey: string,
+): Promise<AIResult> {
+  const startTime = Date.now();
+  const timeoutMs = options.timeout_ms ?? DEFAULT_TIMEOUT_MS;
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    // Convert model ID: "google/gemini-3.7-flash" → "gemini-3.7-flash"
+    const geminiModel = options.model.replace("google/", "");
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${apiKey}`;
+
+    // Build Gemini request format
+    let systemInstruction: any = undefined;
+    const contents: any[] = [];
+
+    for (const msg of options.messages) {
+      if (msg.role === "system") {
+        systemInstruction = {
+          parts: [{ text: typeof msg.content === "string" ? msg.content : JSON.stringify(msg.content) }],
+        };
+      } else {
+        const parts: any[] = [];
+
+        if (Array.isArray(msg.content)) {
+          for (const part of msg.content) {
+            if (part.type === "text") {
+              parts.push({ text: part.text });
+            } else if (part.type === "image_url" && part.image_url?.url) {
+              const imgUrl = part.image_url.url;
+              if (imgUrl.startsWith("data:")) {
+                const match = imgUrl.match(/^data:(.*?);base64,(.*)$/);
+                if (match) {
+                  parts.push({
+                    inline_data: {
+                      mime_type: match[1],
+                      data: match[2],
+                    },
+                  });
+                }
+              }
+            }
+          }
+        } else {
+          parts.push({ text: msg.content as string });
+        }
+
+        contents.push({
+          role: msg.role === "assistant" ? "model" : "user",
+          parts,
+        });
+      }
+    }
+
+    const body: any = {
+      contents,
+      generationConfig: {
+        maxOutputTokens: options.max_tokens ?? 4096,
+        temperature: options.temperature ?? 0.3,
+      },
+    };
+
+    if (systemInstruction) {
+      body.systemInstruction = systemInstruction;
+    }
+
+    // Log content types for debugging multimodal requests
+    const partTypes = contents.flatMap((c: any) => (c.parts || []).map((p: any) => p.text ? 'text' : p.inline_data ? `inline_data(${p.inline_data.mime_type})` : 'unknown'));
+    console.log(`[Google AI] Request: model=${geminiModel}, parts=[${partTypes.join(', ')}], payload_size=${JSON.stringify(body).length} chars`);
+
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+
+    clearTimeout(timeoutId);
+
+    if (!response.ok) {
+      const errorBody = await response.text().catch(() => "Unknown error");
+      console.error(`[Google AI] Error response: status=${response.status}, body=${errorBody.substring(0, 1000)}`);
+      const errorType = classifyError(response.status, errorBody, false);
+      return {
+        success: false,
+        content: "",
+        model: options.model,
+        usage: null,
+        error: `Google AI HTTP ${response.status}: ${errorBody.substring(0, 500)}`,
+        error_type: errorType,
+        http_status: response.status,
+        latency_ms: Date.now() - startTime,
+        provider_route: "google_ai",
+      };
+    }
+
+    const data = await response.json();
+    const content = data.candidates?.[0]?.content?.parts?.[0]?.text || "";
+    const usageMeta = data.usageMetadata || {};
+    const usage: TokenUsage = {
+      prompt_tokens: usageMeta.promptTokenCount || 0,
+      completion_tokens: usageMeta.candidatesTokenCount || 0,
+      total_tokens: (usageMeta.promptTokenCount || 0) + (usageMeta.candidatesTokenCount || 0),
+    };
+
+    if (!content) {
+      return {
+        success: false,
+        content: "",
+        model: options.model,
+        usage,
+        error: "Empty response content",
+        error_type: "empty_response",
+        http_status: 200,
+        latency_ms: Date.now() - startTime,
+        provider_route: "google_ai",
+      };
+    }
+
+    return {
+      success: true,
+      content,
+      model: options.model,
+      usage,
+      error: null,
+      error_type: "success",
+      http_status: 200,
+      latency_ms: Date.now() - startTime,
+      provider_route: "google_ai",
+    };
+  } catch (err: unknown) {
+    clearTimeout(timeoutId);
+    const isTimeout = err instanceof DOMException && err.name === "AbortError";
+    return {
+      success: false,
+      content: "",
+      model: options.model,
+      usage: null,
+      error: isTimeout
+        ? `Timeout after ${timeoutMs}ms`
+        : `${err instanceof Error ? err.message : String(err)}`,
+      error_type: isTimeout ? "timeout" : "unknown",
+      http_status: null,
+      latency_ms: Date.now() - startTime,
+      provider_route: "google_ai",
+    };
+  }
+}
+
+// ============================
+// OpenAI Direct API Call
+// ============================
+
+async function callOpenAIDirect(
+  options: AICallOptions,
+  apiKey: string,
+): Promise<AIResult> {
+  const startTime = Date.now();
+  const timeoutMs = options.timeout_ms ?? DEFAULT_TIMEOUT_MS;
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    // Convert model ID: "openai/gpt-4o" → "gpt-4o"
+    const openaiModel = options.model.replace("openai/", "");
+
+    // Detect if this is a GPT-5+ or reasoning model that requires max_output_tokens
+    const isNewModel = openaiModel.startsWith("gpt-5") || openaiModel.startsWith("o1") || openaiModel.startsWith("o3") || openaiModel.startsWith("o4");
+
+    // Build messages array (OpenAI Chat Completions format)
+    const messages: Array<{ role: string; content: any }> = [];
+
+    for (const msg of options.messages) {
+      if (Array.isArray(msg.content)) {
+        // Handle multimodal content (images) — standard OpenAI vision format
+        const openaiContent: any[] = [];
+        for (const part of msg.content) {
+          if (part.type === "text") {
+            openaiContent.push({ type: "text", text: part.text });
+          } else if (part.type === "image_url" && part.image_url?.url) {
+            openaiContent.push({
+              type: "image_url",
+              image_url: { url: part.image_url.url },
+            });
+          }
+        }
+        messages.push({ role: msg.role, content: openaiContent });
+      } else {
+        messages.push({ role: msg.role, content: msg.content });
+      }
+    }
+
+    const maxTokens = options.max_tokens ?? 4096;
+    const body: any = {
+      model: openaiModel,
+      messages,
+    };
+
+    // Chat Completions API parameter names differ by model:
+    // - GPT-5+ / reasoning models: max_completion_tokens (NOT max_output_tokens, NOT max_tokens)
+    // - Older models (gpt-4o etc.): max_tokens
+    if (isNewModel) {
+      body.max_completion_tokens = maxTokens;
+    } else {
+      body.max_tokens = maxTokens;
+    }
+
+    // GPT-5+ and reasoning models do NOT support temperature parameter
+    // Only the default (1) is accepted; sending any other value causes an error
+    if (!isNewModel && options.temperature !== undefined) {
+      body.temperature = options.temperature;
+    }
+
+    // Enable JSON mode for OpenAI models when the system prompt asks for JSON
+    const systemMsg = options.messages.find(m => m.role === "system");
+    const systemText = typeof systemMsg?.content === "string" ? systemMsg.content : "";
+    if (systemText.toLowerCase().includes("json") || systemText.includes("Return ONLY")) {
+      body.response_format = { type: "json_object" };
+    }
+
+    console.log(`[OpenAI Direct] Sending to /v1/chat/completions: model=${openaiModel}, messages=${messages.length}, isNewModel=${isNewModel}, max_completion_tokens=${body.max_completion_tokens || 'N/A'}, max_tokens=${body.max_tokens || 'N/A'}, temp=${body.temperature ?? 'omitted'}`);
+
+    const response = await fetch("https://api.openai.com/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+
+    clearTimeout(timeoutId);
+    console.log(`[OpenAI Direct] Response status: ${response.status} ${response.statusText}`);
+
+    if (!response.ok) {
+      const errorBody = await response.text().catch(() => "Unknown error");
+      console.error(`[OpenAI Direct] Error body: ${errorBody.substring(0, 1000)}`);
+      const errorType = classifyError(response.status, errorBody, false);
+      return {
+        success: false,
+        content: "",
+        model: options.model,
+        usage: null,
+        error: `OpenAI HTTP ${response.status}: ${errorBody.substring(0, 500)}`,
+        error_type: errorType,
+        http_status: response.status,
+        latency_ms: Date.now() - startTime,
+        provider_route: "openai_direct",
+      };
+    }
+
+    const data = await response.json();
+    const finishReason = data.choices?.[0]?.finish_reason || "unknown";
+    const refusal = data.choices?.[0]?.message?.refusal || null;
+    console.log(`[OpenAI Direct] Success response: choices=${data.choices?.length}, model=${data.model}, content_len=${data.choices?.[0]?.message?.content?.length || 0}, finish_reason=${finishReason}, refusal=${refusal}`);
+    const content = data.choices?.[0]?.message?.content || "";
+    // GPT-5+ may return output_tokens instead of completion_tokens
+    const usage: TokenUsage | null = data.usage
+      ? {
+          prompt_tokens: data.usage.prompt_tokens ?? data.usage.input_tokens ?? 0,
+          completion_tokens: data.usage.completion_tokens ?? data.usage.output_tokens ?? 0,
+          total_tokens: data.usage.total_tokens ?? 0,
+        }
+      : null;
+
+    if (!content) {
+      console.error(`[OpenAI Direct] EMPTY CONTENT DEBUG: finish_reason=${finishReason}, refusal=${refusal}, choices_raw=${JSON.stringify(data.choices?.[0] || {}).substring(0, 500)}, usage=${JSON.stringify(data.usage)}`);
+      return {
+        success: false,
+        content: "",
+        model: options.model,
+        usage,
+        error: `Empty response content (finish_reason=${finishReason}, refusal=${refusal || 'none'})`,
+        error_type: "empty_response",
+        http_status: 200,
+        latency_ms: Date.now() - startTime,
+        provider_route: "openai_direct",
+      };
+    }
+
+    return {
+      success: true,
+      content,
+      model: options.model,
+      usage,
+      error: null,
+      error_type: "success",
+      http_status: 200,
+      latency_ms: Date.now() - startTime,
+      provider_route: "openai_direct",
+    };
+  } catch (err: unknown) {
+    clearTimeout(timeoutId);
+    const isTimeout = err instanceof DOMException && err.name === "AbortError";
+    return {
+      success: false,
+      content: "",
+      model: options.model,
+      usage: null,
+      error: isTimeout
+        ? `Timeout after ${timeoutMs}ms`
+        : `${err instanceof Error ? err.message : String(err)}`,
+      error_type: isTimeout ? "timeout" : "unknown",
+      http_status: null,
+      latency_ms: Date.now() - startTime,
+      provider_route: "openai_direct",
+    };
+  }
+}
+
+// ============================
+// OpenAI Responses API (for gpt-5.2-pro and future -pro models)
+// Uses /v1/responses instead of /v1/chat/completions
+// ============================
+
+/**
+ * Check if an OpenAI model requires the Responses API.
+ * Models like gpt-5.2-pro use /v1/responses, not /v1/chat/completions.
+ */
+function needsResponsesAPI(model: string): boolean {
+  const stripped = model.replace("openai/", "");
+  // gpt-5.2-pro, gpt-5-pro, etc. — any model ending in "-pro"
+  return stripped.endsWith("-pro");
+}
+
+async function callOpenAIResponsesAPI(
+  options: AICallOptions,
+  apiKey: string,
+): Promise<AIResult> {
+  const startTime = Date.now();
+  const timeoutMs = options.timeout_ms ?? DEFAULT_TIMEOUT_MS;
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    const openaiModel = options.model.replace("openai/", "");
+
+    // Split system message → top-level "instructions"
+    // User/assistant messages → "input" array
+    let instructions: string | undefined;
+    const inputMessages: any[] = [];
+
+    for (const msg of options.messages) {
+      if (msg.role === "system") {
+        instructions = typeof msg.content === "string"
+          ? msg.content
+          : JSON.stringify(msg.content);
+      } else if (msg.role === "user") {
+        if (Array.isArray(msg.content)) {
+          const contentParts: any[] = [];
+          for (const part of msg.content) {
+            if (part.type === "text") {
+              contentParts.push({ type: "input_text", text: part.text });
+            } else if (part.type === "image_url" && part.image_url?.url) {
+              contentParts.push({
+                type: "input_image",
+                image_url: part.image_url.url,
+              });
+            }
+          }
+          inputMessages.push({ role: "user", content: contentParts });
+        } else {
+          inputMessages.push({ role: "user", content: msg.content });
+        }
+      } else if (msg.role === "assistant") {
+        if (Array.isArray(msg.content)) {
+          const contentParts: any[] = [];
+          for (const part of msg.content) {
+            if (part.type === "text") {
+              contentParts.push({ type: "output_text", text: part.text });
+            }
+          }
+          inputMessages.push({ role: "assistant", content: contentParts });
+        } else {
+          inputMessages.push({
+            role: "assistant",
+            content: [{ type: "output_text", text: msg.content }],
+          });
+        }
+      }
+    }
+
+    // Build request body
+    const body: any = {
+      model: openaiModel,
+      max_output_tokens: options.max_tokens ?? 4096,
+    };
+
+    if (instructions) {
+      body.instructions = instructions;
+    }
+
+    // Simple single user message → input as string; otherwise input as array
+    if (inputMessages.length === 1 && inputMessages[0].role === "user" && typeof inputMessages[0].content === "string") {
+      body.input = inputMessages[0].content;
+    } else {
+      body.input = inputMessages;
+    }
+
+    // GPT-5+ pro models do NOT support temperature parameter — omit it
+    // Only the default (1) is accepted by OpenAI reasoning models
+
+    console.log(`[AI Router] ${options.model} → OpenAI Responses API (/v1/responses)`);
+
+    const response = await fetch("https://api.openai.com/v1/responses", {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+
+    clearTimeout(timeoutId);
+
+    if (!response.ok) {
+      const errorBody = await response.text().catch(() => "Unknown error");
+      const errorType = classifyError(response.status, errorBody, false);
+      return {
+        success: false,
+        content: "",
+        model: options.model,
+        usage: null,
+        error: `OpenAI Responses HTTP ${response.status}: ${errorBody.substring(0, 500)}`,
+        error_type: errorType,
+        http_status: response.status,
+        latency_ms: Date.now() - startTime,
+        provider_route: "openai_responses",
+      };
+    }
+
+    const data = await response.json();
+
+    // Extract text from Responses API output
+    // output[] contains multiple blocks: "reasoning" (thinking) and "message" (actual response)
+    // We need the "message" type block, NOT output[0] which is often the reasoning block
+    const messageBlock = data.output?.find((o: any) => o.type === "message");
+    const content = messageBlock?.content?.[0]?.text
+      || data.output_text  // fallback: convenience field (may not exist for reasoning models)
+      || "";
+
+    // Map usage: Responses API uses input_tokens/output_tokens
+    const usage: TokenUsage | null = data.usage
+      ? {
+          prompt_tokens: data.usage.input_tokens ?? 0,
+          completion_tokens: data.usage.output_tokens ?? 0,
+          total_tokens: data.usage.total_tokens ?? 0,
+        }
+      : null;
+
+    if (!content) {
+      return {
+        success: false,
+        content: "",
+        model: options.model,
+        usage,
+        error: "Empty response content",
+        error_type: "empty_response",
+        http_status: 200,
+        latency_ms: Date.now() - startTime,
+        provider_route: "openai_responses",
+      };
+    }
+
+    return {
+      success: true,
+      content,
+      model: options.model,
+      usage,
+      error: null,
+      error_type: "success",
+      http_status: 200,
+      latency_ms: Date.now() - startTime,
+      provider_route: "openai_responses",
+    };
+  } catch (err: unknown) {
+    clearTimeout(timeoutId);
+    const isTimeout = err instanceof DOMException && err.name === "AbortError";
+    return {
+      success: false,
+      content: "",
+      model: options.model,
+      usage: null,
+      error: isTimeout
+        ? `Timeout after ${timeoutMs}ms`
+        : `${err instanceof Error ? err.message : String(err)}`,
+      error_type: isTimeout ? "timeout" : "unknown",
+      http_status: null,
+      latency_ms: Date.now() - startTime,
+      provider_route: "openai_responses",
+    };
+  }
+}
+
+// ============================
+// Direct Provider Router — Main Entry Point
+// Routes to the correct provider API based on model prefix.
+// Requires user to have direct API keys configured.
+// ============================
+
+/**
+ * Call AI model with direct provider routing.
+ *
+ * Routing:
+ * 1. anthropic/* → Anthropic Direct API
+ * 2. google/* → Google AI Direct API
+ * 3. openai/* → OpenAI Direct API
+ *
+ * Pass `user_id` in options to enable DB key lookup.
+ * Pass `api_key` to override DB lookup with a specific key.
+ */
+export async function callOpenRouter(
+  options: AICallOptions,
+): Promise<AIResult> {
+  const model = options.model;
+  const userId = options.user_id;
+  const startTime = Date.now();
+
+  // --- Anthropic models ---
+  if (model.startsWith("anthropic/")) {
+    const dbKey = userId ? await getUserDirectKey("anthropic", userId) : null;
+    const envKey = Deno.env.get("ANTHROPIC_API_KEY") || null;
+    const directKey = options.api_key || dbKey || envKey;
+    console.log(`[AI Router] Anthropic key resolution: user_id=${userId?.substring(0, 8) || 'none'}, api_key_override=${!!options.api_key}, db_key=${!!dbKey}, env_key=${!!envKey}, resolved=${!!directKey}`);
+    if (directKey) {
+      console.log(`[AI Router] ${model} → Anthropic Direct API (key_prefix=${directKey.substring(0, 10)})`);
+      return callAnthropicDirect(options, directKey);
+    }
+    console.error(`[AI Router] FAILED: No Anthropic API key found for user ${userId?.substring(0, 8) || 'anonymous'}. Check user_api_keys table and ANTHROPIC_API_KEY env var.`);
+    return {
+      success: false, content: "", model, usage: null,
+      error: "No Anthropic API key configured. Add one in Settings → API Keys.",
+      error_type: "auth_error", http_status: null, latency_ms: Date.now() - startTime,
+      provider_route: "anthropic_direct",
+    };
+  }
+
+  // --- Google models ---
+  if (model.startsWith("google/")) {
+    const directKey = options.api_key || (userId ? await getUserDirectKey("google_ai", userId) : null)
+      || Deno.env.get("GOOGLE_AI_KEY") || null;
+    if (directKey) {
+      console.log(`[AI Router] ${model} → Google AI Direct API`);
+      return callGoogleAIDirect(options, directKey);
+    }
+    return {
+      success: false, content: "", model, usage: null,
+      error: "No Google AI API key configured. Add one in Settings → API Keys.",
+      error_type: "auth_error", http_status: null, latency_ms: Date.now() - startTime,
+      provider_route: "google_ai",
+    };
+  }
+
+  // --- OpenAI models ---
+  if (model.startsWith("openai/")) {
+    const directKey = options.api_key || (userId ? await getUserDirectKey("openai", userId) : null)
+      || Deno.env.get("OPENAI_API_KEY") || null;
+    console.log(`[AI Router] OpenAI key lookup: user_id=${userId?.substring(0, 8) || 'none'}, key_found=${!!directKey}, key_prefix=${directKey?.substring(0, 10) || 'none'}, key_len=${directKey?.length || 0}`);
+    if (directKey) {
+      // Route to Responses API for -pro models (e.g. gpt-5.2-pro)
+      if (needsResponsesAPI(model)) {
+        console.log(`[AI Router] ${model} → OpenAI Responses API (needsResponsesAPI=true)`);
+        return callOpenAIResponsesAPI(options, directKey);
+      }
+      console.log(`[AI Router] ${model} → OpenAI Direct API (Chat Completions)`);
+      return callOpenAIDirect(options, directKey);
+    }
+    return {
+      success: false, content: "", model, usage: null,
+      error: "No OpenAI API key configured. Add one in Settings → API Keys.",
+      error_type: "auth_error", http_status: null, latency_ms: Date.now() - startTime,
+      provider_route: "openai_direct",
+    };
+  }
+
+  // --- Unknown provider ---
+  return {
+    success: false, content: "", model, usage: null,
+    error: `Unknown model provider: ${model}. Supported prefixes: anthropic/, google/, openai/`,
+    error_type: "model_not_found", http_status: null, latency_ms: Date.now() - startTime,
+    provider_route: "unknown",
+  };
 }

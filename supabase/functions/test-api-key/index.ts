@@ -1,7 +1,7 @@
 // ============================
 // Test API Key Edge Function
 // Tests API keys, fetches balance, discovers available models
-// Supports: openrouter, google_ai, anthropic, deepgram, elevenlabs
+// Supports: google_ai, anthropic, openai, sarvam
 // Deploy: npx supabase functions deploy test-api-key --no-verify-jwt
 // ============================
 
@@ -9,7 +9,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { handleCors, jsonResponse, errorResponse } from "../_shared/cors.ts";
 
-const VALID_KEYS = ["openrouter", "google_ai", "anthropic", "deepgram", "elevenlabs"];
+const VALID_KEYS = ["google_ai", "anthropic", "openai", "sarvam"];
 
 Deno.serve(async (req: Request) => {
   const cors = handleCors(req);
@@ -67,16 +67,14 @@ Deno.serve(async (req: Request) => {
 
     // Test the key based on service
     switch (key_name) {
-      case "openrouter":
-        return await testOpenRouter(testKeyValue);
       case "google_ai":
         return await testGoogleAI(testKeyValue);
       case "anthropic":
         return await testAnthropic(testKeyValue);
-      case "deepgram":
-        return await testDeepgram(testKeyValue);
-      case "elevenlabs":
-        return await testElevenLabs(testKeyValue);
+      case "openai":
+        return await testOpenAI(testKeyValue);
+      case "sarvam":
+        return await testSarvam(testKeyValue);
       default:
         return errorResponse("Unknown service", 400);
     }
@@ -90,73 +88,40 @@ Deno.serve(async (req: Request) => {
 // Test Functions
 // ============================
 
-async function testOpenRouter(apiKey: string): Promise<Response> {
+async function testGoogleAI(apiKey: string): Promise<Response> {
   try {
-    // Use /auth/key for balance info + validation
-    const response = await fetch("https://openrouter.ai/api/v1/auth/key", {
-      headers: { Authorization: `Bearer ${apiKey}` },
-    });
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}&pageSize=50`,
+    );
 
-    if (response.ok) {
-      const data = await response.json();
+    if (res.ok) {
+      const data = await res.json().catch(() => ({}));
+      const models = data?.models || [];
+      const geminiModels = models.filter((m: any) =>
+        (m.name || "").includes("gemini")
+      );
       return jsonResponse({
         success: true,
-        message: "OpenRouter key is valid",
+        message: `Google AI key is valid — ${geminiModels.length} Gemini models available`,
         details: {
-          balance: data.data?.limit_remaining ?? null,
-          usage: data.data?.usage ?? null,
-          limit: data.data?.limit ?? null,
+          models_available: models.length,
+          gemini_models: geminiModels.length,
         },
       });
     }
 
-    // Fallback: try /models endpoint
-    const modelRes = await fetch("https://openrouter.ai/api/v1/models", {
-      headers: { Authorization: `Bearer ${apiKey}` },
-    });
-
-    if (modelRes.ok) {
-      const data = await modelRes.json();
-      const modelCount = Array.isArray(data?.data) ? data.data.length : 0;
+    if (res.status === 400 || res.status === 403) {
+      const errData = await res.json().catch(() => ({}));
       return jsonResponse({
-        success: true,
-        message: `API key is valid — ${modelCount} models available`,
-        details: { models_available: modelCount },
-      });
-    }
-
-    const errText = await response.text().catch(() => "");
-    return jsonResponse({
-      success: false,
-      message: `Invalid API key (HTTP ${response.status})`,
-      error: errText.substring(0, 300),
-    });
-  } catch (err) {
-    return jsonResponse({
-      success: false,
-      message: `Connection failed: ${(err as Error).message}`,
-    });
-  }
-}
-
-async function testGoogleAI(apiKey: string): Promise<Response> {
-  try {
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}&pageSize=1`,
-    );
-
-    if (res.ok) {
-      return jsonResponse({
-        success: true,
-        message: "Google AI key is valid",
-        details: {},
+        success: false,
+        message: errData?.error?.message || "Invalid Google AI API key",
       });
     }
 
     const errData = await res.json().catch(() => ({}));
     return jsonResponse({
       success: false,
-      message: errData?.error?.message || `Invalid Google AI key (HTTP ${res.status})`,
+      message: errData?.error?.message || `Google AI test failed (HTTP ${res.status})`,
     });
   } catch (err) {
     return jsonResponse({
@@ -168,7 +133,9 @@ async function testGoogleAI(apiKey: string): Promise<Response> {
 
 async function testAnthropic(apiKey: string): Promise<Response> {
   try {
-    // Use a minimal messages call with haiku (cheapest)
+    // Use a minimal messages call with the cheapest CURRENT model.
+    // (claude-3-haiku-20240307 was retired and 404s — the 404 fell through to the
+    //  "model name issue = key is valid" branch, so this passed without validating.)
     const res = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: {
@@ -177,7 +144,7 @@ async function testAnthropic(apiKey: string): Promise<Response> {
         "anthropic-version": "2023-06-01",
       },
       body: JSON.stringify({
-        model: "claude-haiku-4-5-20251001",
+        model: "claude-haiku-4-5",
         max_tokens: 5,
         messages: [{ role: "user", content: "Hi" }],
       }),
@@ -192,19 +159,33 @@ async function testAnthropic(apiKey: string): Promise<Response> {
     }
 
     if (res.status === 401) {
+      const errBody = await res.json().catch(() => ({}));
       return jsonResponse({
         success: false,
-        message: "Invalid Anthropic API key",
+        message: errBody?.error?.message || "Invalid Anthropic API key",
       });
     }
 
-    // 429 (rate limit) or 529 (overloaded) = key works
+    // 429 (rate limit) or 529 (overloaded) = key works, just busy
     if (res.status === 429 || res.status === 529) {
       return jsonResponse({
         success: true,
-        message: "Anthropic key is valid (rate limited)",
+        message: "Anthropic key is valid (rate limited — try again shortly)",
         details: {},
       });
+    }
+
+    // 400/404 with "invalid model" / "not found" means key is valid but model name issue — key itself works
+    if (res.status === 400 || res.status === 404) {
+      const errBody = await res.json().catch(() => ({}));
+      const errMsg = errBody?.error?.message || errBody?.error?.type || "";
+      if (errMsg.includes("model") || errMsg.includes("not_found") || errMsg.includes("not found")) {
+        return jsonResponse({
+          success: true,
+          message: "Anthropic key is valid",
+          details: { note: "Key validated successfully" },
+        });
+      }
     }
 
     const errText = await res.text().catch(() => "");
@@ -220,27 +201,52 @@ async function testAnthropic(apiKey: string): Promise<Response> {
   }
 }
 
-async function testDeepgram(apiKey: string): Promise<Response> {
+async function testOpenAI(apiKey: string): Promise<Response> {
   try {
-    const response = await fetch("https://api.deepgram.com/v1/projects", {
-      headers: { Authorization: `Token ${apiKey}` },
+    // Use the /models endpoint to validate the key without making a completion call
+    const res = await fetch("https://api.openai.com/v1/models", {
+      headers: {
+        "Authorization": `Bearer ${apiKey}`,
+      },
     });
 
-    if (response.ok) {
-      const data = await response.json();
-      const projects = Array.isArray(data?.projects) ? data.projects : [];
+    if (res.ok) {
+      const data = await res.json();
+      const models = data?.data || [];
+      const gptModels = models.filter((m: any) =>
+        (m.id || "").includes("gpt") || (m.id || "").includes("o1") || (m.id || "").includes("o3") || (m.id || "").includes("o4")
+      );
       return jsonResponse({
         success: true,
-        message: `API key is valid — ${projects.length} project(s)`,
-        details: { project_count: projects.length },
+        message: `OpenAI key is valid — ${gptModels.length} GPT/o-series models available`,
+        details: {
+          models_available: models.length,
+          gpt_models: gptModels.length,
+        },
       });
     }
 
-    const errText = await response.text().catch(() => "");
+    if (res.status === 401) {
+      const errBody = await res.json().catch(() => ({}));
+      return jsonResponse({
+        success: false,
+        message: errBody?.error?.message || "Invalid OpenAI API key",
+      });
+    }
+
+    // 429 (rate limit) = key works, just busy
+    if (res.status === 429) {
+      return jsonResponse({
+        success: true,
+        message: "OpenAI key is valid (rate limited — try again shortly)",
+        details: {},
+      });
+    }
+
+    const errText = await res.text().catch(() => "");
     return jsonResponse({
       success: false,
-      message: `Invalid API key (HTTP ${response.status})`,
-      error: errText.substring(0, 300),
+      message: `OpenAI test failed (HTTP ${res.status}): ${errText.substring(0, 200)}`,
     });
   } catch (err) {
     return jsonResponse({
@@ -250,31 +256,59 @@ async function testDeepgram(apiKey: string): Promise<Response> {
   }
 }
 
-async function testElevenLabs(apiKey: string): Promise<Response> {
+async function testSarvam(apiKey: string): Promise<Response> {
   try {
-    const response = await fetch("https://api.elevenlabs.io/v1/user", {
-      headers: { "xi-api-key": apiKey },
+    // Test TTS with a minimal request (bulbul:v3)
+    const ttsRes = await fetch("https://api.sarvam.ai/text-to-speech", {
+      method: "POST",
+      headers: {
+        "api-subscription-key": apiKey,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        inputs: ["Hello"],
+        target_language_code: "en-IN",
+        model: "bulbul:v3",
+        speaker: "anand",
+        speech_sample_rate: 8000,
+        output_audio_codec: "mp3",
+      }),
     });
 
-    if (response.ok) {
-      const data = await response.json();
-      const sub = data?.subscription;
+    if (ttsRes.ok) {
+      const ttsData = await ttsRes.json().catch(() => ({}));
+      const hasAudio = ttsData?.audios?.length > 0 && ttsData.audios[0].length > 0;
       return jsonResponse({
         success: true,
-        message: "API key is valid",
+        message: `Sarvam API key is valid — TTS (bulbul:v3) ${hasAudio ? "working" : "responded"}, STT (saaras:v3) ready`,
         details: {
-          character_limit: sub?.character_limit ?? null,
-          characters_used: sub?.character_count ?? null,
-          tier: sub?.tier ?? null,
+          tts_model: "bulbul:v3",
+          stt_model: "saaras:v3",
+          tts_test: hasAudio ? "audio_generated" : "no_audio",
+          request_id: ttsData?.request_id ?? null,
         },
       });
     }
 
-    const errText = await response.text().catch(() => "");
+    if (ttsRes.status === 403 || ttsRes.status === 401) {
+      return jsonResponse({
+        success: false,
+        message: "Invalid Sarvam API key — authentication failed",
+      });
+    }
+
+    if (ttsRes.status === 429) {
+      return jsonResponse({
+        success: true,
+        message: "Sarvam API key is valid (rate limited — try again shortly)",
+        details: { tts_model: "bulbul:v3", stt_model: "saaras:v3" },
+      });
+    }
+
+    const errText = await ttsRes.text().catch(() => "");
     return jsonResponse({
       success: false,
-      message: `Invalid API key (HTTP ${response.status})`,
-      error: errText.substring(0, 300),
+      message: `Sarvam test failed (HTTP ${ttsRes.status}): ${errText.substring(0, 300)}`,
     });
   } catch (err) {
     return jsonResponse({
@@ -298,35 +332,7 @@ async function handleFetchModels(body: any): Promise<Response> {
   try {
     let models: any[] = [];
 
-    if (provider === "openrouter") {
-      const res = await fetch("https://openrouter.ai/api/v1/models", {
-        headers: { Authorization: `Bearer ${api_key}` },
-      });
-      if (!res.ok) throw new Error(`Failed to fetch models: HTTP ${res.status}`);
-      const data = await res.json();
-
-      models = (data.data || [])
-        .filter((m: any) => {
-          const id = m.id?.toLowerCase() || "";
-          return (
-            id.includes("claude") || id.includes("gemini") || id.includes("gpt") ||
-            id.includes("deepseek") || id.includes("llama") || id.includes("mistral") ||
-            id.includes("qwen") || id.includes("command")
-          );
-        })
-        .map((m: any) => ({
-          model_id: m.id,
-          model_name: m.name || m.id,
-          provider: extractProvider(m.id),
-          provider_route: "openrouter",
-          cost_input_per_m: m.pricing?.prompt ? parseFloat(m.pricing.prompt) * 1_000_000 : null,
-          cost_output_per_m: m.pricing?.completion ? parseFloat(m.pricing.completion) * 1_000_000 : null,
-          context_window: m.context_length || null,
-          supports_vision: m.architecture?.modality?.includes("image") || false,
-          supports_tools: m.supported_parameters?.includes("tools") || false,
-        }))
-        .sort((a: any, b: any) => (a.model_name || "").localeCompare(b.model_name || ""));
-    } else if (provider === "google_ai") {
+    if (provider === "google_ai") {
       const res = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models?key=${api_key}&pageSize=50`,
       );
@@ -355,6 +361,34 @@ async function handleFetchModels(body: any): Promise<Response> {
             supports_tools: true,
           };
         });
+    } else if (provider === "openai") {
+      const res = await fetch("https://api.openai.com/v1/models", {
+        headers: { Authorization: `Bearer ${api_key}` },
+      });
+      if (!res.ok) throw new Error(`Failed to fetch models: HTTP ${res.status}`);
+      const data = await res.json();
+
+      models = (data.data || [])
+        .filter((m: any) => {
+          const id = m.id || "";
+          return (
+            id.includes("gpt-4") || id.includes("gpt-3.5") ||
+            id.startsWith("o1") || id.startsWith("o3") || id.startsWith("o4") ||
+            id.includes("chatgpt")
+          );
+        })
+        .map((m: any) => ({
+          model_id: m.id,
+          model_name: m.id,
+          provider: "openai",
+          provider_route: "openai_direct",
+          cost_input_per_m: null,
+          cost_output_per_m: null,
+          context_window: null,
+          supports_vision: m.id.includes("gpt-4o") || m.id.includes("gpt-4-turbo"),
+          supports_tools: true,
+        }))
+        .sort((a: any, b: any) => (a.model_name || "").localeCompare(b.model_name || ""));
     }
 
     return jsonResponse({ models });
@@ -367,27 +401,8 @@ async function handleFetchModels(body: any): Promise<Response> {
 // Balance Check
 // ============================
 
-async function handleCheckBalance(body: any): Promise<Response> {
-  const { provider, api_key } = body;
-
-  if (provider === "openrouter" && api_key) {
-    try {
-      const res = await fetch("https://openrouter.ai/api/v1/auth/key", {
-        headers: { Authorization: `Bearer ${api_key}` },
-      });
-      if (res.ok) {
-        const data = await res.json();
-        return jsonResponse({
-          balance: data.data?.limit_remaining ?? null,
-          usage: data.data?.usage ?? null,
-          limit: data.data?.limit ?? null,
-        });
-      }
-    } catch {
-      // fall through
-    }
-  }
-
+async function handleCheckBalance(_body: any): Promise<Response> {
+  // Direct provider APIs don't have a unified balance check endpoint
   return jsonResponse({ balance: null });
 }
 

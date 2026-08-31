@@ -6,6 +6,7 @@
 import { Injectable, signal, computed } from '@angular/core';
 import { SupabaseService } from './supabase.service';
 import { NotificationService } from './notification.service';
+import { todayIST } from '../../shared/utils/date.utils';
 
 // ============================
 // Static function definitions
@@ -13,23 +14,23 @@ import { NotificationService } from './notification.service';
 
 export const AI_FUNCTIONS: AIFunctionDef[] = [
   // Reasoning (complex analysis) — Opus 4.6 for critical medical decisions, Sonnet 4.5 for quality reasoning
-  { name: 'report_analysis', label: 'Blood Report Analysis', description: 'Extracts biomarkers from lab reports', icon: '\uD83D\uDCCA', category: 'reasoning', defaultModel: 'google/gemini-3-pro-preview', defaultRoute: 'openrouter' },
-  { name: 'diagnosis', label: 'Diagnosis Engine', description: 'Specialist agent analysis from biomarkers', icon: '\uD83D\uDD0D', category: 'reasoning', defaultModel: 'anthropic/claude-opus-4.6', defaultRoute: 'openrouter' },
-  { name: 'treatment', label: 'Treatment Planning', description: 'Generates treatment recommendations', icon: '\uD83D\uDCCB', category: 'reasoning', defaultModel: 'anthropic/claude-opus-4.6', defaultRoute: 'openrouter' },
-  { name: 'medication_review', label: 'Medication Review', description: 'Checks drug interactions and timing', icon: '\uD83D\uDC8A', category: 'reasoning', defaultModel: 'anthropic/claude-sonnet-4.6', defaultRoute: 'openrouter' },
-  { name: 'lifestyle_insights', label: 'Lifestyle Insights', description: 'Weekly/monthly health correlations', icon: '\uD83D\uDCC8', category: 'reasoning', defaultModel: 'anthropic/claude-sonnet-4.6', defaultRoute: 'openrouter' },
-  { name: 'trend_analysis', label: 'Trend Analysis', description: 'Longitudinal biomarker pattern detection', icon: '\uD83D\uDCC9', category: 'reasoning', defaultModel: 'anthropic/claude-sonnet-4.6', defaultRoute: 'openrouter' },
+  { name: 'report_analysis', label: 'Blood Report Analysis', description: 'Extracts biomarkers from lab reports', icon: '\uD83D\uDCCA', category: 'reasoning', defaultModel: 'google/gemini-3.1-pro-preview', defaultRoute: 'google_ai' },
+  { name: 'diagnosis', label: 'Diagnosis Engine', description: 'Specialist agent analysis from biomarkers', icon: '\uD83D\uDD0D', category: 'reasoning', defaultModel: 'anthropic/claude-opus-5', defaultRoute: 'anthropic_direct' },
+  { name: 'treatment', label: 'Treatment Planning', description: 'Generates treatment recommendations', icon: '\uD83D\uDCCB', category: 'reasoning', defaultModel: 'anthropic/claude-opus-5', defaultRoute: 'anthropic_direct' },
+  { name: 'medication_review', label: 'Medication Review', description: 'Checks drug interactions and timing', icon: '\uD83D\uDC8A', category: 'reasoning', defaultModel: 'anthropic/claude-sonnet-5', defaultRoute: 'anthropic_direct' },
+  { name: 'lifestyle_insights', label: 'Lifestyle Insights', description: 'Weekly/monthly health correlations', icon: '\uD83D\uDCC8', category: 'reasoning', defaultModel: 'anthropic/claude-sonnet-5', defaultRoute: 'anthropic_direct' },
+  { name: 'trend_analysis', label: 'Trend Analysis', description: 'Longitudinal biomarker pattern detection', icon: '\uD83D\uDCC9', category: 'reasoning', defaultModel: 'anthropic/claude-sonnet-5', defaultRoute: 'anthropic_direct' },
 
   // Fast (high-volume, simpler tasks) — Sonnet 4.5 for chat, Gemini 3 Flash for extraction tasks
-  { name: 'health_chat', label: 'Health Chat (Dr. Arjun)', description: 'Conversational health Q&A', icon: '\uD83D\uDCAC', category: 'fast', defaultModel: 'anthropic/claude-sonnet-4.6', defaultRoute: 'openrouter' },
-  { name: 'diary_processing', label: 'Diary Processing', description: 'Extracts meals/activities from diary text', icon: '\uD83D\uDCDD', category: 'fast', defaultModel: 'google/gemini-3-flash-preview', defaultRoute: 'openrouter' },
-  { name: 'checklist_gen', label: 'Checklist Generation', description: 'Converts treatment plans to daily checklists', icon: '\u2705', category: 'fast', defaultModel: 'google/gemini-3-flash-preview', defaultRoute: 'openrouter' },
-  { name: 'pattern_learning', label: 'Pattern Learning', description: 'Learns quick-tap patterns from history', icon: '\u26A1', category: 'fast', defaultModel: 'google/gemini-3-flash-preview', defaultRoute: 'openrouter' },
+  { name: 'health_chat', label: 'Health Chat (Dr. Arjun)', description: 'Conversational health Q&A', icon: '\uD83D\uDCAC', category: 'fast', defaultModel: 'anthropic/claude-sonnet-5', defaultRoute: 'anthropic_direct' },
+  { name: 'diary_processing', label: 'Diary Processing', description: 'Extracts meals/activities from diary text', icon: '\uD83D\uDCDD', category: 'fast', defaultModel: 'google/gemini-3.7-flash', defaultRoute: 'google_ai' },
+  { name: 'checklist_gen', label: 'Checklist Generation', description: 'Converts treatment plans to daily checklists', icon: '\u2705', category: 'fast', defaultModel: 'google/gemini-3.7-flash', defaultRoute: 'google_ai' },
+  { name: 'pattern_learning', label: 'Pattern Learning', description: 'Learns quick-tap patterns from history', icon: '\u26A1', category: 'fast', defaultModel: 'google/gemini-3.7-flash', defaultRoute: 'google_ai' },
 
   // Vision (image analysis) — Gemini 3 Flash for photos, Sonnet 4.5 for detailed report extraction
-  { name: 'photo_classification', label: 'Photo Classification', description: 'Identifies medicine/food/report from photo', icon: '\uD83D\uDCF8', category: 'vision', defaultModel: 'google/gemini-3-flash-preview', defaultRoute: 'openrouter' },
-  { name: 'medicine_id', label: 'Medicine Identification', description: 'Reads medicine name from photo', icon: '\uD83D\uDC8A', category: 'vision', defaultModel: 'google/gemini-3-flash-preview', defaultRoute: 'openrouter' },
-  { name: 'body_composition', label: 'Body Comp Extraction', description: 'Reads InBody/Tanita/scale reports', icon: '\u2696\uFE0F', category: 'vision', defaultModel: 'anthropic/claude-sonnet-4.6', defaultRoute: 'openrouter' },
+  { name: 'photo_classification', label: 'Photo Classification', description: 'Identifies medicine/food/report from photo', icon: '\uD83D\uDCF8', category: 'vision', defaultModel: 'google/gemini-3.7-flash', defaultRoute: 'google_ai' },
+  { name: 'medicine_id', label: 'Medicine Identification', description: 'Reads medicine name from photo', icon: '\uD83D\uDC8A', category: 'vision', defaultModel: 'google/gemini-3.7-flash', defaultRoute: 'google_ai' },
+  { name: 'body_composition', label: 'Body Comp Extraction', description: 'Reads InBody/Tanita/scale reports', icon: '\u2696\uFE0F', category: 'vision', defaultModel: 'anthropic/claude-sonnet-5', defaultRoute: 'anthropic_direct' },
 ];
 
 // ============================
@@ -72,6 +73,7 @@ export interface FunctionMapping {
   model_id: string;
   provider_route: string;
   default_model_id: string;
+  default_provider_route: string;
 }
 
 export interface UsageSummary {
@@ -138,23 +140,11 @@ export class AIConfigService {
 
   // ============ MODELS ============
 
-  async fetchAvailableModels(openrouterKey: string | null, googleAiKey: string | null): Promise<void> {
+  async fetchAvailableModels(googleAiKey: string | null, openaiKey: string | null): Promise<void> {
     this.fetchingModels.set(true);
     const allModels: ModelInfo[] = [];
 
     try {
-      // Fetch from OpenRouter
-      if (openrouterKey) {
-        try {
-          const { data } = await this.supabase.functions().invoke('test-api-key', {
-            body: { action: 'fetch_models', provider: 'openrouter', api_key: openrouterKey },
-          });
-          if (data?.models) allModels.push(...data.models);
-        } catch (e) {
-          console.warn('[AIConfig] OpenRouter model fetch failed:', e);
-        }
-      }
-
       // Fetch from Google AI
       if (googleAiKey) {
         try {
@@ -164,6 +154,18 @@ export class AIConfigService {
           if (data?.models) allModels.push(...data.models);
         } catch (e) {
           console.warn('[AIConfig] Google AI model fetch failed:', e);
+        }
+      }
+
+      // Fetch from OpenAI
+      if (openaiKey) {
+        try {
+          const { data } = await this.supabase.functions().invoke('test-api-key', {
+            body: { action: 'fetch_models', provider: 'openai', api_key: openaiKey },
+          });
+          if (data?.models) allModels.push(...data.models);
+        } catch (e) {
+          console.warn('[AIConfig] OpenAI model fetch failed:', e);
         }
       }
 
@@ -251,6 +253,7 @@ export class AIConfigService {
         model_id: pref?.model_id || fn.defaultModel,
         provider_route: pref?.provider_route || fn.defaultRoute,
         default_model_id: fn.defaultModel,
+        default_provider_route: fn.defaultRoute,
       };
     });
 
@@ -303,7 +306,7 @@ export class AIConfigService {
       startDate.setDate(startDate.getDate() - days);
       const startStr = startDate.toISOString();
 
-      const today = new Date().toISOString().split('T')[0];
+      const today = todayIST();
       const sevenDaysAgo = new Date();
       sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
       const sevenDaysStr = sevenDaysAgo.toISOString();

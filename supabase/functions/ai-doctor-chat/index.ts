@@ -1,15 +1,13 @@
 // supabase/functions/ai-doctor-chat/index.ts
-// Deno Edge Function — AI Doctor chat via OpenRouter
+// Deno Edge Function — AI Doctor chat via direct provider APIs
 // Supports text chat + multimodal vision (image analysis)
 // Deploy: supabase functions deploy ai-doctor-chat
-// Secret: supabase secrets set OPENROUTER_API_KEY=...
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { buildSystemPrompt } from "./system-prompt.ts";
-
-const OPENROUTER_API_KEY = Deno.env.get("OPENROUTER_API_KEY");
-const DEFAULT_MODEL = "anthropic/claude-sonnet-4.6";
-const VISION_MODEL = "anthropic/claude-sonnet-4.6"; // Vision-capable model
+import { callOpenRouter } from "../_shared/openrouter.ts";
+const DEFAULT_MODEL = "anthropic/claude-sonnet-5";
+const VISION_MODEL = "anthropic/claude-sonnet-5"; // Vision-capable model
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -41,15 +39,27 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
-    if (!OPENROUTER_API_KEY) {
-      console.error("OPENROUTER_API_KEY not set");
-      return new Response(
-        JSON.stringify({
-          content: "I'm momentarily unavailable. The API key hasn't been configured yet. Please try again later.",
-          model: "error",
-        }),
-        { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 200 },
-      );
+    // Extract user ID from auth header for API key lookup
+    let userId: string | undefined;
+    const authHeader = req.headers.get("Authorization");
+    if (authHeader) {
+      try {
+        const { createClient } = await import("jsr:@supabase/supabase-js@2");
+        const supabase = createClient(
+          Deno.env.get("SUPABASE_URL")!,
+          Deno.env.get("SUPABASE_ANON_KEY")!,
+        );
+        const { data: { user }, error: authError } = await supabase.auth.getUser(authHeader.replace("Bearer ", ""));
+        userId = user?.id;
+        if (authError) {
+          console.warn(`[ai-doctor-chat] Auth extraction error: ${authError.message}`);
+        }
+        console.log(`[ai-doctor-chat] Auth: userId=${userId?.substring(0, 8) || 'none'}, hasToken=${!!authHeader}`);
+      } catch (err) {
+        console.error(`[ai-doctor-chat] Auth extraction exception:`, err instanceof Error ? err.message : String(err));
+      }
+    } else {
+      console.log(`[ai-doctor-chat] No Authorization header present`);
     }
 
     const body: ChatRequestBody = await req.json();
@@ -88,35 +98,88 @@ Deno.serve(async (req: Request) => {
       fullMessages.push({ role, content: m.content });
     }
 
+    // Inject image into the last user message if image_url is provided
+    // The frontend sends image_url as a Supabase Storage public URL (https://...)
+    // but the Anthropic/Google direct APIs only accept base64 data: URIs.
+    // So we fetch the image and convert to base64 before sending.
+    if (hasImage && image_url) {
+      // Find the last user message
+      for (let i = fullMessages.length - 1; i >= 0; i--) {
+        if (fullMessages[i].role === "user") {
+          const existingContent = fullMessages[i].content;
+
+          // If the content is already a multimodal array with a data: URI image, skip injection
+          if (Array.isArray(existingContent) && existingContent.some((p: any) =>
+            p.type === "image_url" && p.image_url?.url?.startsWith("data:")
+          )) {
+            console.log(`[ai-doctor-chat] Image already in messages as base64 data URI, skipping injection`);
+            break;
+          }
+
+          // Extract text content from whatever format it's in
+          const textContent = typeof existingContent === "string"
+            ? existingContent
+            : Array.isArray(existingContent)
+              ? existingContent.filter((p: any) => p.type === "text").map((p: any) => p.text).join("\n")
+              : String(existingContent);
+
+          // Convert image URL to base64 data URI if it's an HTTP URL
+          let imageDataUrl = image_url;
+          if (image_url.startsWith("http")) {
+            console.log(`[ai-doctor-chat] Fetching image from URL: ${image_url.substring(0, 80)}...`);
+            try {
+              const imgResponse = await fetch(image_url);
+              if (imgResponse.ok) {
+                const imgBuffer = await imgResponse.arrayBuffer();
+                const imgBytes = new Uint8Array(imgBuffer);
+                // Build base64 string in chunks to avoid stack overflow on large images
+                let binaryStr = "";
+                const chunkSize = 8192;
+                for (let j = 0; j < imgBytes.length; j += chunkSize) {
+                  const chunk = imgBytes.subarray(j, j + chunkSize);
+                  binaryStr += String.fromCharCode(...chunk);
+                }
+                const base64 = btoa(binaryStr);
+                const contentType = imgResponse.headers.get("content-type") || "image/jpeg";
+                imageDataUrl = `data:${contentType};base64,${base64}`;
+                console.log(`[ai-doctor-chat] Image fetched and converted to base64 (${Math.round(imgBuffer.byteLength / 1024)}KB)`);
+              } else {
+                console.error(`[ai-doctor-chat] Failed to fetch image: ${imgResponse.status}`);
+              }
+            } catch (fetchErr) {
+              console.error(`[ai-doctor-chat] Image fetch error:`, fetchErr);
+            }
+          }
+
+          // Replace the last user message content with multimodal array
+          fullMessages[i].content = [
+            { type: "image_url", image_url: { url: imageDataUrl } },
+            { type: "text", text: textContent || "Please analyze this image." },
+          ];
+          console.log(`[ai-doctor-chat] Injected image into last user message (type: ${image_type}, format: ${imageDataUrl.startsWith("data:") ? "base64" : "url"})`);
+          break;
+        }
+      }
+    }
+
     // Choose model — use vision model if image is present
     const selectedModel = hasImage
       ? (model ?? VISION_MODEL)
       : (model ?? DEFAULT_MODEL);
 
-    console.log(`[ai-doctor-chat] Sending ${fullMessages.length} messages to OpenRouter (model: ${selectedModel})`);
+    console.log(`[ai-doctor-chat] Sending ${fullMessages.length} messages to AI (model: ${selectedModel})`);
 
-    // Call OpenRouter API
-    const openRouterResponse = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": `Bearer ${OPENROUTER_API_KEY}`,
-        "HTTP-Referer": "https://healthguard.app",
-        "X-Title": "HealthGuard AI Doctor",
-      },
-      body: JSON.stringify({
-        model: selectedModel,
-        messages: fullMessages,
-        max_tokens: 2048,
-        temperature: 0.7,
-      }),
+    // Call AI via direct provider routing
+    const result = await callOpenRouter({
+      model: selectedModel,
+      messages: fullMessages as { role: "system" | "user" | "assistant"; content: string | any[] }[],
+      max_tokens: 2048,
+      temperature: 0.7,
+      user_id: userId,
     });
 
-    console.log(`[ai-doctor-chat] OpenRouter response status: ${openRouterResponse.status}`);
-
-    if (!openRouterResponse.ok) {
-      const errText = await openRouterResponse.text();
-      console.error(`[ai-doctor-chat] OpenRouter API error (${openRouterResponse.status}):`, errText);
+    if (!result.success) {
+      console.error(`[ai-doctor-chat] AI error: type=${result.error_type}, http=${result.http_status}, latency=${result.latency_ms}ms, error=${result.error}, provider=${result.provider_route}`);
       return new Response(
         JSON.stringify({
           content: `I'm sorry, I'm having a brief technical difficulty. Please try sending your message again in a moment.`,
@@ -126,21 +189,8 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    const responseData = await openRouterResponse.json();
-
-    if (responseData.error) {
-      console.error("[ai-doctor-chat] OpenRouter returned error in body:", JSON.stringify(responseData.error));
-      return new Response(
-        JSON.stringify({
-          content: "I'm having a moment of difficulty. Could you try again?",
-          model: "error",
-        }),
-        { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 200 },
-      );
-    }
-
-    const assistantContent = responseData.choices?.[0]?.message?.content ?? "";
-    const usedModel = responseData.model ?? selectedModel;
+    const assistantContent = result.content;
+    const usedModel = result.model ?? selectedModel;
 
     console.log(`[ai-doctor-chat] Success — model: ${usedModel}, response length: ${assistantContent.length} chars`);
 

@@ -31,7 +31,7 @@ function corsError(message: string, status = 500): Response {
 // ========== CONFIG ==========
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const SINGLE_MODEL = "anthropic/claude-opus-4.6"; // Opus for final synthesis
+const SINGLE_MODEL = "openai/gpt-5.6-sol";
 
 // ========== MAIN ==========
 Deno.serve(async (req: Request) => {
@@ -91,7 +91,7 @@ Deno.serve(async (req: Request) => {
     ]);
     currentHealthScore = healthScoreResult?.data?.d2_cmo_summary?.health_score ?? 0;
 
-    const systemPrompt = `You are the Chief Medical Officer at HealthGuard, creating the FINAL unified treatment plan for an Indian patient. Your plan must be comprehensive, practical, encouraging, and safety-reviewed.
+    const systemPrompt = `You are the Chief Medical Officer at DocAway, creating the FINAL unified treatment plan for an Indian patient. Your plan must be comprehensive, practical, encouraging, and safety-reviewed.
 
 You have:
 1. Tier assessments — severity classification for each finding
@@ -122,13 +122,13 @@ ${getModelJsonInstruction(SINGLE_MODEL)}`;
 CURRENT HEALTH SCORE: ${currentHealthScore}/100
 
 TIER ASSESSMENTS:
-${JSON.stringify(tierAssessments, null, 2)}
+${JSON.stringify(tierAssessments)}
 
 SPECIALIST RECOMMENDATIONS:
-${JSON.stringify(specialistRecs, null, 2)}
+${JSON.stringify(specialistRecs)}
 
 PHARMACOLOGIST REVIEW:
-${JSON.stringify(pharmacologistReview, null, 2)}
+${JSON.stringify(pharmacologistReview)}
 ${bodyContext ? `\nPATIENT BODY COMPOSITION, WEARABLE, LIFESTYLE & ADHERENCE DATA:\n${bodyContext}\n\nUse the above data to:\n1. Set specific, measurable lifestyle targets based on current metrics (e.g., "Increase steps from current 4000 avg to 7000/day")\n2. Reference body composition in your overall_summary (e.g., "Your visceral fat level of 12 is a key driver of your metabolic findings")\n3. Include wearable-based monitoring in retest_schedule (e.g., "Track daily steps and sleep via wearable — target 7000+ steps and 7+ hours sleep")\n4. Factor body composition into health_score_projection\n5. Address lifestyle diary patterns directly (e.g., "Your diary shows you skip breakfast 40% of the time — eating a protein-rich breakfast helps stabilize morning glucose")\n6. If chai consumption is high, mention separating iron supplements from chai by 2+ hours\n7. Reference adherence data in the final plan summary — highlight what the user is doing well and what needs attention\n8. If overall adherence is above 80%, commend consistency. If below 50%, simplify the plan and reduce total daily items\n` : ""}
 Return ONLY this JSON:
 {
@@ -176,7 +176,7 @@ Return ONLY this JSON:
   "key_message": "One encouraging sentence summarizing the key takeaway for the patient"
 }`;
 
-    console.log(`[run-treatment-synthesis] Calling AI for final synthesis...`);
+    console.log(`[run-treatment-synthesis] Calling AI for final synthesis... system_prompt=${systemPrompt.length} chars, user_prompt=${userPrompt.length} chars, total≈${Math.round((systemPrompt.length + userPrompt.length) / 4)} tokens`);
 
     const result = await callOpenRouter({
       model: SINGLE_MODEL,
@@ -185,8 +185,9 @@ Return ONLY this JSON:
         { role: "user", content: userPrompt },
       ],
       temperature: 0.3,
-      max_tokens: 5000,
-      timeout_ms: 90_000,
+      max_tokens: 16384,
+      timeout_ms: 180_000,
+      user_id: plan.user_id,
     });
 
     let finalPlan: any;
@@ -208,7 +209,7 @@ Return ONLY this JSON:
     // Track cost
     let costDelta = 0;
     if (result.usage) {
-      const costPer1M = { input: 5.0, output: 25.0 }; // Opus pricing
+      const costPer1M = { input: 1.75, output: 14.0 }; // GPT-5.2 pricing
       costDelta = (result.usage.prompt_tokens * costPer1M.input + result.usage.completion_tokens * costPer1M.output) / 1_000_000;
     }
 

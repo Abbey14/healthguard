@@ -17,7 +17,7 @@ import {
   buildCMOUserPrompt,
   type PatientContext,
 } from "../_shared/prompt-builder.ts";
-import { buildBodyCompSection, buildWearableSection, buildLifestyleSection, buildAdherenceSection, buildBiomarkerTrendSection, buildMedicationAdherenceSection, buildCGMSection, buildCycleSection, buildAllergyFamilySurgicalSection } from "../_shared/build-patient-context.ts";
+import { buildBodyCompSection, buildWearableSection, buildLifestyleSection, buildAdherenceSection, buildBiomarkerTrendSection, buildMedicationAdherenceSection, buildCGMSection, buildCycleSection, buildAllergyFamilySurgicalSection, buildNutritionSection } from "../_shared/build-patient-context.ts";
 import type {
   SpecialistOutput,
   CMOOutput,
@@ -82,7 +82,7 @@ Deno.serve(async (req: Request) => {
     }
 
     // Load everything from DB (including body comp + wearable context)
-    const [profileRes, medsRes, eventsRes, resultsRes, reportRes, bodyCompCtx, wearableCtx, lifestyleCtx, adherenceCtx, biomarkerTrendCtx, medAdherenceCtx, cgmCtx, cycleCtx, allergyFamilySurgicalCtx] = await Promise.all([
+    const [profileRes, medsRes, eventsRes, resultsRes, reportRes, bodyCompCtx, wearableCtx, lifestyleCtx, adherenceCtx, biomarkerTrendCtx, medAdherenceCtx, cgmCtx, cycleCtx, allergyFamilySurgicalCtx, nutritionCtx] = await Promise.all([
       supabaseAdmin.from("user_profiles").select("*").eq("id", user_id).eq("profile_id", effectiveProfileId).single(),
       supabaseAdmin
         .from("medications_tracker")
@@ -117,6 +117,7 @@ Deno.serve(async (req: Request) => {
       buildCGMSection(supabaseAdmin, user_id, effectiveProfileId).catch(() => ""),
       buildCycleSection(supabaseAdmin, user_id, effectiveProfileId).catch(() => ""),
       buildAllergyFamilySurgicalSection(supabaseAdmin, user_id, effectiveProfileId).catch(() => ""),
+      buildNutritionSection(supabaseAdmin, user_id, effectiveProfileId).catch(() => ""),
     ]);
 
     const report = reportRes.data;
@@ -157,7 +158,7 @@ Deno.serve(async (req: Request) => {
       wearableContext: wearableCtx || undefined,
       lifestyleContext: lifestyleCtx || undefined,
       adherenceContext: adherenceCtx || undefined,
-      biomarkerTrendContext: [biomarkerTrendCtx, medAdherenceCtx, cgmCtx, cycleCtx, allergyFamilySurgicalCtx].filter(Boolean).join("\n\n") || undefined,
+      biomarkerTrendContext: [biomarkerTrendCtx, medAdherenceCtx, cgmCtx, cycleCtx, allergyFamilySurgicalCtx, nutritionCtx].filter(Boolean).join("\n\n") || undefined,
     };
 
     const specialistOutputs: SpecialistOutput[] = report.d2_specialist_findings ?? [];
@@ -183,9 +184,10 @@ Deno.serve(async (req: Request) => {
       (responses, modelIds) => buildCMOConsensus(responses, modelIds),
       {
         temperature: 0.3,
-        max_tokens: 6000,
+        max_tokens: 8192,
         timeout_ms: 90_000,
-        models: ["anthropic/claude-sonnet-4.6"],
+        models: ["openai/gpt-5.6-sol"],
+        user_id: user_id,
       },
     );
 
@@ -194,7 +196,6 @@ Deno.serve(async (req: Request) => {
       console.log(`[run-cmo-synthesis] CMO model=${resp.model_id} success=${resp.success} latency=${resp.latency_ms}ms error=${resp.error ?? "none"}`);
       supabaseAdmin.from("voting_audit_log").insert({
         diagnostic_report_id: report_id,
-        profile_id: effectiveProfileId,
         specialist_type: "cmo",
         model_id: resp.model_id,
         raw_response: resp.raw_content.substring(0, 50000),

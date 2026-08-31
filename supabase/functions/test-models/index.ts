@@ -8,6 +8,7 @@ import { corsHeaders } from "../_shared/cors.ts";
 import { callOpenRouter } from "../_shared/openrouter.ts";
 import { extractJSON } from "../_shared/json-parser.ts";
 import { VOTING_MODELS } from "../_shared/voting-engine.ts";
+import { createClient } from "jsr:@supabase/supabase-js@2";
 
 interface TestResult {
   model_id: string;
@@ -21,9 +22,32 @@ interface TestResult {
 const TEST_PROMPT = `Respond with ONLY this exact JSON object, no other text:
 {"status": "ok", "model": "your_model_name", "timestamp": "${new Date().toISOString()}"}`;
 
-async function testSingleModel(modelId: string, timeoutMs = 30000): Promise<TestResult> {
+/**
+ * Extract user_id from the Authorization header JWT.
+ * The Supabase client sends a Bearer token; we decode the JWT payload
+ * to get the `sub` claim (which is the user's auth.uid).
+ */
+async function getUserIdFromRequest(req: Request): Promise<string | null> {
+  try {
+    const authHeader = req.headers.get("authorization") || "";
+    const token = authHeader.replace("Bearer ", "");
+    if (!token) return null;
+
+    // Use Supabase service client to verify the token and get the user
+    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+    const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const supabase = createClient(supabaseUrl, supabaseServiceKey);
+    const { data: { user } } = await supabase.auth.getUser(token);
+    return user?.id ?? null;
+  } catch {
+    return null;
+  }
+}
+
+async function testSingleModel(modelId: string, userId: string | null, timeoutMs = 30000): Promise<TestResult> {
   const start = Date.now();
   try {
+    console.log(`[test-models] Testing model: ${modelId} with user_id: ${userId ? userId.substring(0, 8) + '...' : 'null'}`);
     const result = await callOpenRouter({
       model: modelId,
       messages: [
@@ -31,9 +55,15 @@ async function testSingleModel(modelId: string, timeoutMs = 30000): Promise<Test
         { role: "user", content: TEST_PROMPT },
       ],
       temperature: 0,
-      max_tokens: 100,
+      // Headroom: Opus 5 / Sonnet 5 run adaptive thinking by default and those
+      // tokens count against max_tokens — 100 can be spent before any text is emitted.
+      // (temperature is stripped for 5-series models inside openrouter.ts)
+      max_tokens: 1024,
       timeout_ms: timeoutMs,
+      user_id: userId ?? undefined,
     });
+
+    console.log(`[test-models] ${modelId} result: success=${result.success}, error_type=${result.error_type}, error=${result.error?.substring(0, 300)}, provider_route=${result.provider_route}, http_status=${result.http_status}, content_len=${result.content?.length ?? 0}`);
 
     if (!result.success) {
       return {
@@ -81,8 +111,12 @@ Deno.serve(async (req) => {
   }
 
   try {
+    // Extract user_id from JWT so we can look up their API keys
+    const userId = await getUserIdFromRequest(req);
+    console.log(`[test-models] User ID: ${userId ? userId.substring(0, 8) + '...' : 'anonymous (env keys only)'}`);
+
     const body = await req.json().catch(() => ({}));
-    const requestedModels: string[] = body.models || [...VOTING_MODELS];
+    const requestedModels: string[] = body.model_ids || body.models || [...VOTING_MODELS];
     const timeout: number = body.timeout_ms || 30000;
 
     console.log(`[test-models] Testing ${requestedModels.length} models...`);
@@ -90,7 +124,7 @@ Deno.serve(async (req) => {
     // Test models SEQUENTIALLY to avoid rate limits
     const results: TestResult[] = [];
     for (const modelId of requestedModels) {
-      const result = await testSingleModel(modelId, timeout);
+      const result = await testSingleModel(modelId, userId, timeout);
       results.push(result);
       // Small delay between tests
       if (results.length < requestedModels.length) {

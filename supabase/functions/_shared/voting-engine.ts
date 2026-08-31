@@ -7,24 +7,24 @@ import {
   callOpenRouter,
   estimateCost,
   getModelJsonInstruction,
-  type OpenRouterResult,
-  type OpenRouterUsage,
+  type AIResult,
+  type TokenUsage,
   type ErrorType,
 } from "./openrouter.ts";
 import { extractJSON } from "./json-parser.ts";
 
-// --- Verified OpenRouter model IDs (Feb 2026) — top-tier reasoning from each provider ---
+// --- Verified model IDs (Aug 2026) — top-tier reasoning from each provider ---
 export const VOTING_MODELS = [
-  "anthropic/claude-opus-4.6",
-  "openai/gpt-5.2",
-  "google/gemini-3-pro-preview",
+  "google/gemini-3.1-pro-preview",
+  "openai/gpt-5.6-sol",
+  "google/gemini-3.1-pro-preview",
 ] as const;
 
 // --- Budget voting fallback (cheaper alternative for non-critical consensus) ---
 export const BUDGET_VOTING_MODELS = [
-  "anthropic/claude-sonnet-4.6",
+  "google/gemini-3.7-flash",
   "openai/o4-mini",
-  "google/gemini-3-flash-preview",
+  "google/gemini-3.7-flash",
 ] as const;
 
 export type VotingModelId = (typeof VOTING_MODELS)[number];
@@ -39,7 +39,7 @@ export interface ModelResponse<T> {
   error: string | null;
   error_type: ErrorType;
   latency_ms: number;
-  usage: OpenRouterUsage | null;
+  usage: TokenUsage | null;
   cost_estimate: number;
   was_retried: boolean;
   concurrency_at_time: number;
@@ -141,7 +141,7 @@ function getQueue(): ConcurrencyQueue {
  * Run a voting round: send the same prompt to multiple models with
  * controlled concurrency, parse each response, and build consensus.
  *
- * Uses a shared ConcurrencyQueue to limit total concurrent OpenRouter calls
+ * Uses a shared ConcurrencyQueue to limit total concurrent AI API calls
  * across all specialists (max 3 at a time with staggered starts).
  */
 export async function runVotingRound<T>(
@@ -154,6 +154,7 @@ export async function runVotingRound<T>(
     max_tokens?: number;
     timeout_ms?: number;
     models?: string[];
+    user_id?: string;
   },
 ): Promise<VotingRound<T>> {
   const startTime = Date.now();
@@ -167,7 +168,7 @@ export async function runVotingRound<T>(
     const augmentedSystemPrompt = `${jsonInstruction}\n\n${systemPrompt}`;
     const concurrencySnapshot = queue.currentRunning;
 
-    return queue.add<{ result: OpenRouterResult; concurrency: number }>(async () => {
+    return queue.add<{ result: AIResult; concurrency: number }>(async () => {
       const result = await callOpenRouter({
         model,
         messages: [
@@ -177,6 +178,7 @@ export async function runVotingRound<T>(
         temperature: options?.temperature ?? 0.3,
         max_tokens: options?.max_tokens ?? 4096,
         timeout_ms: options?.timeout_ms ?? 30_000,
+        user_id: options?.user_id,
       });
 
       // If rate limited, reduce queue concurrency and retry once
@@ -195,6 +197,7 @@ export async function runVotingRound<T>(
           temperature: options?.temperature ?? 0.3,
           max_tokens: options?.max_tokens ?? 4096,
           timeout_ms: options?.timeout_ms ?? 30_000,
+          user_id: options?.user_id,
         });
         return { result: retry, concurrency: concurrencySnapshot };
       }

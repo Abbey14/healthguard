@@ -1,15 +1,14 @@
 // supabase/functions/audit-test-statuses/index.ts
 // Deno Edge Function — Comprehensive AI-powered audit of ALL test result statuses
-// Uses Claude Opus via OpenRouter for highest accuracy clinical review
+// Uses Claude Opus via direct API for highest accuracy clinical review
 // Deploy: supabase functions deploy audit-test-statuses
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
-
-const OPENROUTER_API_KEY = Deno.env.get("OPENROUTER_API_KEY");
+import { callOpenRouter } from "../_shared/openrouter.ts";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const AUDIT_MODEL = "anthropic/claude-opus-4.6";
+const AUDIT_MODEL = "anthropic/claude-opus-5";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -176,17 +175,6 @@ Deno.serve(async (req: Request) => {
   const supabaseAdmin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 
   try {
-    if (!OPENROUTER_API_KEY) {
-      console.error("[audit-test-statuses] OPENROUTER_API_KEY not set");
-      return new Response(
-        JSON.stringify({ success: false, error: "API key not configured" }),
-        {
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-          status: 200,
-        },
-      );
-    }
-
     const body: AuditRequest = await req.json();
     const { user_id, profile_id, record_id } = body;
 
@@ -291,49 +279,28 @@ Deno.serve(async (req: Request) => {
       );
 
       try {
-        const response = await fetch(
-          "https://openrouter.ai/api/v1/chat/completions",
-          {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${OPENROUTER_API_KEY}`,
-              "HTTP-Referer": "https://healthguard.app",
-              "X-Title": "HealthGuard Status Audit",
-            },
-            body: JSON.stringify({
-              model: AUDIT_MODEL,
-              messages: [{ role: "user", content: prompt }],
-              max_tokens: 8192,
-              temperature: 0.1,
-            }),
-          },
-        );
+        const result = await callOpenRouter({
+          model: AUDIT_MODEL,
+          messages: [{ role: "user", content: prompt }],
+          max_tokens: 8192,
+          temperature: 0.1,
+          user_id: user_id,
+        });
 
-        if (!response.ok) {
-          const errText = await response.text();
+        if (!result.success) {
           console.error(
-            `[audit-test-statuses] Batch ${batchIdx + 1} API error (${response.status}):`,
-            errText.substring(0, 300),
+            `[audit-test-statuses] Batch ${batchIdx + 1} AI error:`,
+            result.error,
           );
           continue; // Skip this batch, don't fail entire audit
         }
 
-        const responseData = await response.json();
-
-        if (responseData.error) {
-          console.error(
-            `[audit-test-statuses] Batch ${batchIdx + 1} returned error:`,
-            JSON.stringify(responseData.error).substring(0, 300),
-          );
-          continue;
-        }
-
         // Track cost
-        const usage = responseData.usage;
+        const usage = result.usage;
         if (usage) {
           const costMap: Record<string, { input: number; output: number }> = {
-            "anthropic/claude-opus-4.6": { input: 5 / 1e6, output: 25 / 1e6 },
+            "anthropic/claude-opus-5": { input: 5 / 1e6, output: 25 / 1e6 },
+            "anthropic/claude-opus-4.6": { input: 5 / 1e6, output: 25 / 1e6 }, // legacy
           };
           const rates = costMap[AUDIT_MODEL] ?? {
             input: 10 / 1e6,
@@ -344,8 +311,7 @@ Deno.serve(async (req: Request) => {
             (usage.completion_tokens ?? 0) * rates.output;
         }
 
-        const rawContent =
-          responseData.choices?.[0]?.message?.content ?? "";
+        const rawContent = result.content;
 
         // Parse JSON
         let jsonStr = rawContent.trim();

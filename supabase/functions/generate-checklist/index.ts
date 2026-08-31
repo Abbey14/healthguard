@@ -5,7 +5,7 @@ import { extractJSON } from "../_shared/json-parser.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const MODEL = "google/gemini-3-flash-preview";
+const MODEL = "google/gemini-3.7-flash";
 
 // ========== CORS ==========
 const CORS_HEADERS = {
@@ -135,6 +135,7 @@ Deno.serve(async (req: Request) => {
       ],
       temperature: 0.2,
       max_tokens: 3000,
+      user_id: userId,
     });
 
     if (!result.success) {

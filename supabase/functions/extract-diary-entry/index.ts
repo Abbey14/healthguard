@@ -7,7 +7,7 @@ import { handleCors, jsonResponse, errorResponse } from "../_shared/cors.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const MODEL = "google/gemini-3-flash-preview";
+const MODEL = "google/gemini-3.7-flash";
 
 // ============================
 // System Prompt
@@ -133,10 +133,10 @@ Deno.serve(async (req: Request) => {
       .update({ extraction_status: "processing" })
       .eq("id", diary_entry_id);
 
-    // Get the entry's current date for reference
+    // Get the entry's current date and user_id for reference
     const { data: currentEntry } = await supabase
       .from("lifestyle_diary")
-      .select("date")
+      .select("date, user_id")
       .eq("id", diary_entry_id)
       .single();
     const entryDate = currentEntry?.date || new Date().toISOString().split("T")[0];
@@ -151,6 +151,7 @@ Deno.serve(async (req: Request) => {
       ],
       temperature: 0.1,
       max_tokens: 2048,
+      user_id: currentEntry?.user_id,
     });
 
     if (!result.success) {

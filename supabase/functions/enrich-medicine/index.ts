@@ -4,12 +4,12 @@
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { callOpenRouter } from "../_shared/openrouter.ts";
 
-const OPENROUTER_API_KEY = Deno.env.get("OPENROUTER_API_KEY");
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
-const MODEL = "google/gemini-3-flash-preview";
+const MODEL = "google/gemini-3.7-flash";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -28,10 +28,6 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
-    if (!OPENROUTER_API_KEY) {
-      throw new Error("OPENROUTER_API_KEY not configured");
-    }
-
     const body: EnrichRequest = await req.json();
     const { medicine_id, user_id } = body;
 
@@ -112,35 +108,23 @@ Return ONLY valid JSON (no markdown):
   "sources": ["drugs.com", "1mg.com"]
 }`;
 
-    // 3. Call Gemini Flash
+    // 3. Call Gemini Flash via shared router
     console.log(`[enrich-medicine] Calling ${MODEL}...`);
 
-    const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${OPENROUTER_API_KEY}`,
-        "HTTP-Referer": "https://healthguard.app",
-        "X-Title": "HealthGuard Medicine Enrichment",
-      },
-      body: JSON.stringify({
-        model: MODEL,
-        messages: [{ role: "user", content: prompt }],
-        max_tokens: 3000,
-        temperature: 0.2,
-      }),
+    const aiResult = await callOpenRouter({
+      model: MODEL,
+      messages: [{ role: "user", content: prompt }],
+      max_tokens: 3000,
+      temperature: 0.2,
+      user_id,
     });
 
-    console.log(`[enrich-medicine] AI response: ${response.status}`);
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      console.error("[enrich-medicine] AI error:", errorText);
-      throw new Error(`AI enrichment failed (${response.status}): ${errorText.substring(0, 300)}`);
+    if (!aiResult.success) {
+      console.error("[enrich-medicine] AI error:", aiResult.error);
+      throw new Error(`AI enrichment failed: ${aiResult.error}`);
     }
 
-    const aiResult = await response.json();
-    const rawContent = aiResult.choices?.[0]?.message?.content ?? "";
+    const rawContent = aiResult.content;
     const tokensUsed = aiResult.usage ?? {};
 
     console.log(`[enrich-medicine] Tokens: ${JSON.stringify(tokensUsed)}`);

@@ -31,7 +31,7 @@ function corsError(message: string, status = 500): Response {
 // ========== CONFIG ==========
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const SINGLE_MODEL = "anthropic/claude-opus-4.6"; // Use Opus for safety reviews
+const SINGLE_MODEL = "anthropic/claude-opus-5"; // Use Opus for safety reviews
 
 // ========== MAIN ==========
 Deno.serve(async (req: Request) => {
@@ -253,6 +253,7 @@ Return ONLY this JSON:
       temperature: 0.2,
       max_tokens: 4000,
       timeout_ms: 60_000,
+      user_id: plan.user_id,
     });
 
     let pharmacologistReview: any;

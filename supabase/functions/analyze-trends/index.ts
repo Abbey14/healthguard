@@ -10,7 +10,7 @@ import { extractJSON } from "../_shared/json-parser.ts";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
-const MODEL = "anthropic/claude-sonnet-4.6";
+const MODEL = "anthropic/claude-sonnet-5";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -176,6 +176,7 @@ Deno.serve(async (req: Request) => {
       temperature: 0.3,
       max_tokens: 4000,
       timeout_ms: 55000,
+      user_id,
     });
 
     if (!result.success) {

@@ -1,6 +1,7 @@
 // ============================================
 // run-treatment-specialist — Treatment Module Step 2
 // Generates treatment recommendations per finding based on tier
+// Supports single-finding mode (finding_index) for safe execution within time limits
 // ============================================
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
@@ -31,99 +32,20 @@ function corsError(message: string, status = 500): Response {
 // ========== CONFIG ==========
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const SINGLE_MODEL = "anthropic/claude-sonnet-4.6";
+const SINGLE_MODEL = "openai/gpt-5.6-sol";
 
-// ========== MAIN ==========
-Deno.serve(async (req: Request) => {
-  if (req.method === "OPTIONS") {
-    return new Response("ok", { status: 200, headers: CORS_HEADERS });
-  }
-
-  const startTime = Date.now();
-
-  try {
-    const body = await req.json();
-    const { treatment_plan_id, profile_id } = body;
-
-    if (!treatment_plan_id) {
-      return corsError("Missing treatment_plan_id", 400);
-    }
-
-    console.log(`[run-treatment-specialist] Starting for plan=${treatment_plan_id}`);
-    const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
-
-    // Load treatment plan with tier assessments
-    const { data: plan, error: planError } = await supabase
-      .from("treatment_plans")
-      .select("*, diagnostic_reports!treatment_plans_report_id_fkey(d2_cmo_summary)")
-      .eq("id", treatment_plan_id)
-      .single();
-
-    if (planError || !plan) return corsError("Treatment plan not found", 404);
-
-    // Resolve effective profile for multi-profile data isolation
-    let effectiveProfileId = profile_id || '';
-    if (!effectiveProfileId && plan.user_id) {
-      const { data: defaultProfile } = await supabase
-        .from('health_profiles')
-        .select('id')
-        .eq('auth_user_id', plan.user_id)
-        .eq('is_default', true)
-        .maybeSingle();
-      effectiveProfileId = defaultProfile?.id || '';
-    }
-
-    const tierAssessments = plan.tier_assessments ?? [];
-    if (tierAssessments.length === 0) {
-      return corsError("No tier assessments found. Run tier assessment first.", 400);
-    }
-
-    // Load medications with composition + body context
-    const [{ data: medications }, bodyContext] = await Promise.all([
-      supabase
-        .from("medications_tracker")
-        .select("medication_name, generic_name, dosage, frequency, medicines(generic_composition, drug_class, brand_name)")
-        .eq("user_id", plan.user_id)
-        .eq("profile_id", effectiveProfileId)
-        .eq("is_active", true),
-      buildFullPatientBodyContext(supabase, plan.user_id, effectiveProfileId).catch(() => ""),
-    ]);
-
-    // Load formulary for reference
-    const conditionKeys = tierAssessments.map((a: any) =>
-      a.finding.toLowerCase().replace(/[^a-z0-9]/g, "_")
-    );
-    const { data: formulary } = await supabase
-      .from("supplement_formulary")
-      .select("*")
-      .in("condition_key", conditionKeys);
-
-    const medsText = (medications ?? []).length > 0
-      ? (medications ?? []).map((m: any) => {
-          const comp = m.medicines?.generic_composition;
-          const compStr = Array.isArray(comp)
-            ? comp.map((c: any) => `${c.salt ?? ""} ${c.strength ?? ""}`).join(" + ")
-            : "";
-          return `${m.medication_name} ${m.dosage ?? ""} (${m.frequency ?? ""})${compStr ? ` [${compStr}]` : ""}`;
-        }).join("\n  - ")
-      : "None reported";
-
-    const formularyText = (formulary ?? []).length > 0
-      ? (formulary ?? []).map((f: any) =>
-          `${f.condition_key}: ${f.supplement_name} ${f.dosage} (${f.evidence_level} evidence, recommended ${f.times_recommended}x)`
-        ).join("\n  ")
-      : "No prior formulary data";
-
-    // Generate recommendations for each finding
-    const recommendations: any[] = [];
-    let totalCost = plan.total_cost ?? 0;
-
-    for (const assessment of tierAssessments) {
-      const systemPrompt = `You are a treatment specialist at HealthGuard, a PREVENTIVE health platform in India. You create personalized, actionable treatment plans.
+// ========== PROMPT BUILDER ==========
+function buildPrompts(
+  assessment: any,
+  medsText: string,
+  formularyText: string,
+  bodyContext: string,
+): { systemPrompt: string; userPrompt: string } {
+  const systemPrompt = `You are a treatment specialist at DocAway, a PREVENTIVE health platform in India. You create personalized, actionable treatment plans.
 
 ${getModelJsonInstruction(SINGLE_MODEL)}`;
 
-      const userPrompt = `Generate a treatment recommendation for this finding.
+  const userPrompt = `Generate a treatment recommendation for this finding.
 
 FINDING: ${assessment.finding}
 TIER: ${assessment.tier}
@@ -252,59 +174,228 @@ Return ONLY this JSON:
   }
 }`;
 
-      console.log(`[run-treatment-specialist] Generating for: ${assessment.finding} (Tier ${assessment.tier})`);
+  return { systemPrompt, userPrompt };
+}
 
-      const result = await callOpenRouter({
-        model: SINGLE_MODEL,
-        messages: [
-          { role: "system", content: systemPrompt },
-          { role: "user", content: userPrompt },
-        ],
-        temperature: 0.3,
-        max_tokens: 3000,
-        timeout_ms: 45_000,
+// ========== CALL AI + PARSE ==========
+function makeFallbackSkeleton(assessment: any, errorMsg: string): any {
+  return {
+    finding: assessment.finding,
+    tier: assessment.tier,
+    lifestyle: [],
+    supplements: [],
+    medications: [],
+    retest: { tests: [], after_months: 3, what_to_check: "Retest values" },
+    escalation: { if_no_improvement: "Consult doctor", if_worsened: "Seek medical attention" },
+    _error: errorMsg,
+  };
+}
+
+async function processOneFinding(
+  assessment: any,
+  medsText: string,
+  formularyText: string,
+  bodyContext: string,
+  userId: string,
+): Promise<{ recommendation: any; cost: number }> {
+  const { systemPrompt, userPrompt } = buildPrompts(assessment, medsText, formularyText, bodyContext);
+
+  console.log(`[run-treatment-specialist] Generating for: ${assessment.finding} (Tier ${assessment.tier})`);
+
+  const result = await callOpenRouter({
+    model: SINGLE_MODEL,
+    messages: [
+      { role: "system", content: systemPrompt },
+      { role: "user", content: userPrompt },
+    ],
+    temperature: 0.3,
+    max_tokens: 3000,
+    timeout_ms: 90_000,
+    user_id: userId,
+  });
+
+  let recommendation: any;
+  let cost = 0;
+
+  if (result.success && result.content) {
+    const parsed = extractJSON<any>(result.content);
+    if (parsed) {
+      recommendation = parsed;
+      console.log(`[run-treatment-specialist] ${assessment.finding}: ${(parsed.lifestyle?.length ?? 0)} lifestyle, ${(parsed.supplements?.length ?? 0)} supplements, ${(parsed.medications?.length ?? 0)} medications`);
+    } else {
+      console.warn(`[run-treatment-specialist] Failed to parse for ${assessment.finding}`);
+      recommendation = makeFallbackSkeleton(assessment, "Parse failure");
+    }
+  } else {
+    console.error(`[run-treatment-specialist] API failed for ${assessment.finding}: ${result.error}`);
+    recommendation = makeFallbackSkeleton(assessment, result.error ?? "API call failed");
+  }
+
+  if (result.usage) {
+    const costPer1M = { input: 3.0, output: 15.0 };
+    cost = (result.usage.prompt_tokens * costPer1M.input + result.usage.completion_tokens * costPer1M.output) / 1_000_000;
+  }
+
+  return { recommendation, cost };
+}
+
+// ========== MAIN ==========
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { status: 200, headers: CORS_HEADERS });
+  }
+
+  const startTime = Date.now();
+
+  try {
+    const body = await req.json();
+    const { treatment_plan_id, profile_id, finding_index } = body;
+
+    if (!treatment_plan_id) {
+      return corsError("Missing treatment_plan_id", 400);
+    }
+
+    console.log(`[run-treatment-specialist] Starting for plan=${treatment_plan_id}${typeof finding_index === "number" ? ` finding_index=${finding_index}` : " (all findings)"}`);
+    const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
+
+    // Load treatment plan with tier assessments
+    const { data: plan, error: planError } = await supabase
+      .from("treatment_plans")
+      .select("*, diagnostic_reports!treatment_plans_report_id_fkey(d2_cmo_summary)")
+      .eq("id", treatment_plan_id)
+      .single();
+
+    if (planError || !plan) return corsError("Treatment plan not found", 404);
+
+    // Resolve effective profile for multi-profile data isolation
+    let effectiveProfileId = profile_id || '';
+    if (!effectiveProfileId && plan.user_id) {
+      const { data: defaultProfile } = await supabase
+        .from('health_profiles')
+        .select('id')
+        .eq('auth_user_id', plan.user_id)
+        .eq('is_default', true)
+        .maybeSingle();
+      effectiveProfileId = defaultProfile?.id || '';
+    }
+
+    const tierAssessments = plan.tier_assessments ?? [];
+    if (tierAssessments.length === 0) {
+      return corsError("No tier assessments found. Run tier assessment first.", 400);
+    }
+
+    // Load medications with composition + body context
+    const [{ data: medications }, bodyContext] = await Promise.all([
+      supabase
+        .from("medications_tracker")
+        .select("medication_name, generic_name, dosage, frequency, medicines(generic_composition, drug_class, brand_name)")
+        .eq("user_id", plan.user_id)
+        .eq("profile_id", effectiveProfileId)
+        .eq("is_active", true),
+      buildFullPatientBodyContext(supabase, plan.user_id, effectiveProfileId).catch(() => ""),
+    ]);
+
+    // Load formulary for reference
+    const conditionKeys = tierAssessments.map((a: any) =>
+      a.finding.toLowerCase().replace(/[^a-z0-9]/g, "_")
+    );
+    const { data: formulary } = await supabase
+      .from("supplement_formulary")
+      .select("*")
+      .in("condition_key", conditionKeys);
+
+    const medsText = (medications ?? []).length > 0
+      ? (medications ?? []).map((m: any) => {
+          const comp = m.medicines?.generic_composition;
+          const compStr = Array.isArray(comp)
+            ? comp.map((c: any) => `${c.salt ?? ""} ${c.strength ?? ""}`).join(" + ")
+            : "";
+          return `${m.medication_name} ${m.dosage ?? ""} (${m.frequency ?? ""})${compStr ? ` [${compStr}]` : ""}`;
+        }).join("\n  - ")
+      : "None reported";
+
+    const formularyText = (formulary ?? []).length > 0
+      ? (formulary ?? []).map((f: any) =>
+          `${f.condition_key}: ${f.supplement_name} ${f.dosage} (${f.evidence_level} evidence, recommended ${f.times_recommended}x)`
+        ).join("\n  ")
+      : "No prior formulary data";
+
+    // ==========================================
+    // SINGLE-FINDING MODE (finding_index provided)
+    // ==========================================
+    if (typeof finding_index === "number") {
+      if (finding_index < 0 || finding_index >= tierAssessments.length) {
+        return corsError(`finding_index ${finding_index} out of range (0-${tierAssessments.length - 1})`, 400);
+      }
+
+      const assessment = tierAssessments[finding_index];
+      const { recommendation, cost: findingCost } = await processOneFinding(
+        assessment, medsText, formularyText, bodyContext, plan.user_id,
+      );
+
+      // INCREMENTAL SAVE: Read current array, insert/replace at index, write back
+      const { data: currentPlan } = await supabase
+        .from("treatment_plans")
+        .select("specialist_recommendations, total_cost")
+        .eq("id", treatment_plan_id)
+        .single();
+
+      const existingRecs: any[] = currentPlan?.specialist_recommendations ?? [];
+      // Extend array with nulls if needed
+      while (existingRecs.length <= finding_index) existingRecs.push(null);
+      existingRecs[finding_index] = recommendation;
+
+      const newTotalCost = Math.round(((currentPlan?.total_cost ?? 0) + findingCost) * 10000) / 10000;
+
+      await supabase
+        .from("treatment_plans")
+        .update({
+          specialist_recommendations: existingRecs,
+          total_cost: newTotalCost,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", treatment_plan_id)
+        .eq("profile_id", effectiveProfileId);
+
+      const elapsed = Math.round((Date.now() - startTime) / 1000);
+      console.log(`[run-treatment-specialist] Single finding ${finding_index} (${assessment.finding}) done in ${elapsed}s`);
+
+      return corsJson({
+        success: true,
+        finding_index,
+        finding: assessment.finding,
+        recommendation,
+        cost: Math.round(findingCost * 10000) / 10000,
+        elapsed_seconds: elapsed,
       });
+    }
 
-      if (result.success && result.content) {
-        const parsed = extractJSON<any>(result.content);
-        if (parsed) {
-          recommendations.push(parsed);
-          console.log(`[run-treatment-specialist] ${assessment.finding}: ${(parsed.lifestyle?.length ?? 0)} lifestyle, ${(parsed.supplements?.length ?? 0)} supplements, ${(parsed.medications?.length ?? 0)} medications`);
-        } else {
-          console.warn(`[run-treatment-specialist] Failed to parse for ${assessment.finding}`);
-          recommendations.push({
-            finding: assessment.finding,
-            tier: assessment.tier,
-            lifestyle: [],
-            supplements: [],
-            medications: [],
-            retest: { tests: [], after_months: 3, what_to_check: "Retest values" },
-            escalation: { if_no_improvement: "Consult doctor", if_worsened: "Seek medical attention" },
-            _error: "Parse failure",
-          });
-        }
-      } else {
-        console.error(`[run-treatment-specialist] API failed for ${assessment.finding}: ${result.error}`);
-        recommendations.push({
-          finding: assessment.finding,
-          tier: assessment.tier,
-          lifestyle: [],
-          supplements: [],
-          medications: [],
-          retest: { tests: [], after_months: 3, what_to_check: "Retest values" },
-          escalation: { if_no_improvement: "Consult doctor", if_worsened: "Seek medical attention" },
-          _error: result.error,
-        });
-      }
+    // ==========================================
+    // LEGACY FULL-LOOP MODE (no finding_index)
+    // ==========================================
 
-      // Track cost
-      if (result.usage) {
-        const costPer1M = { input: 3.0, output: 15.0 };
-        totalCost += (result.usage.prompt_tokens * costPer1M.input + result.usage.completion_tokens * costPer1M.output) / 1_000_000;
-      }
+    // Safety guard: reject if too many findings for a single call
+    if (tierAssessments.length > 2) {
+      return corsError(
+        `Too many findings (${tierAssessments.length}) for single call. Use finding_index parameter to process one at a time.`,
+        400,
+      );
+    }
+
+    // Generate recommendations for each finding (≤2 findings only)
+    const recommendations: any[] = [];
+    let totalCost = plan.total_cost ?? 0;
+
+    for (let idx = 0; idx < tierAssessments.length; idx++) {
+      const assessment = tierAssessments[idx];
+      const { recommendation, cost: findingCost } = await processOneFinding(
+        assessment, medsText, formularyText, bodyContext, plan.user_id,
+      );
+      recommendations.push(recommendation);
+      totalCost += findingCost;
 
       // Delay between calls
-      if (tierAssessments.indexOf(assessment) < tierAssessments.length - 1) {
+      if (idx < tierAssessments.length - 1) {
         await new Promise((r) => setTimeout(r, 500));
       }
     }
